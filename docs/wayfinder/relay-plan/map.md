@@ -24,13 +24,15 @@ created: 2026-12-21
 
 ## Decisions so far
 
-- [产品理解对齐与规划起点](tickets/00-kickoff-alignment.md)：三种关系与硬约束确认；「停止」取代「暂停」；待决事项标来源；叫法统一为会话 / 委托 / 执行会话；规划终点与优先级；核心只留安全底线、其余插件化；协议优先兼容 ACP
+- [产品理解对齐与规划起点](tickets/00-kickoff-alignment.md)：三种关系与硬约束确认；「停止」取代「暂停」；待决事项标来源；叫法统一为会话 / 委托 / 执行会话；规划终点与优先级；核心只留安全底线、其余插件化；协议优先兼容 ACP（这一条后由「Agent 接入协议」修订）
 - [ACP 能否作为 Relay 的 Agent 接入协议](tickets/03-research-acp-protocol.md)：标准 ACP 和官方适配器接不上终端里的活会话；建议自定义协议、照搬 ACP 的数据形状，ACP Agent 经通用适配插件接入；Codex 直连 App Server
 - [feishu-cc 插件内核与 dreamux-next 插件化](tickets/04-research-plugin-kernel-feishu-cc-dreamux.md)：内核的机制语义值得照搬，代码复不复用取决于要不要「不重启改配置」；核心按插件角色发可吊销的能力；两个旧项目都没做成「回答原生请求」
 - [DeepSeek Harness 与其他优秀插件架构](tickets/05-research-plugin-architectures-survey.md)：DSH 与 Cordis 都是同进程全权限、无特权核心；Cordis 仍不稳定，不采用；建议按插件类别给窄接口、同进程起步但接口可跨进程、每个扩展点单独定契约版本、不做代码热替换
 - [同类产品与国内跨网连接](tickets/06-research-remote-clients-connectivity.md)：只有官方远程控制能不重启接入已开终端（经 Anthropic、需 claude.ai 订阅）；第三方最接近的是 Happier 统一终端；连接候选为自建中转加端到端加密、组网直连、两者组合、通用隧道；推送与连接解耦
 - [Claude Code 忙时输入与停止](tickets/01-research-claude-code-busy-input.md)：没有原生暂停；原生「立即送达」会连带草稿和全部排队项；mod 接入只能「下一步送达」或「打断后发送」，SDK 可近似原生；「停止」定义已修订为不保证停住；电脑按 Esc 后 mod 路线的手机消息被拒，列入接入方式比较项
 - [Claude Code 的会话接入面](tickets/02-research-claude-code-attach-surfaces.md)：插件放进配置目录 `skills/` 即可接入随手打开的终端会话（不换命令），闸门是 2.1.353 上「两端都能答、先答者生效」待重测；官方远程控制不对第三方开放；SDK 会话不能在终端接着用同一进程，手机新建会话建议改用 `claude --bg`
+- [Agent 接入协议](tickets/08-grilling-agent-protocol.md)：自定义协议、照搬 ACP 的数据形状；核心下发动作，适配插件先认领后执行、以事件回报送达证据，至多一次由核心把关；适配插件五个入口、宿主三个调用；首个里程碑只做 Claude Code 适配插件和内存假适配器；能力值待实测
+- [插件架构](tickets/11-grilling-plugin-architecture.md)：核心里自写精简插件宿主，不复用 feishu-cc 内核、不用 Cordis；设置即改即生效，单个插件撤销再重装，不做代码热替换；按角色发可吊销的能力；端到端加密与逐条授权、委托与预览的授权都在核心；手机端界面不插件化
 
 ## Not yet specified
 
@@ -41,7 +43,6 @@ created: 2026-12-21
 - Codex 接入：等 Agent 接入协议稳定后；先测 App Server 守护进程能否让终端里的 codex 与第二个客户端平等接入（ACP 调研待实测第 3、4 条）。
 - 通用 ACP 适配插件：能力降级矩阵；v2 幂等键在适配器重启后是否仍然有效（ACP 调研待实测第 6 条）。
 - Devbox（远程 Linux 开发机）与公司项目能否接入：用户确认合规后再定。
-- 电脑端常驻进程的安装、自启动与升级。
 - 测试与验证策略：故障注入、回放、真机出门实测的组织方式。
 
 ## Out of scope
