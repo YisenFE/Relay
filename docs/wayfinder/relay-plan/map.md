@@ -30,6 +30,7 @@ created: 2026-12-21
 - [DeepSeek Harness 与其他优秀插件架构](tickets/05-research-plugin-architectures-survey.md)：DSH 与 Cordis 都是同进程全权限、无特权核心；Cordis 仍不稳定，不采用；建议按插件类别给窄接口、同进程起步但接口可跨进程、每个扩展点单独定契约版本、不做代码热替换
 - [同类产品与国内跨网连接](tickets/06-research-remote-clients-connectivity.md)：只有官方远程控制能不重启接入已开终端（经 Anthropic、需 claude.ai 订阅）；第三方最接近的是 Happier 统一终端；连接候选为自建中转加端到端加密、组网直连、两者组合、通用隧道；推送与连接解耦
 - [Claude Code 忙时输入与停止](tickets/01-research-claude-code-busy-input.md)：没有原生暂停；原生「立即送达」会连带草稿和全部排队项；mod 接入只能「下一步送达」或「打断后发送」，SDK 可近似原生；「停止」定义已修订为不保证停住；电脑按 Esc 后 mod 路线的手机消息被拒，列入接入方式比较项
+- [Claude Code 的会话接入面](tickets/02-research-claude-code-attach-surfaces.md)：插件放进配置目录 `skills/` 即可接入随手打开的终端会话（不换命令），闸门是 2.1.353 上「两端都能答、先答者生效」待重测；官方远程控制不对第三方开放；SDK 会话不能在终端接着用同一进程，手机新建会话建议改用 `claude --bg`
 
 ## Not yet specified
 
