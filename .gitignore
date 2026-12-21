@@ -1,0 +1,24 @@
+# Local configuration and private credentials
+.DS_Store
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.claude/settings.local.json
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+# Device state and unsanitized evidence
+.relay/
+.local/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+docs/evidence/**/raw/
