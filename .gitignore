@@ -22,3 +22,5 @@ coverage/
 *.db-*
 *.log
 docs/evidence/**/raw/
+# Local measurement lab (scratch plugins, daemons, raw logs)
+.lab/
