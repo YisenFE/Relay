@@ -36,7 +36,7 @@ created: 2026-12-21
 - [实测 Claude Code 接入与忙时行为](tickets/07-task-measure-claude-code.md)：闸门通过，权限请求和选择题两端都能答、先答者生效；草稿不受影响；计划确认可从手机完整批准；终端回车现在会把 Bash 转后台；后台会话在 git 仓库里会被强制进 worktree 并被指示自动提交，可按会话关掉
 - [Claude Code 接入方式](tickets/09-grilling-claude-code-integration.md)：终端会话靠配置目录 `skills/` 里的插件包接入，不换命令；手机新建会话用 `claude --bg` 加关掉隔离的设置文件，不用 SDK；话默认扣在常驻进程里、空闲才提交；电脑按 Esc 后手机发不进去只能如实提示，已上报用户
 - [「立即送达」能否与终端原生等价](tickets/10-grilling-immediate-delivery.md)：做不到，Claude Code 会话上不提供「立即送达」，只给「等这一轮结束」「下一步送达」「打断后发送」三档
-- [里程碑拆分](tickets/13-grilling-milestones.md)：八个里程碑：桌边跑通（经香港中转，真机走通核心承诺）→ 第一次真的出门（个人试用版）→ 多会话多设备工作台 → 助手只观察 → 接入 Codex → 亲自验收 → 委托 → 连续一周（完整日用版）
+- [里程碑拆分](tickets/13-grilling-milestones.md)：八个里程碑：桌边跑通（真机走通核心承诺）→ 第一次真的出门（个人试用版）→ 多会话多设备工作台 → 助手只观察 → 接入 Codex → 亲自验收 → 委托 → 连续一周（完整日用版）
 
 ## Not yet specified
 
