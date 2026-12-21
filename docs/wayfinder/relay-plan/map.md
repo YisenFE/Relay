@@ -33,6 +33,9 @@ created: 2026-12-21
 - [Claude Code 的会话接入面](tickets/02-research-claude-code-attach-surfaces.md)：插件放进配置目录 `skills/` 即可接入随手打开的终端会话（不换命令），闸门是 2.1.353 上「两端都能答、先答者生效」待重测；官方远程控制不对第三方开放；SDK 会话不能在终端接着用同一进程，手机新建会话建议改用 `claude --bg`
 - [Agent 接入协议](tickets/08-grilling-agent-protocol.md)：自定义协议、照搬 ACP 的数据形状；核心下发动作，适配插件先认领后执行、以事件回报送达证据，至多一次由核心把关；适配插件五个入口、宿主三个调用；首个里程碑只做 Claude Code 适配插件和内存假适配器；能力值待实测
 - [插件架构](tickets/11-grilling-plugin-architecture.md)：核心里自写精简插件宿主，不复用 feishu-cc 内核、不用 Cordis；设置即改即生效，单个插件撤销再重装，不做代码热替换；按角色发可吊销的能力；端到端加密与逐条授权、委托与预览的授权都在核心；手机端界面不插件化
+- [实测 Claude Code 接入与忙时行为](tickets/07-task-measure-claude-code.md)：闸门通过，权限请求和选择题两端都能答、先答者生效；草稿不受影响；计划确认可从手机完整批准；终端回车现在会把 Bash 转后台；后台会话在 git 仓库里会被强制进 worktree 并被指示自动提交，可按会话关掉
+- [Claude Code 接入方式](tickets/09-grilling-claude-code-integration.md)：终端会话靠配置目录 `skills/` 里的插件包接入，不换命令；手机新建会话用 `claude --bg` 加关掉隔离的设置文件，不用 SDK；话默认扣在常驻进程里、空闲才提交；电脑按 Esc 后手机发不进去只能如实提示，已上报用户
+- [「立即送达」能否与终端原生等价](tickets/10-grilling-immediate-delivery.md)：做不到，Claude Code 会话上不提供「立即送达」，只给「等这一轮结束」「下一步送达」「打断后发送」三档
 
 ## Not yet specified
 

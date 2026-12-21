@@ -15,3 +15,4 @@ blocked_by: ["09", "14"]
 
 - 来自「插件架构」（2026-12-21）：这张票落地之前，手机上不提供升级。待实测：launchd 的 KeepAlive 能否把以退出码 1 退出的常驻进程拉起来（`docs/design/plugin-architecture.md` §12 第 4 项）。
 - 把插件包装进真实配置目录的 `skills/` 会写用户的 Claude Code 配置，需要用户授权。
+- 来自「Claude Code 接入方式」（2026-12-21）：装插件之前已开着的会话要不要输 `/reload-plugins`（接入面调研 T5），在正式安装时顺便验证；验证之前，安装流程一律提示输一次。

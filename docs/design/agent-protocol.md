@@ -1,6 +1,6 @@
 # Relay 的 Agent 接入协议（草案）
 
-- 状态：已审定（2026-12-21）。定案和审定时的改动见票 08「Agent 接入协议」的 Resolution；第 13 节四项已拍板；第 8.1 节映射表和第 12 节的能力值仍待实测（票 07）。
+- 状态：已审定（2026-12-21）。定案和审定时的改动见票 08「Agent 接入协议」的 Resolution；第 13 节四项已拍板；第 8.1 节映射表的能力值已按实测改定，以票 09「Claude Code 接入方式」的 Resolution 为准，表中旧值作废；第 12 节多数条目已由票 07 测过，见 `docs/research/claude-code-measurements.md`。
 - 日期：2026-12-21
 
 - 对应票：票 08「Agent 接入协议」（`docs/wayfinder/relay-plan/tickets/08-grilling-agent-protocol.md`，决定 Relay 与 Agent 之间的协议）。本文只起草，不改票、不改地图；定案由主会话审定后写进票 08 的 Resolution。
