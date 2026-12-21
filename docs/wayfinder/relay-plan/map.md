@@ -1,0 +1,42 @@
+---
+type: wayfinder-map
+title: Relay：从产品原型到可开工的里程碑与架构
+status: open
+created: 2026-12-21
+---
+
+# Relay：从产品原型到可开工的里程碑与架构
+
+## Destination
+
+里程碑拆分完成；技术架构定稿，包括 Agent 接入协议、Claude Code 接入方式、插件架构、连接与中转、技术栈；第一个里程碑拆成可以直接开工的开发任务。走到这里规划图关闭，进入开发。
+
+## Notes
+
+- 领域：本人自用的手机端 Agent 工作台。术语以仓库根目录 `GLOSSARY.md` 为准。产品基线是 `docs/kickoff/` 的路线图、技术方案和原型，原样保留作历史；原路线图 M0–M5 只作输入。Codex 第一轮的代码与实验结论已丢弃，不引用。
+- 决策授权（2026-12-21，用户原话「范围，你来定呀」）：产品与技术决定由 Claude 做出，在票的 Resolution 里写明理由，用户可随时推翻。grilling 票因此由 Claude 作为决策人解决：照 grilling 与 domain-modeling 技能自我拷问、补齐事实、记下理由。只在三类情况找用户：① 对外或不可逆动作的授权；② 只有用户掌握的事实或资源（手机型号、国内蜂窝网络可达的中转服务器、公司设备与公司项目能否接入）；③ 推翻核心承诺的调研或实测发现，先贴一行原始发现，选项里包含修改上游决定。
+- 优先级（用户定）：Agent 上 Claude Code > Codex > 其他；接入方式上 终端里自己打开的交互式会话 ≥ Claude Agent SDK 启动的会话 > 其他。
+- 方向（用户定）：Agent 接入协议参考 ACP（Agent Client Protocol，Zed 牵头的开放协议），以后接新 Agent 只需实现协议接口；插件化要充分，参考 feishu-cc（本机 `~/Developer/personal/simples/feishu-cc`）、dreamux-next（用户私有仓库）、DeepSeek Harness 等。
+- 每次会话：决策票调用 grilling + domain-modeling，架构票另调用 codebase-design，调研票调用 research。调研只读；需要实测的另开 task 票。未实测的结论一律标「待验证」。
+- 写作：中文；引用代码写「文件路径 + 符号名」，不写行号；缩写、代号首次出现时用半句话解释。私有仓库名和内容不进任何网页搜索。
+- 提交授权（用户 2026-12-21 同意）：在本地工作分支上随做随提交，提交说明用英文；不推送到 GitHub，不动 main，合并由用户决定。
+- Tracker：本地 markdown。地图是本文件，票在 `tickets/`。票的 frontmatter：`id`、`title`、`type`（research / prototype / grilling / task）、`status`（open / closed）、`assignee`（认领人，空 = 未认领）、`blocked_by`（票 id 列表）。前沿 = status 为 open、assignee 为空、blocked_by 里的票全部 closed。认领 = 先填 assignee 再开工。解决 = 在票末追加 `## Resolution`，status 改 closed，并在下面「Decisions so far」加一行。
+
+## Decisions so far
+
+- [产品理解对齐与规划起点](tickets/00-kickoff-alignment.md)：三种关系与硬约束确认；「停止」取代「暂停」；待决事项标来源；叫法统一为会话 / 委托 / 执行会话；规划终点与优先级；核心只留安全底线、其余插件化；协议优先兼容 ACP
+
+## Not yet specified
+
+- Super Agent 的观察怎么实现：用什么模型、读哪些数据、摘要与助手发现怎么生成、隐私边界在哪。
+- 委托与执行会话的编排：拆分、隔离的执行环境、独立复核、接手 / 交还 / 收回、决策记录。
+- 验收闭环：实时预览代理、证据绑定成果版本、返工与复验。
+- 配对、吊销与设备身份的安全细节：可能并入「连接与中转」，也可能单独成票。
+- Codex 接入：等 Agent 接入协议稳定后。
+- Devbox（远程 Linux 开发机）与公司项目能否接入：用户确认合规后再定。
+- 电脑端常驻进程的安装、自启动与升级。
+- 测试与验证策略：故障注入、回放、真机出门实测的组织方式。
+
+## Out of scope
+
+- 团队协作、多租户、公开分发、计费、第三方插件市场、任意远程桌面：kickoff 路线图已延期；这里的插件化指架构可扩展，不含对外分发插件。
