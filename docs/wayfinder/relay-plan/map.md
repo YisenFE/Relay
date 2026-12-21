@@ -27,6 +27,7 @@ created: 2026-12-21
 - [产品理解对齐与规划起点](tickets/00-kickoff-alignment.md)：三种关系与硬约束确认；「停止」取代「暂停」；待决事项标来源；叫法统一为会话 / 委托 / 执行会话；规划终点与优先级；核心只留安全底线、其余插件化；协议优先兼容 ACP
 - [ACP 能否作为 Relay 的 Agent 接入协议](tickets/03-research-acp-protocol.md)：标准 ACP 和官方适配器接不上终端里的活会话；建议自定义协议、照搬 ACP 的数据形状，ACP Agent 经通用适配插件接入；Codex 直连 App Server
 - [feishu-cc 插件内核与 dreamux-next 插件化](tickets/04-research-plugin-kernel-feishu-cc-dreamux.md)：内核的机制语义值得照搬，代码复不复用取决于要不要「不重启改配置」；核心按插件角色发可吊销的能力；两个旧项目都没做成「回答原生请求」
+- [DeepSeek Harness 与其他优秀插件架构](tickets/05-research-plugin-architectures-survey.md)：DSH 与 Cordis 都是同进程全权限、无特权核心；Cordis 仍不稳定，不采用；建议按插件类别给窄接口、同进程起步但接口可跨进程、每个扩展点单独定契约版本、不做代码热替换
 
 ## Not yet specified
 
