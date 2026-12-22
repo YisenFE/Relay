@@ -687,3 +687,66 @@
   3. **输一次 `/reload-plugins` 就加载** [实测]：屏幕显示 `Reloaded: 1 plugin · 0 skills · 8 agents · 1 hook · 1 plugin MCP server · 0 plugin LSP servers`，探针随即上报这段会话的 `session.start`（`screen-pre-07-reload.txt`）。
 - 含义：「接入随手打开的会话」的前提成立。装好插件之后新开的会话什么都不用做；装插件那一刻已经开着的会话，要在终端里输一次 `/reload-plugins`，手机上把它们显示为「需本机启用」。
 - 版本漂移：Claude Code 在实测期间从 2.1.353 自动升到 2.1.354；闸门 T1、T2 是在 2.1.353 上测的。
+
+## 13. 第二轮补测（2.1.354）：第一次启动就被信任框挡住
+
+- 日期：2026-12-21 19:25–19:55（本机时间 EST）。`claude --version`：`2.1.354 (Claude Code)`。配置目录、模型、启动包装与第 1 至 12 节相同。
+- 计划测四项：
+  1. 在 2.1.354 上复测闸门，即 manual 模式下的权限请求和选择题；
+  2. bypass 模式下的三件事：选择题、计划确认，以及普通工具调用会不会走 `PermissionRequest` 钩子；
+  3. 后台会话按会话关掉隔离的验收，加一次对照；
+  4. 后台会话能不能续接一段在终端按过 Esc 的交互会话。
+- 本轮的隔离做法：为避免 7.3 那类事故，所有会话只在 `.lab/w/` 下各自 `git init` 的「隔离仓库」里跑。每个隔离仓库用一个本地 bare 仓库（只有 git 数据、没有工作区的仓库）作 `origin`。这样会话里的 git 命令只作用于隔离仓库，找不到外层的 Relay 仓库。建了三组：
+  - `.lab/w/iso-repo`，远端 `.lab/w/iso-remote.git`；
+  - `.lab/w/iso-bg`，远端 `.lab/w/iso-bg-remote.git`；
+  - `.lab/w/iso-bgctl`，远端 `.lab/w/iso-bgctl-remote.git`。
+- **结果：第一次启动就停下，计划的四项和中途追加的一项都没测。**
+  - [实测] 在 `.lab/w/iso-repo` 起交互式会话（manual 模式，加载探针插件），屏幕是信任框，原文：
+
+    ```
+    Trust this folder?
+    /Users/bytedance/Developer/personal/Relay/.lab/w/iso-repo
+    Files here can run code without asking. Learn more: https://code.claude.com/docs/en/permissions
+    o No, exit
+      Yes, I trust this folder
+    ```
+
+    出处：`.lab/logs/R2-0-trust-canary/screen-01-startup.txt`。取屏里的选中标记落在 `No, exit` 一行，看来这是默认选项 [推断：screen 取屏把标记字符写坏了，只剩一个 `o`]。这个目录原名 `R2-1-gate`，为免重测时覆盖证据改了名，所以 `cmdline.txt` 里的 `--debug-file` 还是旧路径。
+  - 接受信任会往 `~/.claude-ng2/.claude.json` 写这个目录的信任记录。本轮规则不允许写配置目录，所以没有接受，驱动脚本按 Ctrl+C 退出。
+  - 信任框挂着的约 61 秒里，探针 mod 没有上报任何事件，`.lab/logs/` 下没有新的 `events.jsonl`。debug 日志只有 11 行：托管设置、项目设置文件查找、键位、终端能力探测，以及 00:38:08（UTC，约在按 Ctrl+C 时）的一次设置文件重读，没有一行插件或钩子的加载记录（`.lab/logs/R2-0-trust-canary/debug.log`）[实测]。
+  - 退出后核对 [实测]：
+    - `.claude.json` 里没有 `.lab` 下的项目条目；
+    - `~/.claude-ng2/projects/` 下没有这个目录的会话记录；
+    - 没有残留进程。
+
+    出处：`.lab/logs/R2-0-trust-canary/relay-check.txt`（`.claude.json` 条目、进程）和 `config-dir-check.txt`（会话记录目录；在配置目录里也搜不到这次的会话 ID `a9a4ea1b`）。
+- **第 10 节有一句话要收窄**：第 10 节写「`.lab` 下的目录都继承父目录的信任」。
+  - [实测] 同一版本 2.1.354、同一配置目录下，第 12 节在 `.lab/w/t5pre`、`.lab/w/t5new` 起交互会话，没出现信任框。这两个目录没有自己的 `.git`，git 根目录是 Relay。这次的 `.lab/w/iso-repo` 自己 `git init` 过，git 根目录是它自己，弹了信任框。出处：`.lab/logs/R2-0-trust-canary/t5-control-check.txt`，原文 `screen-new-01-perm.txt: size=   20801 trust-hits=0`、`iso-repo: own .git=yes toplevel=…/.lab/w/iso-repo`。
+  - [推断] 所以那句话只对不是独立 git 根目录的子目录成立。自己是 git 根目录的子目录，即使在已信任的目录之下，也要单独信任。依据只有这一组对比；2.1.353 是否也这样，没测。
+- 对 Relay 的含义 [推断]：
+  - 用户在已信任的目录下新建或克隆一个嵌套仓库，第一次在里面开 Claude Code 也会弹信任框。
+  - 信任框出现时插件还没运行（见上），所以手机答不了信任框。常驻进程若在这样的目录里起交互式 `claude`，会卡在信任框上，要用户回到电脑上确认。
+  - 用 `claude --bg` 在未信任目录里新建会话会怎样，没测。这正是 0.5 第 1 项推荐的新建方式。
+  - git worktree 的工作目录也是自己的 git 根目录。照上面的推断，建在已信任目录之外的 worktree，第一次打开时大概也要单独信任。下面追加项的 (b) 要测的就是这一点。
+- **未测**：
+  - 上面计划的四项全部未测。
+  - 调度方在本轮中途追加了一项，排在第 3 项之后。背景是手机新建会话时要能选「主 checkout」「已有的 worktree」或「新建 worktree」。要测两件事：
+    - (a) `claude --bg -w <名字>`，加关掉隔离的设置文件，用 bypass 模式，让它改一个文件。看 worktree 建在哪个路径、在哪个分支；会话的工作目录是不是这个 worktree；会话记录里有没有「做完自己 commit、有远端就 push」那类指示；实际有没有 commit，有没有 push 到 bare 远端。
+    - (b) 先用 `git worktree add` 在 `.lab/w/` 下建好一个 worktree，再在那个目录里起 `claude --bg`，同样关掉隔离、用 bypass。看它能不能直接起来，目录要不要单独信任，有没有被再套一层 worktree。
+
+    这一项同样只能在隔离仓库里跑，同样被信任框挡住，也未测。
+  - 这些都等用户决定能不能为隔离仓库写信任记录之后再做。
+- **本轮核对与清理** [实测]：
+  - Relay 仓库：
+    - `git worktree list` 只有主工作区；
+    - 分支只有 `main`、`plan/milestones-architecture`、`remotes/origin/main`；
+    - `status --short` 只有原有的三项未跟踪文件，加上本节的追加改动；
+    - HEAD 变过两次，都不是测试会话产生的：
+      - 任务开始时是 `4e3d84d`。19:25:37 变成 `c5d437b`，作者 YisenFE，只改了 `docs/design/agent-protocol.md`。这时本轮还没起任何测试会话，第一个 19:37 才起。以 `c5d437b` 为开测基线。
+      - 19:48:46 又变成 `8e10795`，作者 YisenFE，改了 `GLOSSARY.md`、`docs/design/agent-protocol.md` 和三个票文件：票 09（Claude Code 接入方式）、票 13（里程碑划分）、票 15（第一个里程碑的任务）。这时唯一的测试会话已在 19:38 退出，之后没再起过会话。
+  - 没有起过后台会话，后台服务没启动过（`claude daemon status`：`not running`）。没有 `relaylab-` 开头的 screen。桥接进程已停。
+  - `~/.gitconfig` 的校验和与开测前一致。
+  - 本轮留在 `.lab/` 里的东西：
+    - 上面三组隔离仓库；
+    - 驱动脚本 `.lab/bin/r2check.py`、`r2gate.py`、`r2bg.py`；
+    - 日志 `.lab/logs/R2-00-baseline/`、`.lab/logs/R2-0-trust-canary/`。
