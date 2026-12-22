@@ -659,7 +659,7 @@ interface HandedAction {
     | { kind: 'answer'; requestId: string; choice: { optionId: string } | { answers: Record<string, string | string[]> } }
     | { kind: 'withdraw'; actionId: string }
     | { kind: 'stop_task'; taskId: string }
-    | { kind: 'launch'; launchTicket: string; profileId: string; cwd: string; options?: LaunchOptions }
+    | { kind: 'launch'; launchTicket: string; profileId: string; cwd: string; options?: LaunchOptions }  // cwd 是选定的主 checkout 或 worktree 目录；options 可带「新建 worktree」及其名字（2026-12-21 补）
     | { kind: 'resume'; launchTicket: string }       // 目标会话在 target 里
     | { kind: `ext.${string}`; payload: unknown }    // 具名扩展，只交给声明了它的适配器
 }
@@ -673,7 +673,7 @@ type AdapterQuery =
   | { kind: 'sessions'; profileId?: string }
   | { kind: 'history'; sessionKey: SessionKey; before?: Anchor; limit: number }
   | { kind: 'snapshot'; sessionKey: SessionKey }
-  | { kind: 'projects'; profileId?: string }   // 可选：能在其中新建会话的项目（目录）：路径、名字、是否已信任、最近使用时间（2026-12-21 补）
+  | { kind: 'projects'; profileId?: string }   // 可选：能在其中新建会话的项目（目录）：路径、名字、是否已信任、最近使用时间；git 仓库另列主 checkout 和各个 worktree（2026-12-21 补）
 ```
 
 - **启动顺序**：宿主激活插件、注入公共能力后，先调 `describe()`，按（Agent 种类，配置实例）做分派键自查，通过之后才调 `start(host)`；「Agent 接入」角色的三个调用就在这时交给适配器〔插件架构草案 §3.3、§4.4 第 7 条〕。所以自查通过之前，适配器手里没有 `emit`、`claim`，不会有任何事件和原生步骤。宿主另作防御：万一 `start` 之前收到这两个调用，`emit` 立即答 `rejected`、`claim` 立即答「作废」，原因都是 `not_started`。

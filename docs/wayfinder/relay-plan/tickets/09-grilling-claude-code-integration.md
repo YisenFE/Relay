@@ -55,3 +55,12 @@ blocked_by: ["01", "02", "07"]
   - 第一个里程碑可选的项目，是这份配置下已经在电脑上用 Claude Code 打开并信任过的目录，按最近使用排序，可以置顶；手机上显示目录名和 `~/…` 形式的路径。
   - 没信任过的目录不能从手机新建：后台会话在那里起不来，「信任这个目录」也是一道安全确认，不由手机代点。手机提示「先在电脑上用 Claude Code 打开一次这个目录」。从手机浏览目录、确认信任，以后再做。
   - 候选项目由适配插件提供：接入协议加一种可选查询 `projects`（`docs/design/agent-protocol.md` 第 9.1 节）。
+- 2026-12-21（用户定）：权限模式跟电脑的默认一致，手机上不给选。本机两个配置目录的 `settings.json` 都是 `permissions.defaultMode: bypassPermissions`，所以手机新建的后台会话和终端会话一样是 bypass。本期只支持 bypass：
+  - bypass 下 Claude Code 不弹权限请求，手机这一期不做「回答权限请求」；钩子方案已设计、已实测，留到以后按需做。
+  - 选择题照样会出现，手机照样回答；bypass 下计划确认会不会出现，正在补测。
+  - 会话不在 bypass 时（例如在终端里切了模式），手机只显示「电脑上有个权限请求在等你，请在电脑上处理」，不作答；依据是 mod 的 `session.state`（`waitingFor: permission prompt`）。
+  - 上面「权限模式」一条里的「新建页上写明是哪种模式、可以改」作废。
+- 2026-12-21（用户定）：worktree 不限制死。选好项目后，如果它是 git 仓库，再选「主 checkout」（默认）、某个已有的 worktree，或「新建 worktree」。
+  - 不管选哪个，Relay 都关掉 Claude Code 后台会话自带的「自动隔离」：它和「做完自己 commit、有远端就 push」的指示绑在一起，bypass 下会不经确认就推送。关掉它不影响选 worktree，Relay 在你选的那个目录里起会话。
+  - 新建 worktree 用 Claude Code 自带的 `-w, --worktree [name]`，或者 Relay 先 `git worktree add` 再起会话；和关掉自动隔离能否同时成立、建在哪、有没有自动 commit 或 push，正在补测，按结果定。
+  - 已有 worktree 由适配插件在项目目录里读 `git worktree list` 列出；不在已信任目录下的 worktree 起不来时，照「先在电脑上打开一次」提示。
