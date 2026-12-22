@@ -676,3 +676,14 @@
 - **留给用户决定的**：下面都是 Claude Code 自己写进配置目录的。动它们要写配置目录，按规则我没动：
   - `~/.claude-ng2/projects/` 下有 39 个 `-Users-bytedance-Developer-personal-Relay--lab-w-*` 会话记录目录，另有 `-Users-bytedance-Developer-personal-Relay--claude-worktrees-bgw-txt` 和 `…-plan-txt-ok` 两个，是 7.3 里两个后台会话在 worktree 里写的。
   - `~/.claude-ng2/.claude.json` 里，Relay 仓库那一项 `projects["/Users/bytedance/Developer/personal/Relay"]` 多了一个键 `activeWorktreeSession`。它指向已删除的 worktree：`"worktreePath": "/Users/bytedance/Developer/personal/Relay/.claude/worktrees/bgw-txt"`、`"sessionId": "f91e59c5-8457-4bc6-9768-733b7c475e04"`。它对之后在 Relay 目录里启动的会话有没有影响，不知道 [推断]。这个文件由正在运行的各个会话随时改写，要清理的话，最好在没有会话开着 Relay 目录时删掉这个键。
+
+## 12. 补测：插件放进配置目录后的自动加载（接入 T5）
+
+- 2026-12-21 19:17–19:20（本机时间 EST），用户授权后进行。Claude Code 此时已自动升级到 2.1.354（前面各节是 2.1.353）。配置目录 `~/.claude-ng2`，manual 模式，haiku。
+- 做法：先在 `.lab/w/t5pre` 开一段会话（下称「先开的会话」），再把探针插件放进 `~/.claude-ng2/skills/relay-probe-t5/`，然后在 `.lab/w/t5new` 新开一段会话（下称「后开的会话」）。探针的 mod 只上报事件名，实验目录以外的会话连目录也不报；`hooks/hooks.json` 里一个只记日志、不作答的 `PermissionRequest` 钩子。测完删除探针，前后约 3 分钟。日志在 `.lab/logs/T5/`。
+- 结果：
+  1. **后开的会话自动加载** [实测]：启动即上报 `session.start`（`cwd` 为 `.lab/w/t5new`），之后 `prompt.submit`、`turn.start` 照常上报。让它写文件时，`hooks.json` 里的 `PermissionRequest` 钩子被调用（`perm.log`：`{"session_id": "22e00e83-…", "tool": "Write"}`），钩子不作答时终端框照常等人（`screen-new-01-perm.txt`）。
+  2. **先开的会话不会自己加载新放进去的插件** [实测]：探针放好约一分半后，它发了一句话并得到回复，探针没有任何上报（`events.jsonl` 里没有它的事件；屏幕见 `screen-pre-06-answered.txt`）。
+  3. **输一次 `/reload-plugins` 就加载** [实测]：屏幕显示 `Reloaded: 1 plugin · 0 skills · 8 agents · 1 hook · 1 plugin MCP server · 0 plugin LSP servers`，探针随即上报这段会话的 `session.start`（`screen-pre-07-reload.txt`）。
+- 含义：「接入随手打开的会话」的前提成立。装好插件之后新开的会话什么都不用做；装插件那一刻已经开着的会话，要在终端里输一次 `/reload-plugins`，手机上把它们显示为「需本机启用」。
+- 版本漂移：Claude Code 在实测期间从 2.1.353 自动升到 2.1.354；闸门 T1、T2 是在 2.1.353 上测的。

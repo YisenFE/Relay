@@ -37,6 +37,7 @@ created: 2026-12-21
 - [Claude Code 接入方式](tickets/09-grilling-claude-code-integration.md)：终端会话靠配置目录 `skills/` 里的插件包接入，不换命令；手机新建会话用 `claude --bg` 加关掉隔离的设置文件，不用 SDK；话默认扣在常驻进程里、空闲才提交；电脑按 Esc 后手机发不进去只能如实提示，已上报用户
 - [「立即送达」能否与终端原生等价](tickets/10-grilling-immediate-delivery.md)：做不到，Claude Code 会话上不提供「立即送达」，只给「等这一轮结束」「下一步送达」「打断后发送」三档
 - [里程碑拆分](tickets/13-grilling-milestones.md)：八个里程碑：桌边跑通（真机走通核心承诺）→ 第一次真的出门（个人试用版）→ 多会话多设备工作台 → 助手只观察 → 接入 Codex → 亲自验收 → 委托 → 连续一周（完整日用版）
+- [电脑上按过停止后，手机发不进去怎么办](tickets/17-grilling-terminal-stop-lock.md)：用户定：第一个里程碑只如实提示；「转到后台接着做」放进里程碑 2
 
 ## Not yet specified
 
