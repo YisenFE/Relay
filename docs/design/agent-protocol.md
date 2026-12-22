@@ -1,6 +1,6 @@
 # Relay 的 Agent 接入协议（草案）
 
-- 状态：已审定（2026-12-21）。定案和审定时的改动见票 08「Agent 接入协议」的 Resolution；第 13 节四项已拍板；第 8.1 节映射表的能力值已按实测改定，以票 09「Claude Code 接入方式」的 Resolution 为准，表中旧值作废；第 12 节多数条目已由票 07 测过，见 `docs/research/claude-code-measurements.md`。
+- 状态：已审定（2026-12-21）。定案和审定时的改动见票 08「Agent 接入协议」的 Resolution；第 13 节四项已拍板；第 8.1 节映射表已按实测改写（2026-12-21，依据实测报告和票 09「Claude Code 接入方式」的 Resolution）；第 12 节多数条目已由票 07 测过，见 `docs/research/claude-code-measurements.md`。
 - 日期：2026-12-21
 
 - 对应票：票 08「Agent 接入协议」（`docs/wayfinder/relay-plan/tickets/08-grilling-agent-protocol.md`，决定 Relay 与 Agent 之间的协议）。本文只起草，不改票、不改地图；定案由主会话审定后写进票 08 的 Resolution。
@@ -529,36 +529,38 @@ Relay 自己绝不制造第二个写入者：续接之前先查有没有活进�
 | 消息来源 | 会话记录里手敲的带 `promptSource: typed`，记 `terminal`；`origin.kind: "plugin"` 且插件名是 Relay 的，记 `relay`；`origin.kind` 为 `task-notification` 的，记 `agent`〔接入面调研 §2.9；忙时调研 §5.2〕。mod 的 `prompt.submit` 钩子也能看到来源〔忙时调研 §8.0〕 | `sourceAttribution`：`limited`，旧实测（记录格式无文档） | 忙时调研 §8.0 阳性对照 |
 | 工具与后台 | `tool.call` 和 `next(e)` 的结果；转后台看 Bash 输出里的 `backgroundedByTurnAbort` 等字段，它们标了 `@internal`，升级可能变〔忙时调研 §2「转后台的标记」〕 | — | 忙时 T10 |
 | **提交** | | | |
-| 等本轮结束 | 常驻进程扣着、不认领；会话空闲、终端没有草稿时，mod 认领，再 `$.prompt.submit({ text, asUser: true })`，调用在新回合开始时返回〔忙时调研 §5.1；接入面调研 §2.1；票 09 Notes〕 | `after_turn`：`limited`，`speaker` 为 `person_text_plugin_origin`，一手文档加旧实测 | 接入面 T4、忙时 T5、T12 |
-| 下一步送达 | `$.prompt.submit({ text, asUser: true, wait: false })`：当前工具调用结束后进入正在跑的回合，进入时返回〔忙时调研 §5.1〕 | `next_step`：`unverified`，`speaker` 为 `no_person` | 忙时 T11 |
-| 打断后发送 | 认领后先 `$.turn.abort({ turnId })`，再 `$.prompt.submit({ text, asUser: true })`；正在跑的 Bash 转后台，跑完自己开一轮〔忙时调研 §0.1 第 5 条 b、§5.2〕 | `interrupt_then_send`：`limited`，旧实测 | 忙时 T10 |
-| 立即送达 | 没有：mod 没有 send now，原生 send now 会连带草稿和全部排队项〔忙时调研 §0.1 第 5 条、§5.4〕 | `immediate`：`unsupported`，读代码 | SDK 路线另算：忙时 T13 |
+| 等本轮结束 | 常驻进程扣着、不认领；会话空闲时 mod 认领，再 `$.prompt.submit({ text, asUser: true })`，调用在新回合开始时返回。实测插件提交不碰终端草稿和光标，所以不再以「终端没有草稿」为认领条件〔实测报告 `docs/research/claude-code-measurements.md` 第 4 节、0.6；票 09〕 | `after_turn`：实测可用（2.1.353，manual），`speaker` 为 `person_text_plugin_origin` | bypass 模式下实现时补测 |
+| 下一步送达 | `$.prompt.submit({ text, asUser: true, wait: false })`：当前工具调用结束后进入正在跑的回合，进入时返回；对标终端的 `Ctrl+X Enter`，不是普通回车〔实测报告 `docs/research/claude-code-measurements.md` 8.4、8.7〕 | `next_step`：实测可用，`speaker` 为 `no_person` | 模型读到的形态和权限后果 |
+| 打断后发送 | 认领后先 `$.turn.abort({ turnId })`，再 `$.prompt.submit({ text, asUser: true })`；正在跑的 Bash 转后台，跑完自己开一轮〔实测报告 `docs/research/claude-code-measurements.md` 第 5 节、8.6〕 | `interrupt_then_send`：实测可用 | |
+| 立即送达 | 没有：终端普通回车会把正在跑的 Bash 转后台、同回合读到消息，mod 做不到；原生 send now 会连带草稿和全部排队项〔实测报告 `docs/research/claude-code-measurements.md` 0.4 第 1 条；忙时调研 §5.4〕 | `immediate`：`unsupported`，实测 | |
 | 附件 | 插件提交的提示不展开 `@file` 提及和粘贴的图片〔接入面调研 §2.1 引 `PromptSubmitArgs`〕。把文件放进工作目录、在文字里写路径，是一种有限做法 [推断] | `content.image`：`unsupported`；`content.file`：`limited`，推断 | |
-| Agent 已排队 | 会话记录里先出现一条 `queue-operation`（enqueue）；或 mod 自己的 `prompt.submit` 钩子里，`next(e)` 在「queued behind the running one」时返回〔忙时调研 §6〕 | 拿得到就列进 `evidence`，拿不到就跳过这一层 | 忙时 T12 |
-| 已进入回合 | 默认提交：调用返回，加上随后的 `turn.start`（用 `text` 对上）。`wait: false`：进入时返回，但 `PromptSubmitInput.turnId` 不一定是它实际进入的回合，回合 ID 记为不明〔忙时调研 §6〕 | — | 忙时 T11 |
+| Agent 已排队 | 只有会话记录里的 `queue-operation` enqueue：调用时就写入，但插件项的 `content` 为空，只能按时间对。mod 自己的 `prompt.submit` 钩子听不到自己的提交，原写法被实测推翻〔实测报告 `docs/research/claude-code-measurements.md` 0.4 第 7 条〕 | 弱证据：列进 `evidence` 时标推断 | |
+| 已进入回合 | 默认提交：调用返回，加上随后的 `turn.start`。`wait: false`：进入时返回；旁观插件在 `prompt.submit` 里看到的 `turnId` 就是它实际进入的回合，只测了一次〔实测报告 `docs/research/claude-code-measurements.md` 0.6〕 | — | |
 | 结束、被拒、被丢 | `turn.complete` 的原因；`{ drop: <原因> }`〔忙时调研 §3.3、§6〕 | — | |
 | 转待核对的情形 | mod 在回合中重载：话照样进入，新实例不知道；排队时进程被 SIGTERM（请进程退出的系统信号）：记录里只剩 enqueue，续接后也不补〔忙时调研 §6；接入面调研 §0.2〕 | — | |
 | **停止** | | | |
-| 停止 | 认领后 `$.turn.abort({ turnId })`。调用返回即「Agent 确认停止」（3 到 40 毫秒）；`turn.complete`（`aborted`）即「回合终止」（再晚 0 到 3.3 秒）；回合不对时被拒，记「过期」〔接入面调研 §2.1「停止回合」；忙时调研 §5.2〕。它不算原生的 Stop：不锁插件输入，正在跑的 Bash 转后台而不是被杀〔忙时调研 §0.1 第 4 条、§5.2〕 | `stop`：`limited`，`turnBinding` 为 `native`，旧实测；与终端 Esc 是否等价看忙时 T7 | 忙时 T7 |
-| 「仍可能开新一轮」 | 转后台的 Bash（工具结果 `Command running in background with ID: …`），跑完后以 `task-notification` 自己开一轮；后台子代理在终端按 Esc 时不停；终端排着的话，mod 看不看得见未知〔忙时调研 §3.4〕 | `reportsBackground`：`limited`；`reportsNativeQueue`：`unverified` | 忙时 T5、T8、T9、T10 |
-| 终端 Esc 闸门 | 见第 6.4 节例二 | — | 忙时调研 §8.0 阳性对照 |
+| 停止 | 认领后 `$.turn.abort({ turnId })`：实测 4 毫秒返回，30 毫秒后 `turn.complete` 记 `aborted`，Interrupt 钩子收到 `source: system`；不锁插件输入；正在跑的 Bash 转后台而不是被杀，跑完自己开一轮。和终端 Esc 不等价：Esc 杀前台 Bash，并让插件提交被拒到有人在电脑上输入〔实测报告 `docs/research/claude-code-measurements.md` 0.6、第 5 节〕 | `stop`：`limited`（实测），`turnBinding` 为 `native` | |
+| 「仍可能开新一轮」 | 转后台的 Bash 跑完后以 `task-notification` 自己开一轮；终端 Esc 时排着的话随即作为新一轮发出；SDK `interrupt()` 之后 `still_queued` 里的话照常运行〔实测报告 `docs/research/claude-code-measurements.md` 0.4 第 8 条〕。mod 能不能列全终端里的排队项，没测 | `reportsBackground`：`limited`；`reportsNativeQueue`：`unverified` | |
+| 终端 Esc 闸门 | 实测成立：终端按 Esc 后插件提交被拒，原文 `the session was stopped and nobody has sent input since`；Esc 时自动发出的排队消息不解除它〔实测报告 `docs/research/claude-code-measurements.md` 第 5 节、8.6〕。产品处理见票 17 | — | |
 | **回答原生请求** | | | |
-| 权限请求 | `PermissionRequest` 命令钩子把请求交给常驻进程后阻塞等待；手机的回答被核心受理、钩子认领后，返回 allow 或 deny；等不到就什么都不返回，终端框继续等人。默认 600 秒超时，可用 `timeout` 改，这就是手机可答的截止时间〔接入面调研 §1.1、§2.2〕 | `answer.permission`：`unverified` | 接入面 T1 |
-| 终端先答了权限请求 | 钩子进程被取消或消失，或者从 mod 的 `session.state`、`tool.call` 完成推断〔接入面调研 §4 T1 判读 (c)〕 | — | 接入面 T1 |
-| 选择题 | mod 的 `tool.call` 遇到 AskUserQuestion：先调 `next(e)` 不等它，同时经 `$.http.fetch` 长轮询等手机的答案；答案被认领后返回 `{ result: { questions, answers } }`；终端先答时，`next(e)` 带回终端的答案，解决者记 `terminal`。mod 钩子自身最多执行 40 秒，但花在 `next` 和 `$` 调用里的时间不算（`$.clock.sleep` 除外）〔接入面调研 §0.1 第 2 条、§2.1「回答原生请求」〕 | `answer.choice`：`unverified` | 接入面 T2 |
-| 计划确认 | mod 返回 `{ result: { plan, isAgent: false } }`：对话框关掉，Claude 照计划做，但会话可能仍停在计划模式。补救是之后第一次权限请求时由钩子返回 allow 加 `setMode`；另一条路是 `PermissionRequest` 钩子返回 allow 加 `updatedInput`〔接入面调研 §2.1、§2.2〕 | `answer.plan`：`limited`，旧实测 | 接入面 T3 |
-| 替用户拒绝 | `tool.call` 挂着 `next` 时返回 `{ deny }`，按声明会中止下面的权限框〔接入面调研 §1 表下注 ②〕 | — | 接入面 T1 (e) |
+| 权限请求 | `PermissionRequest` 命令钩子把请求交给常驻进程后阻塞等待；手机的回答被核心受理、钩子认领后，返回 allow 或 deny；等不到就什么都不返回，终端框继续等人。`timeout` 设 86400：实测 900 秒后答仍生效〔实测报告 `docs/research/claude-code-measurements.md` 0.2〕 | `answer.permission`：实测可用（2.1.353，manual） | bypass 下不弹，实现时补测 |
+| 终端先答了权限请求 | 钩子进程既不被取消也不退出，晚到的答复无效。只能依据 mod 的 `session.state`（waiting 变 busy）或该工具 `tool.call` 的 `next(e)` 落定判断；适配插件随后让挂着的钩子进程不作答复地退出〔实测报告 `docs/research/claude-code-measurements.md` 0.2〕 | — | |
+| 选择题 | mod 的 `tool.call` 遇到 AskUserQuestion：先调 `next(e)` 不等它，同时经 `$.http.fetch` 长轮询等手机的答案；答案被认领后返回 `{ result: { questions, answers } }`；终端先答时 `next(e)` 带回终端的答案，解决者记 `terminal`。实测长轮询和定时器两种等待写法在 600 秒后都生效，40 秒执行上限不影响〔实测报告 `docs/research/claude-code-measurements.md` 0.2〕 | `answer.choice`：实测可用 | bypass 下实现时补测 |
+| 计划确认 | 走 `PermissionRequest` 钩子返回 allow 加 `updatedInput`：实测能关框、退出计划模式并恢复原来的模式。只用 mod 返回 `{ result }` 会留在计划模式，不用这条路〔实测报告 `docs/research/claude-code-measurements.md` 第 6 节〕 | `answer.plan`：实测可用（走钩子） | bypass 下实现时补测 |
+| 替用户拒绝 | `tool.call` 挂着 `next` 时返回 `{ deny }`：实测关框，工具结果是拒绝原文〔实测报告 `docs/research/claude-code-measurements.md` 0.2〕 | — | |
 | 「总是允许」类选项 | 钩子输入里有 `permission_suggestions`，但钩子能否兑现「总是」没有证据〔接入面调研 §2.2〕 | 先只列 `allow_once`、`reject_once`，推断 | |
 | **撤回、新建、续接、写入者** | | | |
 | 撤回 | 认领之前由核心作废；已交出的收不回〔忙时调研 §5.4〕 | `withdraw.nativeQueued`：`unsupported`，读代码 | |
 | 停后台任务 | mod 上没有对应调用〔忙时调研 §5.4〕[推断] | `stopTask`：`unsupported` | |
-| 新建 | `claude --bg`，同一个插件自动加载；打印会话 ID（短 ID 是前 8 位），mod 登记后即「已登记」。未信任的目录退出码 1；后台会话的环境来自后台服务，代理变量可能带不进去；没人附着、空闲超过 1 小时可能被停〔接入面调研 §2.3、§0.3 第 1 项〕。用 `--bg` 还是 SDK 起，归票 09 | `attach.relayLaunched`：`limited`，一手文档加旧实测 | 接入面 T9 |
+| 新建 | `claude --bg`，同一个插件自动加载，并加 `--settings` 文件，内容 `{"worktree":{"bgIsolation":"none"}}`：不加的话，git 仓库里的后台会话被强制进 worktree，并被指示自动 commit、有远端就 push。启动后核对会话确实在所选项目目录里；权限模式按这份配置平时的默认；未信任的目录起不来；环境变量来自后台服务第一次启动时〔实测报告 `docs/research/claude-code-measurements.md` 第 7 节；票 09〕 | `attach.relayLaunched`：实测可用（manual，各测一轮） | bypass 下的隔离验收见票 15 |
 | 续接 | `claude --bg --resume <完整 ID>`，只在没有活进程持有时。碰到正在运行的会话会另起副本，所以先查 `sessions/*.json`。续接失败时退出码照样是 0，约 10 到 12 秒后才变成 failed〔接入面调研 §2.3〕 | `attach.resumeExited`：`limited`，旧实测 | 接入面 T6 |
 | 第二个写入者 | 两个 `sessions/<pid>.json` 指向同一会话 ID，用 pid 加 `procStart` 排除残留文件；没装 mod 的进程也算〔接入面调研 §2.1「识别退出」、§2.4；feishu-cc 协议 规则 1、17〕 | `secondWriterDetection`：`limited`，旧实测（文件格式无文档） | 接入面 T6、T8 |
 | **会话级条件** | | | |
-| 需本机启用 | `sessions/*.json` 里有、却没有 mod 登记的进程，记 `live_needs_enable`〔接入面调研 §0.1 第 2 条〕 | — | 接入面 T5 |
-| 草稿 | 认领前 `$.prompt.read()`；有草稿就不认领，会话级条件 `draft_present`〔接入面调研 §2.1「草稿」〕 | — | 接入面 T4 |
+| 需本机启用 | `sessions/*.json` 里有、却没有 mod 登记的进程，记 `live_needs_enable`。实测（2.1.354）：插件装好之后新开的会话自动加载；装插件那一刻已开着的会话要输一次 `/reload-plugins`〔实测报告 `docs/research/claude-code-measurements.md` 第 12 节〕 | — | |
+| 草稿 | 实测插件提交、被拦下的提交、终端按 ↑ 和 Esc 都不碰草稿和光标〔实测报告 `docs/research/claude-code-measurements.md` 第 4 节〕，所以不再以「有草稿」为不认领的条件；`$.prompt.read()` 只用于提示 | — | |
 | SDK 和 `-p` 会话 | mod 照样加载，按 `session.start` 的 `surface`、`isInteractive` 保持旁观〔接入面调研 §0.2〕 | — | 接入面 T7 |
+| 候选项目 | 读这份配置的 `.claude.json` 里 `projects` 下已信任的目录（`hasTrustDialogAccepted`），加上最近会话所在的目录，经 `query({ kind: 'projects' })` 交给核心（格式无文档）〔票 09 后续修订〕 | `projects`：`limited` | |
+| 守卫 | 插件里不注册任何 `classic.*` 钩子：守卫下它们不运行，还会往会话里注入一条通知〔实测报告 `docs/research/claude-code-measurements.md` 0.4 第 6 条〕 | — | |
 | 外部风险 | 公司托管设置将来开 `allowManagedModsOnly`、屏蔽 skills 目录插件或禁止 WebFetch，mod 路线失效，钩子仍在〔接入面调研 §3 第 9 条〕 | 那时 `attach.terminalOpened` 降为 `read_only` 或 `unsupported` | 测不了，只记风险 |
 
 ### 8.2 通用 ACP 适配插件
