@@ -519,12 +519,12 @@ i.s{background:none!important;box-shadow:inset 0 0 0 1.5px #8F959E}
       <thead><tr><th>要的能力</th><th>靠什么</th><th>到哪一步了</th></tr></thead>
       <tbody>
         <tr><th scope="row">一群会话在后台跑</th><td>Claude Code 自带的后台会话。终端关了还在，随时能进去说话。</td><td class="st">已有，试过</td></tr>
-        <tr><th scope="row">会话开会话，干完叫醒它</th><td>一个会话自己开出 3 个，收工；3 个做完后把它叫醒，会话 ID 不变。助手的工具要放进插件，不能靠启动参数，否则叫醒后会变成另一个会话。</td><td class="st">试过一次，通</td></tr>
+        <tr><th scope="row">会话开会话，干完叫醒它</th><td>一个会话自己开出 3 个，收工；3 个做完后把它叫醒，会话 ID 不变。第一次启动时给的设置，叫醒后都还在；叫醒时再加新的，会变成另一个会话。</td><td class="st">试过一次，通</td></tr>
         <tr><th scope="row">几十上百个临时帮手</th><td>Claude Code 自带的子智能体和工作流。它们在某个会话里面跑，进不去，飞书上只显示个数。</td><td class="st">已有，<br>个数要做</td></tr>
         <tr><th scope="row">话题、提问、消息不丢</th><td>feishu-cc 现在的核心和插件。</td><td class="st">已有</td></tr>
         <tr><th scope="row">分得清是谁开的、谁说的</th><td>核心要补三处：记下会话是谁开的；多一种「会话发来的话」；助手开的会话默认不建话题、不提醒。</td><td class="st">要做，要动核心</td></tr>
         <tr><th scope="row">单子、样品、进度、验收</th><td>一个新插件。</td><td class="st">要做</td></tr>
-        <tr><th scope="row">推送和合并真的拦得住</th><td>在工具执行前拦下来，不靠跟模型说好。跳过授权的后台会话里试过，照直写的命令拦得住。</td><td class="st">试过一次，<br>绕着写的没试</td></tr>
+        <tr><th scope="row">推送和合并真的拦得住</th><td>Claude Code 的后台会话会自己提交，有远端仓库时还会自己推送，所以要在执行前拦下来，不靠跟模型说好。照直写的命令试过，拦得住。</td><td class="st">试过一次，<br>绕着写的没试</td></tr>
       </tbody>
     </table>
     <h2>借了谁的什么</h2>
@@ -532,16 +532,17 @@ i.s{background:none!important;box-shadow:inset 0 0 0 1.5px #8F959E}
       <tbody>
         <tr><th scope="row">Multica</th><td>智能体不能自己说做完，只能交上来等人收。派完就停，有结果再叫醒。来回和失败都有次数上限。</td></tr>
         <tr><th scope="row">Orca</th><td>开工前写明怎么算做完。问题带选项和推荐，只卡住相关的那几处。正在跑的不来打扰人。</td></tr>
-        <tr><th scope="row">dreamux</th><td>一件事一个话题，一个带头的。</td></tr>
-        <tr><th scope="row">botmux</th><td>飞书和终端里是同一个会话。</td></tr>
-        <tr><th scope="row">自己想的</th><td>先收样品再铺开；答一次管一类；用过的标准留给下一次。</td></tr>
+        <tr><th scope="row">dreamux</th><td>一件事一个话题，一个带头的。带头的不去核验每份产出，不然总数会被它自己卡住。</td></tr>
+        <tr><th scope="row">botmux</th><td>飞书和终端里是同一个会话。要人定的事带选项和推荐，一事一张卡；没有新情况就不发消息。</td></tr>
+        <tr><th scope="row">没找到别人这样做的</th><td>先收样品再铺开；答一次管一类；做完了抽几处给你看。查了 14 家的说明，没装起来用过。</td></tr>
         <tr><th scope="row">没借</th><td>看板、多人分工、几十种 CLI、模板市场、内置编辑器和浏览器。</td></tr>
       </tbody>
     </table>
-    <h2>动手前要先试的四件事</h2>
+    <h2>动手前要先试的五件事</h2>
     <ol class="checks">
       <li><b>额度够不够。</b>8 个会话一起跑，额度大约也按 8 倍走。先拿一件真事量一次，再定默认同时几个。</li>
       <li><b>截图能不能替你验。</b>这里靠它筛掉 82 处。筛不准，你就得自己看，这套就不成立。换成别的活，也要先想好机器拿什么来验。</li>
+      <li><b>合回来顺不顺。</b>8 个会话各改各的，最后要合到一起。改到同一个文件会冲突，还没试过。</li>
       <li><b>绕着写的推送拦不拦得住。</b>照直写的能拦，包在脚本里的没试。不行就干脆不给这些会话推送的权限。</li>
       <li><b>一百来个带颜色的格子。</b>飞书卡片能不能这样显示、更新得够不够快，没在真手机上试过。试不通就退成一行一个数。</li>
     </ol>
