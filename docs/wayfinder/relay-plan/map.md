@@ -1,11 +1,13 @@
 ---
 type: wayfinder-map
 title: Relay：从产品原型到可开工的里程碑与架构
-status: open
+status: shelved
 created: 2026-12-21
 ---
 
 # Relay：从产品原型到可开工的里程碑与架构
+
+> **2026-12-24 搁置。** 用户定：App 先放着，主线改为 feishu-cc。理由和重开条件见 [`docs/plan.md`](../../plan.md)。没做完的票 12、14、15、16 标成 `shelved`。重开时先按 `docs/plan.md` 第 6、7 节重定范围，再把要做的票改回 `open`。
 
 ## Destination
 
@@ -20,7 +22,7 @@ created: 2026-12-21
 - 每次会话：决策票调用 grilling + domain-modeling，架构票另调用 codebase-design，调研票调用 research。调研只读；需要实测的另开 task 票。未实测的结论一律标「待验证」。
 - 写作：中文；引用代码写「文件路径 + 符号名」，不写行号；缩写、代号首次出现时用半句话解释。私有仓库名和内容不进任何网页搜索。
 - 提交授权（用户 2026-12-21 同意）：在本地工作分支上随做随提交，提交说明用英文；不推送到 GitHub，不动 main，合并由用户决定。
-- Tracker：本地 markdown。地图是本文件，票在 `tickets/`。票的 frontmatter：`id`、`title`、`type`（research / prototype / grilling / task）、`status`（open / closed）、`assignee`（认领人，空 = 未认领）、`blocked_by`（票 id 列表）。前沿 = status 为 open、assignee 为空、blocked_by 里的票全部 closed。认领 = 先填 assignee 再开工。解决 = 在票末追加 `## Resolution`，status 改 closed，并在下面「Decisions so far」加一行。
+- Tracker：本地 markdown。地图是本文件，票在 `tickets/`。票的 frontmatter：`id`、`title`、`type`（research / prototype / grilling / task）、`status`（open / closed / shelved，shelved 是搁置，不进前沿，也不算 closed）、`assignee`（认领人，空 = 未认领）、`blocked_by`（票 id 列表）。前沿 = status 为 open、assignee 为空、blocked_by 里的票全部 closed。认领 = 先填 assignee 再开工。解决 = 在票末追加 `## Resolution`，status 改 closed，并在下面「Decisions so far」加一行。
 
 ## Decisions so far
 
@@ -38,6 +40,7 @@ created: 2026-12-21
 - [「立即送达」能否与终端原生等价](tickets/10-grilling-immediate-delivery.md)：做不到，Claude Code 会话上不提供「立即送达」，只给「等这一轮结束」「下一步送达」「打断后发送」三档
 - [里程碑拆分](tickets/13-grilling-milestones.md)：八个里程碑：桌边跑通（真机走通核心承诺）→ 第一次真的出门（个人试用版）→ 多会话多设备工作台 → 助手只观察 → 接入 Codex → 亲自验收 → 委托 → 连续一周（完整日用版）
 - [电脑上按过停止后，手机发不进去怎么办](tickets/17-grilling-terminal-stop-lock.md)：用户定：第一个里程碑只如实提示；「转到后台接着做」放进里程碑 2
+- [App 搁置，主线改为 feishu-cc](../../plan.md)：2026-12-24 用户定。八个里程碑、自写的插件宿主和网页版手机端都不再做
 
 ## Not yet specified
 
