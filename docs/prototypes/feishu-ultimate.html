@@ -475,15 +475,16 @@ button.plain:active{background:var(--fill)}
       <thead><tr><th>地方</th><th>管什么</th><th>到哪一步了</th></tr></thead>
       <tbody>
         <tr><th scope="row">消息列表</th><td>停下来等你的会话压在最上面，最多三条，先是要你拿主意的，再是出错的，最后是做完的。点掉就下去。</td><td class="st">要先验证</td></tr>
-        <tr><th scope="row">机器人单聊</th><td>输入框上面常驻四个按钮：现在、新建会话、监听的群、设置。「现在」一张卡片看全部，能当场点掉。</td><td class="st">新建和设置已有命令，<br>按钮和「现在」要做</td></tr>
+        <tr><th scope="row">机器人单聊</th><td>输入框上面常驻四个按钮：现在、新建会话、监听的群、设置。「现在」一张卡片看全部，能当场点掉。</td><td class="st">新建和设置已有命令，<br>「现在」要做，<br>四个按钮要先验证</td></tr>
         <tr><th scope="row">话题</th><td>一个会话一个话题，过程照终端的写法，回答单独一张。Codex 的话题用 Codex 终端自己的写法。</td><td class="st">话题和回答已有，<br>终端写法正在做，<br>Codex 要做</td></tr>
         <tr><th scope="row">云文档</th><td>计划、评审报告这类长东西发成文档，在哪句上写评论就改哪句。</td><td class="st">要先验证</td></tr>
         <tr><th scope="row">别人的群</th><td>照你写的规则，从静音的群里挑出要你看的，开会话去查；回复由它起草，你自己发。</td><td class="st">要做</td></tr>
       </tbody>
     </table>
-    <h2>动手前要先试的四件事</h2>
+    <h2>动手前要先试的五件事</h2>
     <ol class="checks">
       <li><b>列表置顶条。</b>要开两个新权限、发一次应用版本。文档没写明的有两处：点上面的按钮电脑收不收得到，来的时候手机响不响。点进去只能到单聊，到不了具体话题。试不通，就退回话题在列表里自己的那一条，也就是「不能用」那一档。</li>
+      <li><b>输入框上的四个按钮。</b>要在应用后台配好菜单、订阅点击事件，也得发一次应用版本，可以和上一条一起发。试不通，就还是打 /new、/settings 这些命令。</li>
       <li><b>文档评论。</b>机器人建文档、收评论都要新权限。试不通，计划还是用现在的卡片，批准或写一句修改意见。</li>
       <li><b>手机上新开 worktree。</b>后台会话能不能一开始就建好 worktree，没测过。试不通，先选主目录或已有的 worktree。</li>
       <li><b>Codex。</b>这里只画了从飞书新开的。能不能接上终端里已经开着的 Codex，没查过。</li>
@@ -688,7 +689,8 @@ function after(ms, fn, sid) {
 }
 function skip() { const jobs = queue.sort((a, b) => a.due - b.due); queue = []; jobs.forEach(j => clearTimeout(j.id)); instant = true; jobs.forEach(j => j.fn()); instant = false; draw(); }
 function cancel(sid) { queue.forEach(j => j.sid === sid && clearTimeout(j.id)); queue = queue.filter(j => j.sid !== sid); }
-const last = sid => S.sess[sid].turns[S.sess[sid].turns.length - 1];
+/* 会话当前的回合。/status 这类当场答完的不算，它不改变会话停在哪一步 */
+const last = sid => S.sess[sid].turns.findLast(t => !t.local);
 function play(sid, script, done) {
   let i = 0;
   const go = () => { if (i >= script.length) return done && done(); const [ms, fn] = script[i++]; after(ms, () => { const t = last(sid); fn(t); if (t.state === 'done' && !t.doneAt) t.doneAt = S.clock; touch(sid); go(); }, sid); };
@@ -726,9 +728,9 @@ function pick(sid, n, text) {
   if (sid === 'export') play(sid, EXPORT_2(n));
   if (sid === 'preview') play(sid, PREVIEW_2(n), () => { S.clock = '10:41'; if (S.stop === 3) S.stop = 4; if (S.scr.sid === 'preview') S.ack.preview = true; });
 }
-function resume(sid) {
+function resume(sid, text) {
   const t = last(sid); if (t.state !== 'err') return;
-  t.blocks.push({ k: 'broke', t: t.err, at: t.askAt }, { k: 'said', text: '继续', at: S.clock }); t.state = 'run'; t.now = 'Read the list code…'; touch(sid); S.tab = sid; toast('已让它继续'); play(sid, REVIEW_2);
+  t.blocks.push({ k: 'broke', t: t.err, at: t.askAt, click: !text }, { k: 'said', text: text || '继续', click: !text, at: S.clock }); t.state = 'run'; t.now = 'Read the list code…'; touch(sid); S.tab = sid; toast('已让它继续'); play(sid, REVIEW_2);
 }
 function approve(sid) {
   const t = last(sid); if (t.state !== 'plan') return;
@@ -736,7 +738,9 @@ function approve(sid) {
 }
 function speak(sid, text) {
   const t = last(sid); touch(sid); S.tab = sid;
-  if (text === '/status') { S.sess[sid].turns.push({ from: 'feishu', at: S.clock, text, blocks: [], state: 'done', status: true, local: true }); S.ack[sid] = true; return; }
+  if (text === '/status') { S.sess[sid].turns.push({ from: 'feishu', at: S.clock, text, blocks: [], state: 'done', status: true, local: true }); return; }
+  if (t.state === 'plan') { toast('原型里没有真的 Claude，后面照编好的改法演'); return comment(text, ''); }
+  if (t.state === 'err') return resume(sid, text);
   if (t.state === 'ask') return pick(sid, 0, text);
   if (t.state === 'run') {
     /* 忙的时候先排着；Claude 忙完手上这一步才看到，那时才进到过程里 */
@@ -749,10 +753,10 @@ function speak(sid, text) {
   after(1200, () => { n.state = 'done'; n.doneAt = S.clock; delete n.now; n.took = ['1s', '1 秒']; S.ack[sid] = true; n.answer = { lead: '收到。', tail: '这是原型，后面没有真的 Claude，只演示你说话之后的样子。' }; }, sid);
 }
 function openDoc() { if (S.stop === 0) S.stop = 1, S.clock = '10:22'; S.tab = 'layer'; nav({ n: 'doc' }); }
-function comment(text) {
+function comment(text, via = '文档评论') {
   S.doc = { state: 'sent', text }; const t = last('layer');
-  t.blocks.push({ k: 'said', text: `计划里「一次改完」这句：${text}`, via: '文档评论', at: S.clock });
-  after(1500, () => { S.doc.state = 'fixed'; t.blocks.push(say('改好了：分成两个 MR，第一个换 38 处，第二个只换编辑器的 9 处。')); touch('layer'); });
+  t.blocks.push({ k: 'said', text: via ? `计划里「一次改完」这句：${text}` : text, via, at: S.clock });
+  after(1500, () => { S.doc.state = 'fixed'; t.blocks.push(say('改好了：分成两个 MR，第一个换 38 处，第二个只换编辑器的 9 处。')); t.askAt = S.clock; touch('layer'); });
 }
 function startFromGroup() {
   S.hit = 'going';
@@ -772,8 +776,8 @@ function draft() {
   S.sess.preview.turns.push(t); touch('preview');
   after(1000, () => { t.state = 'done'; delete t.now; t.draft = true; t.took = ['4s', '4 秒']; S.ack.preview = true; });
 }
-function postToGroup() {
-  S.draft.copied = false; S.draft.posted = true; S.posts.push(['你', S.clock, DRAFT]);
+function postToGroup(text = DRAFT) {
+  S.draft.copied = false; S.draft.posted = true; S.posts.push(['你', S.clock, text]);
   after(1700, () => { S.posts.push(['林晓', '10:47', '收到，切到浅色能用了，谢谢！']); });
 }
 function attach() {
@@ -851,6 +855,8 @@ function arriveQuiet(k) { S.clock = STOPS[k].t; if (k === 2) { S.hit = 'new'; S.
 /* 现在该点哪里；「下一步」替你点 */
 function step() {
   const at = S.scr.n, to = (hint, run, label = '下一步') => ({ hint, run, label });
+  const off = why => to(`${why}这条岔路没有往下编。这一段重来，接着看。`, () => jump(S.stop), '这一段重来');
+  const inTopic = at === 'topic' && S.scr.sid === 'preview', toTopic = () => to('回到「附件预览白屏」这个话题。', () => { S.sheet = null; S.stack = [{ n: 'list' }, { n: 'chat' }]; nav({ n: 'topic', sid: 'preview' }); });
   const home = () => { S.stack = []; nav({ n: 'list' }, 'pop'); };
   if (S.stop === 0) {
     if (S.sheet) return to('点空白处收起来。', () => { S.sheet = null; });
@@ -859,6 +865,7 @@ function step() {
     if (at !== 'list') return to('随便看。回到消息列表继续。', home);
     if (last('export').state === 'ask') return S.feed ? to('点「先保留」，终端里的同一个会话会接着跑。', () => pick('export', 0)) : to('往下翻，找到「工位：修导出超时」点进去。这就是退一步的样子。', () => { S.tab = 'export'; nav({ n: 'topic', sid: 'export' }); });
     if (last('review').state === 'err') return to('接口报错停下的那个，点「继续」。', () => resume('review'));
+    if (last('layer').plan === 'ok') return to('计划你直接批了。接着是 10:24，群里来了活。', () => go(2));
     return to('点「看计划」。', openDoc);
   }
   if (S.stop === 1) {
@@ -876,13 +883,14 @@ function step() {
     if (S.hit === 'started') return to('点新开的话题，进去看它干活。', () => go(3, true));
     if (at !== 'chat') return to('回到和「工位」的单聊。', () => { S.stack = [{ n: 'list' }]; nav({ n: 'chat' }); });
     if (S.hit === 'new') return to('点「开会话排查」。', () => { S.hit = 'form'; });
+    if (S.hit === 'no') return off('这条你放过了。');
     if (S.hit === 'form') return to('都填好了，看一眼，点「开始」。', startFromGroup);
     return to('正在电脑上开会话。', null);
   }
   if (S.stop === 3) {
     const t = last('preview');
-    if (at !== 'topic' || S.scr.sid !== 'preview') return to('回到「附件预览白屏」这个话题。', () => { S.stack = [{ n: 'list' }, { n: 'chat' }]; nav({ n: 'topic', sid: 'preview' }); });
-    if (t.state === 'done') return to('这条岔路没有往下编。这一段重来，接着看。', () => jump(3), '这一段重来');
+    if (t.state === 'done') return off('');
+    if (!inTopic) return toTopic();
     if (t.state === 'ask') return to('它问你怎么改。选第一个，或者自己写。', () => pick('preview', 0));
     if (t.blocks.some(b => b.k === 'asked') && !t.queue) return to('它忙着，你也能接着说：发一句「改完直接提 MR」。', () => speak('preview', '改完直接提 MR'));
     return to('它在干活。灰色那几行点开能看每一步。', skip, '不等了');
@@ -892,11 +900,13 @@ function step() {
     if (S.draft.posted) return S.posts.length > 1 ? to('这件事在群里有了下文。接着是 14:00，开完会回到电脑前。', () => go(6)) : to('发出去了。', null);
     if (!S.sess.preview.turns.some(t => t.draft)) return to('它在写。', null);
     if (S.draft.copied) return at === 'group' ? to('点「粘贴」，再发送。', () => { postToGroup(); }) : to('点「打开附件预览反馈群」。', () => nav({ n: 'group', id: 'preview' }));
+    if (!inTopic) return toTopic();
     if (S.sheet === 'msg') return to('点「复制」。', copyDraft);
     return to('点那段草稿（真机上是长按），再点「复制」。', () => { S.sheet = 'msg'; });
   }
   if (S.shell) return to('正在接上手机上开的那个会话。', null);
   if (!S.said14) return to('在终端里接着说一句，看手机那边跟着更新。', termSay, '在终端里说一句');
+  if (last('preview').cut) return off('');
   if (!S.end) return to('终端里在跑，手机上同一个话题也在跑。', null);
   return to('走完了。往下翻，看整体形态和还没验证的几处。', () => jump(0), '从头再走一遍');
 }
@@ -967,10 +977,11 @@ function turnItems(s, t, n) {
     if (b.at && b.k !== 'broke') { flush(); segAt = b.at; }
     if (b.k === 'asked') { flush(); out.push([id + 'a' + k, reply('工位', b.at, card('grey', 'Claude 的提问', `<p>${esc(b.q)}</p><p>${b.own ? '你写的' : '你选了'}：<b>${esc(b.a)}</b></p>`, 'has'))]); }
     else if (b.k === 'approved') { flush(); out.push([id + 'v' + k, reply('工位', b.at, card('grey', '计划', '<p>已批准，照文档里最后一版做。</p>', 'has'))]); }
+    else if (b.k === 'said' && b.click) flush(); // 点按钮不算你发了一条消息，卡片上已经写了
     else if (b.k === 'said') {
       flush();
       me(`<span class="plain">${b.via ? `<span class="note">${b.via}　</span>` : ''}${esc(b.text)}</span>`, id + 'm' + k + b.text.length, b.at);
-    } else if (b.k === 'broke') { flush(); out.push([id + 'b' + k, reply('工位', b.at, card('grey', '出错停下了', `<p>${esc(b.t)}</p><p>你点了继续。</p>`, 'has'))]); } else seg.push(b);
+    } else if (b.k === 'broke') { flush(); out.push([id + 'b' + k, reply('工位', b.at, card('grey', '出错停下了', `<p>${esc(b.t)}</p>${b.click ? '<p>你点了<b>继续</b></p>' : ''}`, 'has'))]); } else seg.push(b);
   }
   if (!t.local && (seg.length || t.state === 'run')) flush(true);
   (t.queue || []).forEach((m, i) => me(`<span class="plain">${esc(m.text)}</span><div class="queued" data-s="has">Claude 正忙，忙完这一步就看到<button type="button" data-a="unsay:${s.id}:${i}">不发了</button></div>`, id + 'q' + i, m.at));
@@ -1097,7 +1108,7 @@ const VIEWS = {
     }
     return {
       top: navBar(`<b><span>工位</span><span class="tag ai">智能体</span></b>`, `${dots(22)}`, 'line'), items, start: 'end',
-      foot: composer('chat', '发送给 工位', `<div class="menu" data-s="todo">${[['now', '现在'], ['blank', '新建会话'], ['rules', '监听的群'], ['set', '设置']].map(([a, t]) => `<button type="button" data-a="menu:${a}">${t}</button>`).join('')}</div>`),
+      foot: composer('chat', '发送给 工位', `<div class="menu" data-s="check">${[['now', '现在'], ['blank', '新建会话'], ['rules', '监听的群'], ['set', '设置']].map(([a, t]) => `<button type="button" data-a="menu:${a}">${t}</button>`).join('')}</div>`),
     };
   },
   topic({ sid }) {
@@ -1288,7 +1299,7 @@ const DO = {
   whole: () => { if (matchMedia('(max-width:820px)').matches) document.body.dataset.pane = 'whole'; else $('#whole').scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); },
   send: key => {
     const i = $('.comp input'), text = i.value.trim(); if (!text) return; i.value = '';
-    if (key === 'group') { if (text === DRAFT || S.draft.pasted) postToGroup(); else S.posts.push(['你', S.clock, text]); return; }
+    if (key === 'group') { if (S.scr.id === 'preview' && (text === DRAFT || S.draft.pasted)) postToGroup(text); else if (S.scr.id === 'preview') S.posts.push(['你', S.clock, text]); else toast('原型里这个群发不出去'); return; }
     if (key === 'chat') { S.chat.push('me:' + S.chat.length + '|' + text); if (text === '/list') DO.menu('now'); else { S.blank.text = text; DO.menu('blank'); } return; }
     speak(key, text);
   },
