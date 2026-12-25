@@ -7,7 +7,7 @@
 | 位置 | 是什么 |
 |---|---|
 | [feishu-cc/](feishu-cc/README.md) | 代码。动手前先读它的 [CLAUDE.md](feishu-cc/CLAUDE.md) 和 [CONTRIBUTING.md](feishu-cc/CONTRIBUTING.md)。和飞书行为有关的决定只写在 `feishu-cc/docs/requirements.md` 和 `feishu-cc/docs/spec.md` |
-| [docs/plan.md](docs/plan.md) | 方向和分步 |
+| [docs/plan.md](docs/plan.md) | 开头是接下来要聊的事，后面是方向和分步 |
 | [docs/research/](docs/research/one-person-many-agents.md) | 调研。先看「一个人带很多 Agent」 |
 | [docs/prototypes/](docs/prototypes) | 能点的原型，浏览器双击打开 |
 
