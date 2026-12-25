@@ -18,7 +18,7 @@ import {
 } from '../../host/contract.ts'
 import manifest from '../../../package.json' with { type: 'json' }
 import { textFile } from '../../ui/file.ts'
-import { interrupt, outcomeOf } from '../../ui/interrupt.ts'
+import { interrupt, interruptTurn } from '../../ui/interrupt.ts'
 import { type Content, feishu, feishuConnection } from '../feishu/contract.ts'
 import { recordText } from './record.ts'
 import { type RenderParts, SessionCards, unfinished } from './session-cards.ts'
@@ -78,12 +78,9 @@ class Render {
 
   /** "中断": ends the turn the button names, as a turn's own card does; on the header card, the one the session runs. */
   async cancel({ value }: CardAction): Promise<CardAnswer> {
-    const sessionId = textOf(value, 'sessionId')
+    const session = this.parts.sessions.get(textOf(value, 'sessionId'))
     const named = textOf(value, 'promptId')
-    const came =
-      named === ''
-        ? await interrupt(this.parts.sessions.get(sessionId), this.delivery)
-        : outcomeOf(await this.delivery.cancel(sessionId, named))
+    const came = await (named === '' ? interrupt(session, this.delivery) : interruptTurn(session, named, this.delivery))
     if (came === 'idle') return { toast: { kind: 'info', text: '现在没有正在运行的回合' } }
     if (came === 'sent') return { toast: { kind: 'info', text: '正在中断…' } }
     return { toast: { kind: 'warning', text: came.why } }

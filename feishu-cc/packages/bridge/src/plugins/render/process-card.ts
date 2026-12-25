@@ -8,7 +8,7 @@ import type { Granularity } from '../../host/config-schema.ts'
 import type { Tally } from '../../host/contract.ts'
 import { brief, card, type Element, markdown, note, plain } from '../../ui/card.ts'
 import type { Card } from '../feishu/contract.ts'
-import { bytesOf, isTableRule, safeMarkdown, TABLES, tablesIn } from './text.ts'
+import { bytesOf, cutText, isTableRule, safeMarkdown, shownText, TABLES, tablesIn } from './text.ts'
 import { inputShown, outputOf } from './tools.ts'
 import { dot, type Ending, endingLine, happenedLine, headOf, runningLine, type Stops, workedFor } from './turn-card.ts'
 import { type Block, isSeen, type Task, type ToolCall, type Turn } from './turn.ts'
@@ -78,8 +78,8 @@ const DETAIL = 300
 /** What each call may take for what went in and came out, by its place among the blocks of the card. */
 type Details = (at: number) => number
 
-/** What a call that runs with a line of its own is given for what will come of it, in bytes. */
-const OUTCOME = 400
+/** The most bytes what came of a call takes, `TITLE` characters of Chinese; a call that runs is given them ahead. */
+const OUTCOME = 480
 
 /** The bytes a block takes, `detail` being what a call may take for what went in and came out. */
 function bytesOfBlock(block: Block, detail: number): number {
@@ -88,7 +88,9 @@ function bytesOfBlock(block: Block, detail: number): number {
   if (block.kind !== 'tool') return 100
   const { call } = block
   // The room of what is still to come of a call is kept, for a full card has no more given back.
-  const owed = call.status === 'running' ? detail + OUTCOME : 0
+  const isRunning = call.status === 'running'
+  // What came of a call counted with others is only the word that it failed.
+  const owed = (isRunning ? detail : 0) + (isRunning && !isCounted(block) ? OUTCOME : 0)
   const words = [headOfCall(call), outcomeOf(call), codeOf(call, detail)]
   const around = isCounted(block) ? 20 : aroundOf(call, detail)
   return words.reduce((sum, text) => sum + bytesOf(text), owed + around)
@@ -99,9 +101,10 @@ function aroundOf(call: ToolCall, detail: number): number {
   return codeOf(call, detail) === '' ? 250 : AROUND
 }
 
-/** The words of a text, or of a note on the way, which is a sentence or two: of a longer one, the beginning. */
-function wordsOf(block: Extract<Block, { readonly kind: 'text' | 'note' }>): string {
-  return block.kind === 'text' ? block.text : fit(block.text, LONG)
+/** The words of a text, or of a note on the way, which is a sentence or two: of one that is too much, the beginning. */
+function wordsOf({ kind, text }: Extract<Block, { readonly kind: 'text' | 'note' }>): string {
+  if (kind === 'text' || !isLong(text)) return text
+  return `${shownText(text, 0, cutText(text, 0, { bytes: LONG, tables: TABLES })).trimEnd()}\n…`
 }
 
 function isCounted(block: Block | undefined): boolean {
@@ -297,7 +300,20 @@ function failureOf(call: ToolCall): string {
 /** What came of a call, in a line; empty for nothing to say. */
 function outcomeOf(call: ToolCall): string {
   const came = call.came === '' && call.status === 'failed' ? failureOf(call) : call.came
-  return plain(brief(came, TITLE))
+  return plainWithin(brief(came, TITLE), OUTCOME)
+}
+
+/** `line` as plain words, cut where they would take more than `bytes`: each mark of Markdown takes five. */
+function plainWithin(line: string, bytes: number): string {
+  let used = bytesOf('…')
+  let shown = ''
+  for (const character of line) {
+    const next = plain(character)
+    used += bytesOf(next) - 2
+    if (used > bytes) return `${shown}…`
+    shown += next
+  }
+  return shown
 }
 
 /** A call among those counted, as its line opens on it. */

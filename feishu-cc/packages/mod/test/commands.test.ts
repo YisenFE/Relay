@@ -99,6 +99,15 @@ test('two dialogs, each open for a moment, are not one that stays; one said to b
   assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'dialog' })
 })
 
+test('a dialog that opened as the bridge was asked whether the command may run is the command’s once it stays', async () => {
+  const { clock, host, bridge, instance } = await started()
+  host.runCommand = () => new Promise(() => undefined)
+  bridge.send({ kind: 'slash', id: 'c-1', name: 'model', args: 'opus' })
+  instance.activityChanged({ status: 'waiting', waitingFor: 'dialog open' })
+  await clock.advance(DIALOG_MS)
+  assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'dialog' })
+})
+
 test('a dialog that opens while no slash command runs changes nothing for the commands', async () => {
   const { clock, host, bridge, instance } = await started()
   instance.activityChanged({ status: 'waiting', waitingFor: 'dialog open' })

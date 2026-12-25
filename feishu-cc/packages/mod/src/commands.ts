@@ -283,6 +283,8 @@ export class Commands {
         },
       }
     })
+    // One that opened as the bridge was asked whether the command may run is said to be open once only.
+    if (this.dialog !== undefined) this.awaitDialog()
     try {
       const ran = this.ports.host.runCommand(name, args).then(ranResult)
       const result = await Promise.race([ran, dialog])

@@ -952,6 +952,8 @@ test('an environment that cannot be set stops neither the command nor the mod', 
   const env = { set: () => Promise.reject(new Error('not here')) }
   assert.equal(await hostOf({ ...engine.$, env }).runCommand('model', 'opus'), 'ran')
   assert.match(engine.logs.join(), /FEISHU_CC_MODEL_SWITCH was not set/)
+  const started = await wired(CONFIG, (own) => Object.assign(own.$, { env }))
+  assert.notEqual(registrationOf(started.engine), undefined, 'the mod takes part in the session')
 })
 
 test('the command of hooks.json allows a switch of the model only while Feishu asked for it', () => {

@@ -191,4 +191,7 @@ test('/model and /effort sent alone are answered with what they take, a command 
   assert.deepEqual(await choicesOf('/Model'), ['/model default', '/model opus'])
   assert.deepEqual((await answerTo(w, '/model'))?.slice(0, 2), ['切换模型', '现在：claude-opus-5-6[1m]'])
   assert.equal(await choicesOf('/model opus'), undefined)
+  const noteOf = async (text: string): Promise<string> => JSON.stringify(await answerTo(w, text))
+  assert.match(await noteOf('/model'), /也会成为以后新会话的默认/)
+  assert.match(await noteOf('/effort'), /max 只管这个会话，auto 是回到模型自己的默认/)
 })

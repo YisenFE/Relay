@@ -584,29 +584,41 @@ test('what went in and came out gives way before the card does: the latest calls
     }
 })
 
-test('a card full of calls that run has room for what comes of them, and one of notes for their tables and length', () => {
-  const said = '*_"\\'.repeat(400)
-  const running = new Told()
-  for (let n = 0; n < 90; n += 1) running.called('Edit', { file_path: `/work/${String(n)}.ts` })
+/** `edits` calls that run at once, on the cards they are on then, once all of them failed with `said`. */
+function failedAtOnce(edits: number, said: string): number[] {
+  const told = new Told()
+  for (let n = 0; n < edits; n += 1) told.called('Edit', { file_path: `/work/${String(n)}.ts` })
   const posts: Post[] = []
-  extend(posts, { turn: turnOf(running.updates), ended: false, answered: false, due: false })
-  const failed = new Told()
-  failed.updates.push(...running.updates)
-  for (const { content } of running.updates) {
+  extend(posts, { turn: turnOf(told.updates), ended: false, answered: false, due: false })
+  const came = told.updates.map(({ content }, n) => {
     const { toolUseId } = content as { toolUseId: string }
-    const uuid = `came-${toolUseId}`
-    failed.updates.push({
-      kind: 'tool_call_update',
-      uuid,
-      promptId: 'p',
-      committed: true,
-      content: { toolUseId, status: 'failed', result: null, output: said, came: '' },
-    })
-  }
-  for (const card of drawn(posts, turnOf(failed.updates))) assert.ok(bytesOf(card) <= 25_000, String(bytesOf(card)))
+    const failed = { toolUseId, status: 'failed', result: null, output: said, came: '' }
+    return { kind: 'tool_call_update', uuid: `came-${String(n)}`, promptId: 'p', committed: true, content: failed }
+  })
+  return drawn(posts, turnOf([...told.updates, ...came])).map(bytesOf)
+}
+
+test('a card full of calls that run has room for what comes of them, whatever it is', () => {
+  for (const said of ['*'.repeat(400), '😀'.repeat(400), '"\\'.repeat(400), '失败'.repeat(400)])
+    for (const edits of [20, 26, 28, 30, 90])
+      for (const bytes of failedAtOnce(edits, said))
+        assert.ok(bytes <= 25_000, `${said.slice(0, 2)} ${String(edits)}: ${String(bytes)}`)
+})
+
+test('calls counted on one line stay on one card while they run, as they do once they came', () => {
+  const told = new Told()
+  for (let n = 0; n < 50; n += 1) told.called('Read', { file_path: `/work/${String(n)}.ts` })
+  assert.equal(shown(told).length, 1)
+})
+
+test('a card of notes has room for their tables and their length; of one that is too much it has the beginning', () => {
+  const table = '| a | b |\n| - | - |\n| 1 | 2 |'
   const noted = new Told()
-  for (let n = 0; n < 6; n += 1) noted.noted('| a | b |\n| - | - |\n| 1 | 2 |')
+  for (let n = 0; n < 6; n += 1) noted.noted(table)
   assert.equal(cards(noted).length, 2, 'three tables a card')
+  const [many = ''] = shown(new Told().noted(Array.from({ length: 5 }, () => table).join('\n\n')))
+  assert.equal(many.match(/\| - \| - \|/g)?.length, 3)
+  assert.match(many, /…/)
   for (const card of cards(new Told().noted('长'.repeat(12_000)))) assert.ok(bytesOf(card) <= 5000)
 })
 
