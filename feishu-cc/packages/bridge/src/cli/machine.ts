@@ -44,7 +44,7 @@ export function realMachine(): Machine {
     uid,
     shell: loginShell(),
     nodeVersion: process.version,
-    nodePath: stableNode(process.execPath, ['/opt/homebrew/bin/node', '/usr/local/bin/node']),
+    nodePath: stableNode(process.execPath, nodeLinks(process.execPath)),
     entry: fileURLToPath(new URL('feishu-cc.ts', import.meta.url)),
     modDir: fileURLToPath(new URL('../../../mod/', import.meta.url)),
     configDirEnv: process.env['CLAUDE_CONFIG_DIR'],
@@ -54,9 +54,16 @@ export function realMachine(): Machine {
   }
 }
 
+/** Where a link to the Node at `path` may be that an upgrade leaves: Homebrew's, and that of fnm's default version. */
+export function nodeLinks(path: string): string[] {
+  const fnm = /^(.*)\/node-versions\/[^/]+\/installation\/bin\/node$/.exec(realpathSync(path))
+  const links = ['/opt/homebrew/bin/node', '/usr/local/bin/node']
+  return fnm === null ? links : [...links, `${String(fnm[1])}/aliases/default/bin/node`]
+}
+
 /**
- * The first of `links` that leads to the Node at `path`, or `path`: Homebrew's Node runs from a directory named by its
- * version, which an upgrade deletes, while its link stays.
+ * The first of `links` that leads to the Node at `path`, or `path`: Homebrew's Node and fnm's run from a directory
+ * named by the version, which an upgrade may delete, while the link stays.
  */
 export function stableNode(path: string, links: readonly string[]): string {
   const real = realpathSync(path)

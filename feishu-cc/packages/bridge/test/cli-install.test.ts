@@ -24,7 +24,7 @@ import { test } from 'node:test'
 import { parseView, viewBridge } from '../src/cli/bridge-view.ts'
 import { USAGE } from '../src/cli/cli.ts'
 import { parsePrint, plistFile, renderPlist } from '../src/cli/launch-agent.ts'
-import { agentPath, realMachine, runAttended, stableNode } from '../src/cli/machine.ts'
+import { agentPath, realMachine, nodeLinks, runAttended, stableNode } from '../src/cli/machine.ts'
 import { renderConfig } from '../src/cli/settings.ts'
 import { editConfig } from '../src/host/config-file.ts'
 import { defaults, parseConfig } from '../src/host/config-schema.ts'
@@ -529,6 +529,20 @@ test('the real machine: this account and this checkout; a Node behind a link tha
   assert.equal(stableNode(process.execPath, [link]), link)
   assert.equal(await runAttended(['/bin/sh', '-c', 'exit 3']), 3)
   assert.equal(await runAttended(['/nowhere/at/all']), null)
+})
+
+test('a Node of fnm is known by the link of its default version, which an upgrade leaves; another version by its path', (t) => {
+  const fnm = join(realpathSync(scratch(t)), 'fnm')
+  const [used, other] = ['v26.13.0', 'v22.16.0'].map((version) => {
+    const bin = join(fnm, 'node-versions', version, 'installation/bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'node'), '')
+    return join(bin, 'node')
+  }) as [string, string]
+  mkdirSync(join(fnm, 'aliases'))
+  symlinkSync(join(fnm, 'node-versions/v26.13.0/installation'), join(fnm, 'aliases/default'))
+  assert.equal(stableNode(used, nodeLinks(used)), join(fnm, 'aliases/default/bin/node'))
+  assert.equal(stableNode(other, nodeLinks(other)), other)
 })
 
 test('a file that is a link is written where it leads, and stays a link', (t) => {
