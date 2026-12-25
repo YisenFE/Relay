@@ -66,7 +66,8 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
 .call dt{color:#6B591F}
 .call dd{margin:0}
 .call dd.need{font-weight:600}
-.raw{margin:11px 0 0;padding:9px 11px;background:rgba(255,255,255,.45);font:12.5px/1.7 var(--mono);border-radius:5px}
+.raw{margin:11px 0 0;padding:9px 11px;background:rgba(255,255,255,.45);border-radius:5px}
+.call .raw dl,.card .raw dl{margin:0;font-size:13.5px}
 .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
 .opts button{background:#2B2410;color:#FFE9B0;border-radius:5px;padding:6px 14px;font:600 14px/1.5 var(--ui)}
 .opts button:hover{background:#000}
@@ -82,6 +83,7 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
 .quiet b{color:var(--t-hi);font-size:17px}
 .line{list-style:none;margin:0;padding:0;font:14px/1.6 var(--ui)}
 .line li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #30334A;color:var(--t)}
+.line button:hover,.call .who:hover,.card .who:hover{text-decoration:underline;text-underline-offset:3px}
 .line li span:last-child{color:var(--t-dim);white-space:nowrap}
 .cap{color:var(--t-dim);font:13px/1.6 var(--ui)}
 
@@ -94,7 +96,7 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
 .glass{height:100%;border-radius:44px;overflow:hidden;background:#fff;color:var(--ink);display:flex;flex-direction:column;font:15.5px/1.5 var(--ui)}
 .glass :focus-visible{outline-color:var(--blue)}
 .sbar{padding:15px 30px 6px 36px;font-weight:600;display:flex;justify-content:space-between}
-.phead{text-align:center;font-weight:600;font-size:16.5px;padding:8px 0 11px;border-bottom:1px solid var(--line)}
+.phead{position:relative;text-align:center;font-weight:600;font-size:16.5px;padding:8px 0 11px;border-bottom:1px solid var(--line)}
 .chat{flex:1;overflow-y:auto;padding:16px 14px}
 .chat .day{text-align:center;color:#8F959E;font-size:12.5px;margin-bottom:14px}
 .card{border:1px solid var(--line);border-radius:9px;overflow:hidden}
@@ -115,6 +117,19 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
 .card .send{background:var(--blue);color:#fff}
 .card .links{color:var(--ink-2)}
 .card .raw{background:var(--fill)}
+
+.ret{position:absolute;left:8px;top:0;width:44px;height:44px;font-size:30px;line-height:38px;text-align:center}
+.msg{background:var(--fill);border-radius:9px;padding:8px 12px;margin:0 34px 10px 0;width:fit-content}
+.msg.me{background:#D1E3FF;margin:0 0 10px auto;max-width:86%}
+.foot{border-top:1px solid var(--line);padding:9px 14px 22px}
+.foot .field{border:1px solid var(--line);border-radius:7px;padding:5px 6px 5px 11px}
+.foot .field input{color:var(--ink);font:15px/1.6 var(--ui)}
+.foot .field:focus-within{border-color:var(--blue)}
+.foot .send{background:var(--blue);color:#fff}
+.tocall{border:1px solid var(--blue);color:var(--blue);border-radius:6px;padding:6px 14px;font-size:14px}
+.tocall:hover{background:#EAF0FF}
+.body>.opts button{background:var(--lamp);color:#2B2410}
+.body>.opts button:hover{background:#fff}
 
 .how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin:34px 0 0;border-top:1px solid var(--slate-line);padding-top:20px}
 .how h2{font:700 18px/1.5 var(--narr);margin:0 0 8px}
@@ -146,7 +161,7 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
     <div><h2>它怎么做</h2><ul>
       <li>会话一停下就排进队里。只按等了多久排，等得久的在前。</li>
       <li>你在哪个会话里发出一句话，就算手空出来了，它叫下一个。</li>
-      <li>要你做什么、依据、建议，是它读了会话最后那段话写的一句。点「原话」能看全文。</li>
+      <li>要你做什么、依据、建议，是它读了会话最后那段话写的一句。想不起来，点「想不起来了」看前情，或者点名字直接进那个会话。</li>
       <li>你手上有事，它不出声。队里原来没人、又停下来一个，才响一声。</li></ul></div>
     <div><h2>它不做什么</h2><ul>
       <li>不藏。只是做完报个信的，也照样排队，点「知道了」就过去。</li>
@@ -158,13 +173,13 @@ h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
 <script>
 const SEED = () => [
   { id: 'export', name: '修导出超时', wait: 1, log: [['u', '导出大文件会超时，改成流式写入'], ['c', '改好了，50 万行的表 40 秒导完。旧的导出入口还有两处在用，先留着还是直接删？我建议先留着，旧链接上周还有 31 次访问。']], draft: '先留着，下个版本再删', then: '好，旧入口留着，加上弃用提示。' },
-  { id: 'cache', name: '列表缓存', wait: 31, need: '缓存留 7 天还是 30 天', basis: '7 天约 40 GB，30 天约 170 GB', advice: '没有倾向', opts: ['7 天', '30 天'], log: [['u', '给列表加一层缓存'], ['c', '缓存加好了，命中率在本地是九成。保留几天要你定：7 天约占 40 GB，30 天约占 170 GB。两种都跑得动，我没有倾向。']], draft: '7 天，审计那张表单独留 90 天', then: '按这个配。' },
+  { id: 'cache', name: '列表缓存', wait: 31, mem: ['给列表加一层缓存', '先别管失效，能跑起来再说', '加了缓存层，本地命中率九成'], need: '缓存留 7 天还是 30 天', basis: '7 天约 40 GB，30 天约 170 GB', advice: '没有倾向', opts: ['7 天', '30 天'], log: [['u', '给列表加一层缓存'], ['c', '缓存加好了，命中率在本地是九成。保留几天要你定：7 天约占 40 GB，30 天约占 170 GB。两种都跑得动，我没有倾向。']], draft: '7 天，审计那张表单独留 90 天', then: '按这个配。' },
   { id: 'review', name: '评审列表接口', wait: 0, run: true, log: [['u', '把评审列表的接口补齐'], ['r', '在跑，写到第 3 个接口']] },
-  { id: 'pay', name: '结算页改版', wait: 23, need: '看改后的页面，行不行', basis: '改前改后 4 张截图，128 个测试全过', advice: '收下', opts: [], look: true, log: [['u', '结算页照新设计稿改'], ['c', '改完了。改前改后 4 张截图在上面，128 个测试全过。优惠那一行我照设计稿放在金额下面。']], draft: '金额没右对齐，优惠那行间距也不对，照设计稿改', then: '看到了，这就改。' },
-  { id: 'track', name: '清理旧埋点', wait: 17, need: '没有要你做的', basis: '删了 14 个没人用的埋点，测试全过', advice: '', opts: ['知道了'], log: [['u', '把没人用的埋点删掉'], ['c', '删了 14 个，测试全过，已提交到本地分支。']], draft: '知道了', then: '' },
-  { id: 'react', name: '升级 React 19', wait: 12, need: '第二批 9 个包接着升吗', basis: '第一批 12 个升完，测试全过', advice: '接着升', opts: ['接着升'], log: [['u', '升级到 React 19，分批来'], ['c', '第一批 12 个包升完了，测试全过。第二批还有 9 个，要接着升吗？我建议接着升。']], draft: '接着升', then: '开始第二批。' },
+  { id: 'pay', name: '结算页改版', wait: 23, mem: ['结算页照新设计稿改', '优惠那行也一起改', '改了 6 个文件，截了 4 张图'], need: '看改后的页面，行不行', basis: '改前改后 4 张截图，128 个测试全过', advice: '收下', opts: [], look: true, log: [['u', '结算页照新设计稿改'], ['c', '改完了。改前改后 4 张截图在上面，128 个测试全过。优惠那一行我照设计稿放在金额下面。']], draft: '金额没右对齐，优惠那行间距也不对，照设计稿改', then: '看到了，这就改。' },
+  { id: 'track', name: '清理旧埋点', wait: 17, mem: ['把没人用的埋点删掉', '', '删了 14 个，跑了测试'], need: '没有要你做的', basis: '删了 14 个没人用的埋点，测试全过', advice: '', opts: ['知道了'], log: [['u', '把没人用的埋点删掉'], ['c', '删了 14 个，测试全过，已提交到本地分支。']], draft: '知道了', then: '' },
+  { id: 'react', name: '升级 React 19', wait: 12, mem: ['升级到 React 19，分批来', '一批别超过 12 个包', '升完第一批，修了 3 处类型错误'], need: '第二批 9 个包接着升吗', basis: '第一批 12 个升完，测试全过', advice: '接着升', opts: ['接着升'], log: [['u', '升级到 React 19，分批来'], ['c', '第一批 12 个包升完了，测试全过。第二批还有 9 个，要接着升吗？我建议接着升。']], draft: '接着升', then: '开始第二批。' },
   { id: 'cases', name: '补测试用例', wait: 0, run: true, log: [['u', '给导出功能补上边界用例'], ['r', '在跑，12 个写了 5 个']] },
-  { id: 'login', name: '登录页文案', wait: 8, need: '推到远端，推了同事就能看到', basis: '改了 3 个文件，已提交到本地', advice: '推之前你看一眼文案', opts: ['推吧', '先别推'], log: [['u', '登录页的文案照这份改'], ['c', '改好了，3 个文件，已提交到本地。要推到远端吗？推了同事就能看到，建议你先看一眼文案。']], draft: '推吧', then: '好。' },
+  { id: 'login', name: '登录页文案', wait: 8, mem: ['登录页的文案照这份改', '按钮上的字别超过 4 个', '改了 3 个文件，提交到本地'], need: '推到远端，推了同事就能看到', basis: '改了 3 个文件，已提交到本地', advice: '推之前你看一眼文案', opts: ['推吧', '先别推'], log: [['u', '登录页的文案照这份改'], ['c', '改好了，3 个文件，已提交到本地。要推到远端吗？推了同事就能看到，建议你先看一眼文案。']], draft: '推吧', then: '好。' },
 ];
 let S;
 const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -190,7 +205,8 @@ const ACT = {
     if (S.view === 'now' && id !== S.tab) { S.opened++; if (by(id).run) S.missed = (S.missed || 0) + 1; }
     S.tab = id; if (!by(id).run) S.hand = id; S.raw = false; draw();
   },
-  go: id => { S.tab = id; S.hand = id; S.raw = false; draw(); const i = $('.main input'); if (i) i.focus(); },
+  go: id => { if (S.view === 'away') { S.topic = id; S.raw = false; return draw(); } S.tab = id; S.hand = id; S.raw = false; draw(); const i = $('.main input'); if (i) i.focus(); },
+  back: () => { S.hand = null; S.topic = null; S.raw = false; S.fresh = true; draw(); },
   later: id => { S.k = (S.k || 0) + 1; by(id).later = S.k; S.raw = false; S.fresh = true; draw(); },
   raw: () => { S.raw = !S.raw; S.fresh = false; draw(); },
   opt: v => { const [id, i] = v.split('|'); answer(id, by(id).opts[+i]); },
@@ -198,7 +214,7 @@ const ACT = {
 };
 const field = (id, value, hint) => `<form class="field" data-f="${id}"><input aria-label="${hint}" placeholder="${hint}" value="${esc(value)}" autocomplete="off"><button class="send">发送</button></form>`;
 const facts = x => `<dl><dt>要你做</dt><dd class="need">${esc(x.need)}</dd><dt>依据</dt><dd>${esc(x.basis)}</dd>${x.advice ? `<dt>它建议</dt><dd>${esc(x.advice)}</dd>` : ''}</dl>`;
-const rawOf = x => S.raw ? `<p class="raw">${esc(x.log.filter(l => l[0] === 'c').pop()[1])}</p>` : '';
+const rawOf = x => S.raw ? `<div class="raw"><dl><dt>你交代的</dt><dd>${esc(x.mem[0])}</dd>${x.mem[1] ? `<dt>你上次说</dt><dd>${esc(x.mem[1])}</dd>` : ''}<dt>然后它</dt><dd>${esc(x.mem[2])}</dd><dt>它的原话</dt><dd>${esc(x.log.filter(l => l[0] === 'c').pop()[1])}</dd></dl></div>` : '';
 const opts = x => x.opts.length ? `<div class="opts">${x.opts.map((o, i) => `<button type="button" data-a="opt:${x.id}|${i}">${esc(o)}</button>`).join('')}</div>` : '';
 function windowOf() {
   const x = by(S.tab);
@@ -206,31 +222,36 @@ function windowOf() {
   const log = x.log.map(([k, t]) => k === 'u' ? `<p class="u">❯ ${esc(t)}</p>` : `<p class="c ${k === 'r' ? 'run' : ''}"><span>${esc(t)}</span></p>`).join('');
   return `<section class="win main" aria-label="终端"><div class="bar" role="tablist">${tabs}</div><div class="body">${log}<div class="push">${x.run ? field('', '', '它在跑，不用你管') : field(x.id, x.draft, '回它一句')}</div></div></section>`;
 }
-const rest = v => v.length ? `<ol class="line">${v.map(y => `<li><span>${esc(y.name)}</span><span>停了 ${y.wait} 分钟</span></li>`).join('')}</ol>` : '';
+const rest = v => v.length ? `<ol class="line">${v.map(y => `<li><button type="button" data-a="go:${y.id}">${esc(y.name)}</button><span>停了 ${y.wait} 分钟</span></li>`).join('')}</ol>` : '';
 function machine() {
   const q = line(), x = q[0];
   let b;
-  if (S.hand) b = `<p class="quiet">你在「${esc(by(S.hand).name)}」里，不打扰你。<br><b>${q.length} 个在等</b></p>${rest(q)}<p class="cap">你发出这一句，它就叫第一个。</p>`;
+  if (S.hand) b = `<p class="quiet">你在「${esc(by(S.hand).name)}」里，不打扰你。<br><b>${q.length} 个在等</b></p>${rest(q)}<div class="opts"><button type="button" class="send" data-a="back:">回叫号机</button></div><p class="cap">真的用的时候按 ctrl+反引号，在哪个窗口都能叫出来。<br>你在这个会话里发出一句，它也会接着叫下一个。</p>`;
   else if (!x) b = `<p class="quiet"><b>没有会话在等你。</b><br>下一个停下来的会出现在这里，响一声。</p><div class="opts"><button type="button" class="send" data-a="again:">再来一遍</button></div>`;
-  else b = `<div class="call ${S.fresh ? 'in' : ''}"><span class="who">${esc(x.name)}</span><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="go:${x.id}">${x.look ? '过去看截图' : '过去看'}</button><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起原话' : '原话'}</button></div></div>${q.length > 1 ? `<p class="cap">后面还有 ${q.length - 1} 个</p>${rest(q.slice(1))}` : '<p class="cap">后面没有了</p>'}`;
+  else b = `<div class="call ${S.fresh ? 'in' : ''}"><button type="button" class="who" data-a="go:${x.id}">${esc(x.name)}</button><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="go:${x.id}">进这个会话</button><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起前情' : '想不起来了'}</button></div></div>${q.length > 1 ? `<p class="cap">后面还有 ${q.length - 1} 个</p>${rest(q.slice(1))}` : '<p class="cap">后面没有了</p>'}`;
   return `<section class="win side" aria-label="叫号机"><div class="bar"><span class="title">叫号机</span><span class="cnt">一个窄的终端窗口</span></div><div class="body">${b}</div></section>`;
 }
 function nothing() {
   const q = queue().filter(x => x.id !== S.hand);
   return `<section class="win side" aria-label="现在"><div class="bar"><span class="title">现在没有这个窗口</span></div><div class="body"><p class="quiet">会话停一次响一声。光听声音，不知道是谁，也不知道要你做什么。</p><p class="quiet"><b>还有 ${q.length} 个在等</b><br>是哪几个、谁等得最久，要自己翻。</p><p class="quiet">你翻了 ${S.opened} 次标签${S.missed ? `，${S.missed} 次翻到的不用你管` : ''}。</p></div></section>`;
 }
+function topic() {
+  const x = by(S.topic);
+  const log = x.log.map(([k, t]) => k === 'u' ? `<div class="msg me">${esc(t)}</div>` : k === 'c' ? `<div class="msg">${esc(t)}</div>` : `<div class="day">${esc(t)}</div>`).join('');
+  return `<div class="phead"><button type="button" class="ret" data-a="back:" aria-label="回叫号机">‹</button>${esc(x.name)}</div><div class="chat">${log}<button type="button" class="tocall" data-a="back:">回叫号机</button></div><div class="foot">${field(x.run ? '' : x.id, x.run ? '' : x.draft, '回复话题')}</div>`;
+}
 function phone() {
   const q = queue(), x = q[0];
-  const card = x ? `<div class="card"><div class="top"><span>等你</span><span>${q.length > 1 ? `后面还有 ${q.length - 1} 个` : '最后一个'}</span></div><div class="in"><span class="who">${esc(x.name)}</span><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起原话' : '原话'}</button></div></div></div>`
+  const card = x ? `<div class="card"><div class="top"><span>等你</span><span>${q.length > 1 ? `后面还有 ${q.length - 1} 个` : '最后一个'}</span></div><div class="in"><button type="button" class="who" data-a="go:${x.id}">${esc(x.name)}</button><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="go:${x.id}">进它的话题</button><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起前情' : '想不起来了'}</button></div></div></div>`
     : `<div class="card"><div class="top"><span>没有会话在等你</span></div><div class="in">刚才回了 ${S.n} 个。<div class="opts"><button type="button" data-a="again:">再来一遍</button></div></div></div>`;
-  return `<div class="away"><div class="words"><p>同一个队，换一张脸。飞书里只有这一张卡，你答完，它原地换成下一个。</p><p>队里原来没人、又停下来一个，手机响一次。你一个接一个地答，中间不再响。</p><p>要翻截图、看代码，还是点进那个会话自己的话题。</p></div><div class="phone"><div class="glass"><div class="sbar"><span>12:06</span><span>5G</span></div><div class="phead">叫号机</div><div class="chat"><div class="day">今天</div>${card}</div></div></div></div>`;
+  return `<div class="away"><div class="words"><p>同一个队，换一张脸。飞书里只有这一张卡，你答完，它原地换成下一个。</p><p>队里原来没人、又停下来一个，手机响一次。你一个接一个地答，中间不再响。</p><p>想不起来，就点会话的名字，进它自己的话题：前面说过的都在。看完点左上角，或者点它那条回复下面的「回叫号机」，就回到这张卡。</p></div><div class="phone"><div class="glass"><div class="sbar"><span>12:06</span><span>5G</span></div>${S.topic ? topic() : `<div class="phead">叫号机</div><div class="chat"><div class="day">今天</div>${card}</div>`}</div></div></div>`;
 }
 function cue() {
   const q = line();
-  if (S.view === 'away') return q.length ? '在卡片上点一个答案，或者打一句话。' : '都答完了。';
+  if (S.view === 'away') return S.topic ? (by(S.topic).run ? '回好了。点「回叫号机」，下一个已经换上来了。' : '你进了这个会话的话题。可以直接回，也可以先回叫号机。') : q.length ? '点会话的名字能进它的话题；记得的话，在卡片上直接答。' : '都答完了。';
   if (S.view === 'now') return S.hand === 'export' && !S.n ? '你正在回「修导出超时」。点「发送」，然后找出下一个该回谁。' : queue().length ? '下一个该回谁？一个个标签翻着找。' : '都答完了。';
-  if (S.hand) return S.n ? `你到「${by(S.hand).name}」里了。看完发一句，它再叫下一个。` : '你正在回「修导出超时」。点左边窗口里的「发送」，看右边。';
-  return q.length ? '它叫下一个了。点答案、直接回一句、过去看，或者让它过会儿再叫。' : '都答完了。';
+  if (S.hand) return S.n ? `你到「${by(S.hand).name}」里了。想起来了就回一句；不想回，点右边「回叫号机」。` : '你正在回「修导出超时」。点左边窗口里的「发送」，看右边。';
+  return q.length ? '它叫下一个了。记得就直接答；想不起来，点名字进那个会话。' : '都答完了。';
 }
 function draw() {
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'view:' + S.view));
