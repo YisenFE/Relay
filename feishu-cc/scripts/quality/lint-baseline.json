@@ -1,0 +1,9 @@
+{
+  "findings": [
+    {
+      "file": "fixtures/sample/src/sample.ts",
+      "rule": "eslint(complexity)",
+      "count": 1
+    }
+  ]
+}

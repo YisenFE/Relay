@@ -1,0 +1,7 @@
+{
+  "name": "@feishu-cc/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The quality gates behind npm run check.",
+  "type": "module"
+}

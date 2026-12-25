@@ -1,0 +1,345 @@
+{
+ "note": "mutator 519 sites; survivors = in-place confirmed (log/confirmed-survivor-ids.json); killed = worker kills + 7 tsc kills in place",
+ "total": {
+  "sites": 519,
+  "killed": 419,
+  "survived": 100
+ },
+ "perFunction": {
+  "api.ts KernelError constructor": {
+   "sites": 4,
+   "killed": 3,
+   "survived": 1
+  },
+  "api.ts (module) defaultPolicy": {
+   "sites": 3,
+   "killed": 3,
+   "survived": 0
+  },
+  "api.ts (module) defineHost": {
+   "sites": 5,
+   "killed": 5,
+   "survived": 0
+  },
+  "api.ts (module) makeHook": {
+   "sites": 6,
+   "killed": 4,
+   "survived": 2
+  },
+  "api.ts (module) service": {
+   "sites": 3,
+   "killed": 2,
+   "survived": 1
+  },
+  "order.ts (module) byKey": {
+   "sites": 7,
+   "killed": 6,
+   "survived": 1
+  },
+  "order.ts (module) computeOrder": {
+   "sites": 31,
+   "killed": 23,
+   "survived": 8
+  },
+  "order.ts (module) isRange": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "order.ts (module) mustPrecede": {
+   "sites": 3,
+   "killed": 3,
+   "survived": 0
+  },
+  "order.ts (module) orderTaps": {
+   "sites": 9,
+   "killed": 7,
+   "survived": 2
+  },
+  "order.ts (module) parseDep": {
+   "sites": 5,
+   "killed": 5,
+   "survived": 0
+  },
+  "order.ts (module) readVersion": {
+   "sites": 2,
+   "killed": 1,
+   "survived": 1
+  },
+  "order.ts (module) satisfies": {
+   "sites": 1,
+   "killed": 0,
+   "survived": 1
+  },
+  "runtime.ts Runtime aborted": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime absorb": {
+   "sites": 25,
+   "killed": 24,
+   "survived": 1
+  },
+  "runtime.ts Runtime addTaps": {
+   "sites": 17,
+   "killed": 12,
+   "survived": 5
+  },
+  "runtime.ts Runtime attach": {
+   "sites": 5,
+   "killed": 4,
+   "survived": 1
+  },
+  "runtime.ts Runtime attribute": {
+   "sites": 10,
+   "killed": 9,
+   "survived": 1
+  },
+  "runtime.ts Runtime begin": {
+   "sites": 6,
+   "killed": 5,
+   "survived": 1
+  },
+  "runtime.ts Runtime build": {
+   "sites": 16,
+   "killed": 15,
+   "survived": 1
+  },
+  "runtime.ts Runtime close": {
+   "sites": 5,
+   "killed": 3,
+   "survived": 2
+  },
+  "runtime.ts Runtime ctx": {
+   "sites": 4,
+   "killed": 2,
+   "survived": 2
+  },
+  "runtime.ts Runtime disable": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime discard": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime dispatch": {
+   "sites": 11,
+   "killed": 11,
+   "survived": 0
+  },
+  "runtime.ts Runtime enable": {
+   "sites": 2,
+   "killed": 2,
+   "survived": 0
+  },
+  "runtime.ts Runtime ensure": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime evaluate": {
+   "sites": 5,
+   "killed": 5,
+   "survived": 0
+  },
+  "runtime.ts Runtime exclusive": {
+   "sites": 8,
+   "killed": 8,
+   "survived": 0
+  },
+  "runtime.ts Runtime facade": {
+   "sites": 10,
+   "killed": 6,
+   "survived": 4
+  },
+  "runtime.ts Runtime fragOf": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime get": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime holdBuilds": {
+   "sites": 5,
+   "killed": 4,
+   "survived": 1
+  },
+  "runtime.ts Runtime invokeService": {
+   "sites": 9,
+   "killed": 9,
+   "survived": 0
+  },
+  "runtime.ts Runtime keys": {
+   "sites": 4,
+   "killed": 1,
+   "survived": 3
+  },
+  "runtime.ts Runtime needs": {
+   "sites": 2,
+   "killed": 2,
+   "survived": 0
+  },
+  "runtime.ts Runtime node": {
+   "sites": 5,
+   "killed": 3,
+   "survived": 2
+  },
+  "runtime.ts Runtime open": {
+   "sites": 20,
+   "killed": 19,
+   "survived": 1
+  },
+  "runtime.ts Runtime parentsBuilt": {
+   "sites": 4,
+   "killed": 4,
+   "survived": 0
+  },
+  "runtime.ts Runtime provider": {
+   "sites": 2,
+   "killed": 2,
+   "survived": 0
+  },
+  "runtime.ts Runtime publisherOf": {
+   "sites": 5,
+   "killed": 2,
+   "survived": 3
+  },
+  "runtime.ts Runtime race": {
+   "sites": 1,
+   "killed": 0,
+   "survived": 1
+  },
+  "runtime.ts Runtime rank": {
+   "sites": 1,
+   "killed": 0,
+   "survived": 1
+  },
+  "runtime.ts Runtime ranked": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts Runtime release": {
+   "sites": 5,
+   "killed": 5,
+   "survived": 0
+  },
+  "runtime.ts Runtime resource": {
+   "sites": 19,
+   "killed": 19,
+   "survived": 0
+  },
+  "runtime.ts Runtime retire": {
+   "sites": 5,
+   "killed": 4,
+   "survived": 1
+  },
+  "runtime.ts Runtime soft": {
+   "sites": 13,
+   "killed": 11,
+   "survived": 2
+  },
+  "runtime.ts Runtime statuses": {
+   "sites": 2,
+   "killed": 1,
+   "survived": 1
+  },
+  "runtime.ts Runtime swap": {
+   "sites": 7,
+   "killed": 6,
+   "survived": 1
+  },
+  "runtime.ts Runtime take": {
+   "sites": 3,
+   "killed": 2,
+   "survived": 1
+  },
+  "runtime.ts Runtime tapsFor": {
+   "sites": 12,
+   "killed": 12,
+   "survived": 0
+  },
+  "runtime.ts Runtime unmet": {
+   "sites": 15,
+   "killed": 13,
+   "survived": 2
+  },
+  "runtime.ts Runtime use": {
+   "sites": 12,
+   "killed": 7,
+   "survived": 5
+  },
+  "runtime.ts Runtime validate": {
+   "sites": 48,
+   "killed": 39,
+   "survived": 9
+  },
+  "runtime.ts Runtime visible": {
+   "sites": 10,
+   "killed": 9,
+   "survived": 1
+  },
+  "runtime.ts Runtime call": {
+   "sites": 13,
+   "killed": 13,
+   "survived": 0
+  },
+  "runtime.ts Runtime constructor": {
+   "sites": 7,
+   "killed": 3,
+   "survived": 4
+  },
+  "runtime.ts Runtime explain": {
+   "sites": 42,
+   "killed": 19,
+   "survived": 23
+  },
+  "runtime.ts (module) declaredServices": {
+   "sites": 1,
+   "killed": 0,
+   "survived": 1
+  },
+  "runtime.ts (module) deepestFirst": {
+   "sites": 3,
+   "killed": 2,
+   "survived": 1
+  },
+  "runtime.ts (module) isFn": {
+   "sites": 1,
+   "killed": 1,
+   "survived": 0
+  },
+  "runtime.ts (module) isJSON": {
+   "sites": 15,
+   "killed": 15,
+   "survived": 0
+  },
+  "runtime.ts (module) isKind": {
+   "sites": 5,
+   "killed": 5,
+   "survived": 0
+  },
+  "runtime.ts (module) isThenable": {
+   "sites": 7,
+   "killed": 7,
+   "survived": 0
+  },
+  "runtime.ts (module) snapshot": {
+   "sites": 3,
+   "killed": 2,
+   "survived": 1
+  },
+  "runtime.ts (module) within": {
+   "sites": 2,
+   "killed": 2,
+   "survived": 0
+  }
+ }
+}

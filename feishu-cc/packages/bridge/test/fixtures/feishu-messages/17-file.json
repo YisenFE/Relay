@@ -1,0 +1,52 @@
+{
+  "sample": "样本 17",
+  "sent": "Main chat. The + button, Local File, chose 'sample-notes.txt' (80 bytes of plain text), and clicked Send in the dialog.",
+  "notes": ["A file message: file_key and file_name."],
+  "expected": {
+    "messageId": "om_fake_s17",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797442573247,
+    "text": "",
+    "attachments": [
+      {
+        "kind": "file",
+        "key": "file_fake_notes",
+        "name": "sample-notes.txt"
+      }
+    ]
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s17",
+      "token": "",
+      "create_time": "1797442573501",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"file_key\":\"file_fake_notes\",\"file_name\":\"sample-notes.txt\"}",
+        "create_time": "1797442573247",
+        "message_id": "om_fake_s17",
+        "message_type": "file",
+        "update_time": "1797442573247"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

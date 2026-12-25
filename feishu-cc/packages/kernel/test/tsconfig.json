@@ -1,0 +1,7 @@
+// The tests and their fixtures, type-checked without emitting under the kernel's settings (../tsconfig.json, which
+// extends the repository's tsconfig.base.json), as src/ is. A tsconfig.json of its own in test/: oxlint's type-aware
+// rules take the nearest tsconfig.json of each file, so the tests are linted with the settings they are checked with.
+{
+  "extends": "../tsconfig.json",
+  "include": [".", "../src"]
+}

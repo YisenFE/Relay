@@ -1,0 +1,75 @@
+{
+  "sample": "样本 10",
+  "sent": "Main chat, five lines separated with Shift+Enter: 'feishu-cc 样本 10：富文本里的链接、提到和表情'; '文字和网址不同的链接：' and a link (link button) with Text '示例文档' and Link 'https://example.com/docs/page?from=feishu-cc'; '文字和网址相同的链接：' and a link whose Text and Link are both 'https://example.org/same', then '，直接输入的网址 https://example.net/typed?q=1'; '提到机器人 ' and the bot from the mention list, ' 和本人 ' and the user themself from the mention list; '表情 ', the OK emoji, ' 结尾'. Pressed Enter.",
+  "notes": [
+    "Lines, links, mentions and an emoji, and still a text message: the client sends a post only for a code block, a list, a quote, a title or a picture.",
+    "Mentions as in sample 02 (mentioned_type 'bot' for the bot); the link as in sample 03."
+  ],
+  "expected": {
+    "messageId": "om_fake_s10",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441427443,
+    "text": "feishu-cc 样本 10：富文本里的链接、提到和表情\n文字和网址不同的链接：[示例文档](https://example.com/docs/page?from=feishu-cc)\n文字和网址相同的链接：https://example.org/same，直接输入的网址 https://example.net/typed?q=1\n提到机器人 @fake-bot 和本人 @测试用户 \n表情 [OK] 结尾",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s10",
+      "token": "",
+      "create_time": "1797441427774",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 10：富文本里的链接、提到和表情\\n文字和网址不同的链接：[示例文档](https://example.com/docs/page?from=feishu-cc)\\n文字和网址相同的链接：https://example.org/same，直接输入的网址 https://example.net/typed?q=1\\n提到机器人 @_user_1 和本人 @_user_2 \\n表情 [OK] 结尾\"}",
+        "create_time": "1797441427443",
+        "mentions": [
+          {
+            "id": {
+              "open_id": "ou_fake_bot",
+              "union_id": "on_fake_bot",
+              "user_id": null
+            },
+            "is_agent": false,
+            "key": "@_user_1",
+            "mentioned_type": "bot",
+            "name": "fake-bot",
+            "tenant_key": "fake_tenant_key"
+          },
+          {
+            "id": {
+              "open_id": "ou_fake_user",
+              "union_id": "on_fake_user",
+              "user_id": null
+            },
+            "is_agent": false,
+            "key": "@_user_2",
+            "mentioned_type": "user",
+            "name": "测试用户",
+            "tenant_key": "fake_tenant_key"
+          }
+        ],
+        "message_id": "om_fake_s10",
+        "message_type": "text",
+        "update_time": "1797441427443"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

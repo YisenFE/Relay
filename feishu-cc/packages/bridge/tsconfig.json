@@ -1,0 +1,9 @@
+// The repository's settings, and the kernel found the way the bridge's tests and its launcher find it: by package name,
+// resolved to the kernel's src/*.ts under the dreamux-source condition (CONTRIBUTING.md, "Importing another workspace").
+// tsc then checks the kernel's src/ with these settings too.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "customConditions": ["dreamux-source"]
+  }
+}

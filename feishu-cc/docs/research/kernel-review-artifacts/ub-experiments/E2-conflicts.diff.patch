@@ -1,0 +1,42 @@
+diff -ru _pristine/src/api.ts E2-conflicts/src/api.ts
+--- _pristine/src/api.ts	2026-12-05 10:04:59
++++ E2-conflicts/src/api.ts	2026-12-05 10:36:12
+@@ -230,7 +230,6 @@
+     readonly optional?: O
+     /** Services this plugin provides: tokens (implemented in a fragment) or bindings (implemented here). */
+     readonly provides?: readonly (Service | Binding)[]
+-    readonly conflicts?: readonly string[]
+     readonly before?: readonly string[]
+     readonly after?: readonly string[]
+     /** Opaque, JSON-serializable; shown by explain(). Reconfiguring = use() of a new object. */
+@@ -260,7 +259,7 @@
+ 
+ /** Names a plugin object uses for itself; a host member may not reuse them. */
+ export const PLUGIN_FIELDS: ReadonlySet<string> = new Set([
+-  'name', 'version', 'publishes', 'deps', 'optional', 'provides', 'conflicts', 'before', 'after', 'config', 'taps', 'setup', 'dispose',
++  'name', 'version', 'publishes', 'deps', 'optional', 'provides', 'before', 'after', 'config', 'taps', 'setup', 'dispose',
+ ])
+ 
+ /** The host's contract: its hooks (tapped by key, like Rollup) and its scope kinds. */
+diff -ru _pristine/src/runtime.ts E2-conflicts/src/runtime.ts
+--- _pristine/src/runtime.ts	2026-12-05 10:04:59
++++ E2-conflicts/src/runtime.ts	2026-12-05 10:36:12
+@@ -722,7 +722,6 @@
+         if (providers.has(id)) reject(name, 'CONFLICT', `service ${id} is provided by both ${providers.get(id)} and ${name}`)
+         providers.set(id, name)
+       }
+-      if (enabled.has(name)) for (const c of def.conflicts ?? []) if (enabled.has(c)) reject(name, 'CONFLICT', `${name} conflicts with ${c}; only one of them can be enabled`)
+     }
+     const order = computeOrder(next)
+     return 'cycle' in order ? reject(order.cycle[0], 'CYCLE', `ordering cycle: ${order.cycle.join(' → ')}`) : order.order
+@@ -983,8 +982,8 @@
+     })
+     return {
+       plugins: recs.map((r) => {
+-        // Plugin names this one refers to without requiring them (order, conflicts, optional): a typo shows up here.
+-        const named = [...(r.def.before ?? []), ...(r.def.after ?? []), ...(r.def.conflicts ?? []), ...(r.def.optional ?? []).filter((o: unknown) => typeof o === 'string').map((o: string) => parseDep(o).name)]
++        // Plugin names this one refers to without requiring them (order, optional): a typo shows up here.
++        const named = [...(r.def.before ?? []), ...(r.def.after ?? []), ...(r.def.optional ?? []).filter((o: unknown) => typeof o === 'string').map((o: string) => parseDep(o).name)]
+         const unresolved = [...new Set(named)].filter((n: string) => !this.plugins.has(n))
+         return {
+           name: r.name, version: r.def.version, state: r.state, ...(r.reason ? { reason: r.reason } : {}), rank: r.rank,

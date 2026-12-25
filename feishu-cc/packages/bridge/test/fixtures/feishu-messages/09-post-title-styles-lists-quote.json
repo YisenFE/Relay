@@ -1,0 +1,49 @@
+{
+  "sample": "样本 09",
+  "sent": "Main chat, the expanded editor (the expand button of the input box), which has a title field. Title 'feishu-cc 样本 09 的标题'. Body: '样本 09：富文本里的样式、列表和引用，' followed by '加粗' in bold, '、', '斜体' in italic, '、', '删除线' struck through, '、', '下划线' underlined, '、', '加粗又斜体' in bold and italic; Enter; an ordered list '有序第一项', '有序第二项'; a bullet list '无序甲', '无序乙'; a quote '引用的一段话'; the line '结尾的普通文字'. Sent with the send button.",
+  "notes": [
+    "A post with a title. Styles come as style arrays ('bold', 'italic', 'lineThrough', 'underline'); list items come as text with '1. ', '2. ', '- ' in front; the quote comes as a plain paragraph, unmarked.",
+    "Expected text puts a title that is not empty on a line of its own, the first (spec §8.5 \"文本\", 富文本); the styles are dropped, and the list items and the quote are lines of text as they came (spec §8.5: 引用和字体样式不还原)."
+  ],
+  "expected": {
+    "messageId": "om_fake_s09",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441198496,
+    "text": "feishu-cc 样本 09 的标题\n样本 09：富文本里的样式、列表和引用，加粗、斜体、删除线、下划线、加粗又斜体\n1. 有序第一项\n2. 有序第二项\n- 无序甲\n- 无序乙\n引用的一段话\n结尾的普通文字",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s09",
+      "token": "",
+      "create_time": "1797441198735",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"title\":\"feishu-cc 样本 09 的标题\",\"content\":[[{\"tag\":\"text\",\"text\":\"样本 09：富文本里的样式、列表和引用，\",\"style\":[]},{\"tag\":\"text\",\"text\":\"加粗\",\"style\":[\"bold\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"斜体\",\"style\":[\"italic\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"删除线\",\"style\":[\"lineThrough\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"下划线\",\"style\":[\"underline\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"加粗又斜体\",\"style\":[\"bold\",\"italic\"]}],[{\"tag\":\"text\",\"text\":\"1. \",\"style\":[]},{\"tag\":\"text\",\"text\":\"有序第一项\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"2. \",\"style\":[]},{\"tag\":\"text\",\"text\":\"有序第二项\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"- \",\"style\":[]},{\"tag\":\"text\",\"text\":\"无序甲\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"- \",\"style\":[]},{\"tag\":\"text\",\"text\":\"无序乙\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"引用的一段话\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"结尾的普通文字\",\"style\":[]}]],\"content_v2\":[[{\"tag\":\"text\",\"text\":\"样本 09：富文本里的样式、列表和引用，\",\"style\":[]},{\"tag\":\"text\",\"text\":\"加粗\",\"style\":[\"bold\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"斜体\",\"style\":[\"italic\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"删除线\",\"style\":[\"lineThrough\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"下划线\",\"style\":[\"underline\"]},{\"tag\":\"text\",\"text\":\"、\",\"style\":[]},{\"tag\":\"text\",\"text\":\"加粗又斜体\",\"style\":[\"italic\",\"bold\"]}],[{\"tag\":\"text\",\"text\":\"1. \",\"style\":[]},{\"tag\":\"text\",\"text\":\"有序第一项\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"2. \",\"style\":[]},{\"tag\":\"text\",\"text\":\"有序第二项\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"- \",\"style\":[]},{\"tag\":\"text\",\"text\":\"无序甲\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"- \",\"style\":[]},{\"tag\":\"text\",\"text\":\"无序乙\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"引用的一段话\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"结尾的普通文字\",\"style\":[]}]]}",
+        "create_time": "1797441198496",
+        "message_id": "om_fake_s09",
+        "message_type": "post",
+        "update_time": "1797441198496"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

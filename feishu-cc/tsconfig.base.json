@@ -1,0 +1,38 @@
+// Compiler settings every workspace extends. Node runs the .ts sources directly by stripping the types, so tsc only
+// checks: nothing is emitted, and only syntax that strips away (no enum, namespace or parameter properties) is allowed.
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  },
+  // Every .ts file in the workspace, wherever it sits (bin/, fixtures, entry points), except generated output.
+  "include": ["${configDir}/**/*.ts"],
+  "exclude": [
+    "${configDir}/**/node_modules",
+    "${configDir}/**/coverage",
+    "${configDir}/**/.metrics",
+    "${configDir}/**/target"
+  ]
+}

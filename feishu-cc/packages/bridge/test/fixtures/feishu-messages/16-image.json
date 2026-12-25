@@ -1,0 +1,52 @@
+{
+  "sample": "样本 16",
+  "sent": "Main chat. The + button of the input box, Image & Video, chose a 120x120 PNG (an orange checkerboard), and clicked Send in the dialog that showed it.",
+  "notes": ["An image message: image_key only, no file name."],
+  "expected": {
+    "messageId": "om_fake_s16",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441879193,
+    "text": "",
+    "attachments": [
+      {
+        "kind": "image",
+        "key": "img_fake_image",
+        "name": null
+      }
+    ]
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s16",
+      "token": "",
+      "create_time": "1797441879588",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"image_key\":\"img_fake_image\"}",
+        "create_time": "1797441879193",
+        "message_id": "om_fake_s16",
+        "message_type": "image",
+        "update_time": "1797441879193"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

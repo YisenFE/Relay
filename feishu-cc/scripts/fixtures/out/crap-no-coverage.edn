@@ -1,0 +1,8 @@
+{:entries [
+  {:name "grade", :namespace "sample", :complexity 10, :coverage nil, :crap nil}
+  {:name "sumEven", :namespace "sample", :complexity 3, :coverage nil, :crap nil}
+  {:name "sumOdd", :namespace "sample", :complexity 3, :coverage nil, :crap nil}
+  {:name "isAdult", :namespace "sample", :complexity 1, :coverage nil, :crap nil}
+  {:name "unused", :namespace "sample", :complexity 1, :coverage nil, :crap nil}
+  {:name "next", :namespace "sample.Counter", :complexity 1, :coverage nil, :crap nil}
+]}

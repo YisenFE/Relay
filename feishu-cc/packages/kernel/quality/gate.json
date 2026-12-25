@@ -1,0 +1,37 @@
+{
+  "typecheck": ["tsconfig.json", "test/tsconfig.json"],
+  "node": ["--conditions=dreamux-source"],
+  "catalog": true,
+  "test": {
+    "exclude": {
+      "test/tarball.test.ts": "Packs the kernel and installs it into a scratch project (npm pack, npm install): it loads no src/ in-process, so it adds no coverage, and its prepack writes dist/. The catalog step runs it for the package.json mutants."
+    },
+    "skip": {
+      "R11e memory: hot-reload churn (rollbacks, aborted drains, setup timeouts, adopt/decline, facades, opens while staging) retains nothing": "Measures heap growth across repeated hot reloads against a fixed threshold, which V8's coverage instrumentation always exceeds. The catalog step's unmutated run includes it."
+    },
+    "uncounted": {
+      "test/known-by-design.test.ts > R8a use([html, analytics]) (fresh installs): a call during the batch sees html without analytics": "A review test whose expectation the kernel does not meet on purpose: a batch use([a, b]) is atomic only for upgrades of live plugins, since fresh installs activate one at a time (docs/kernel-spec.md §8.4 G1, §17.2 \"R8\"). The reviewer's assertions run unchanged as todo and fail, so the choice stays visible; R8 in rv-hot-reload.test.ts pins the narrowed claim."
+    }
+  },
+  "mutator": {
+    "workers": 4,
+    "run": {
+      "flags": ["--test-timeout=30000", "--test-force-exit", "--test-concurrency=4"],
+      "exclude": {
+        "test/tarball.test.ts": "Packaging only; it loads no src/ in-process, so no mutant of src/ can fail it.",
+        "test/known-by-design.test.ts": "Its tests are todo (they fail on purpose), so they can kill nothing.",
+        "test/types.test.ts": "Runs tsc, which resolves mutator's linked worker to the real tree and cannot type the package there (every @ts-expect-error turns unused). confirm runs it."
+      },
+      "skip": {
+        "R11e memory: hot-reload churn (rollbacks, aborted drains, setup timeouts, adopt/decline, facades, opens while staging) retains nothing": "A heap-growth threshold that four workers' load breaks. No mutant's second look can count it either: a survivor's confirm runs only the files the worker did not, and this test's file is one it did. The catalog step's unmutated run includes it."
+      }
+    },
+    "confirm": {
+      "flags": ["--test-timeout=30000", "--test-force-exit", "--test-concurrency=4"],
+      "exclude": {
+        "test/tarball.test.ts": "Packaging only; it loads no src/ in-process, so no mutant of src/ can fail it.",
+        "test/known-by-design.test.ts": "Its tests are todo (they fail on purpose), so they can kill nothing."
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Pinned quality tools, read by scripts/install-tools.sh. Fields are separated by spaces; # starts a comment.
+# The tool commits and the Python packages are the ones the kernel review measured with, so its numbers reproduce.
+#
+# uv      <version> <aarch64-apple-darwin archive URL> <sha256 of the archive>
+# python  <version>                     (installed by uv, which checks the download itself)
+# git     <name> <commit> <repository>   (each is checked out under .tools/<name>; mutator needs crapper beside it)
+# pypi    <package> <version>            (installed into the one venv the three tools share)
+# grammar <tree-sitter language>         (downloaded at install time, so a gate run needs no network)
+uv      0.13.13 https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-apple-darwin.tar.gz 9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5
+python  3.12.16
+git     crapper fdd0c01387e4211c74b23c2cdd11c06d90883838 https://github.com/unclebob/crapper
+git     dryer   ad371d460854b937039410d2c3889a4da94a753a https://github.com/unclebob/dryer
+git     mutator 264dc965fa79b60942018143e7e323b517635a69 https://github.com/unclebob/mutator
+pypi    tree-sitter               0.27.0
+pypi    tree-sitter-language-pack 1.29.0
+grammar typescript
+grammar tsx

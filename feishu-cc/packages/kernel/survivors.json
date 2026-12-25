@@ -1,0 +1,8 @@
+{
+  "G11-dispose-rank-order": "Not specified: G11 fixes only deepest first; the order among fragments at the same depth is left open by the spec.",
+  "X7c-commit-no-rank": "Equivalent in practice: evaluate() recomputes the rank a few microtasks after the commit, and no call loop in the reviewer's probes ever ran inside that window.",
+  "P-tsbuildinfo-published": "Harmless: the build record in the tarball is one extra file that no import reaches.",
+  "G4-previous-in-new-scope": "Both outcomes are correct: in a scope opened during an upgrade, previous may or may not be offered depending on timing (spec §4.6, corrected by this ticket's review); adoption is by identity and a rollback releases only the staged holder.",
+  "A-hook-empty-id": "Not specified and no failure follows: an empty hook id is still one unique id string, and no author writes it.",
+  "A-service-empty-id": "Not specified and no failure follows: an empty service id is still one unique id string, and no author writes it."
+}

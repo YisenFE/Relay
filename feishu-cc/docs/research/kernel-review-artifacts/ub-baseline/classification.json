@@ -1,0 +1,937 @@
+[
+ {
+  "i": 0,
+  "cls": "equivalent",
+  "file": "src/api.ts",
+  "fn": "constructor",
+  "op": "true>false",
+  "catalog": []
+ },
+ {
+  "i": 1,
+  "cls": "unspecified",
+  "file": "src/api.ts",
+  "fn": "makeHook",
+  "op": "||>&&",
+  "catalog": [
+   "A-hook-empty-id"
+  ]
+ },
+ {
+  "i": 2,
+  "cls": "equivalent",
+  "file": "src/api.ts",
+  "fn": "makeHook",
+  "op": "??>||",
+  "catalog": [
+   "A-policy-override-ignored"
+  ]
+ },
+ {
+  "i": 3,
+  "cls": "unspecified",
+  "file": "src/api.ts",
+  "fn": "service",
+  "op": "||>&&",
+  "catalog": [
+   "A-service-empty-id"
+  ]
+ },
+ {
+  "i": 4,
+  "cls": "dead",
+  "file": "src/order.ts",
+  "fn": "byKey",
+  "op": "->+",
+  "catalog": [
+   "O-rank-before-group",
+   "O-depth-inner-first",
+   "O-seq-reversed",
+   "O-no-rank"
+  ]
+ },
+ {
+  "i": 5,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 6,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 7,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": [
+   "O-optional-no-edges"
+  ]
+ },
+ {
+  "i": 8,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": [
+   "O-optional-no-edges"
+  ]
+ },
+ {
+  "i": 9,
+  "cls": "defensive",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "?.>.",
+  "catalog": [
+   "O-service-edge-dropped"
+  ]
+ },
+ {
+  "i": 10,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": [
+   "O-after-reversed"
+  ]
+ },
+ {
+  "i": 11,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "??>||",
+  "catalog": [
+   "O-before-reversed",
+   "O-before-ignored"
+  ]
+ },
+ {
+  "i": 12,
+  "cls": "gap",
+  "file": "src/order.ts",
+  "fn": "computeOrder",
+  "op": "true>false",
+  "catalog": [],
+  "note": "probe UB12 (log/probe-12.txt)"
+ },
+ {
+  "i": 13,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "orderTaps",
+  "op": "&&>||",
+  "catalog": [
+   "X7b-edges-never-reorder"
+  ]
+ },
+ {
+  "i": 14,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "orderTaps",
+  "op": ">>>=",
+  "catalog": [
+   "X7b-edges-never-reorder"
+  ]
+ },
+ {
+  "i": 15,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "readVersion",
+  "op": "??>||",
+  "catalog": [
+   "V3-no-coerce",
+   "V3-coerce-drops-prerelease",
+   "V3-unreadable-version-accepted"
+  ]
+ },
+ {
+  "i": 16,
+  "cls": "equivalent",
+  "file": "src/order.ts",
+  "fn": "satisfies",
+  "op": "??>||",
+  "catalog": [
+   "V3-includePrerelease",
+   "V3-major-only"
+  ]
+ },
+ {
+  "i": 17,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "absorb",
+  "op": "?.>",
+  "catalog": []
+ },
+ {
+  "i": 18,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "addTaps",
+  "op": "&&>||",
+  "catalog": []
+ },
+ {
+  "i": 19,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "addTaps",
+  "op": "&&>||",
+  "catalog": []
+ },
+ {
+  "i": 20,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "addTaps",
+  "op": "??>||",
+  "catalog": [
+   "X7c-rank-frozen-at-build",
+   "X7b-tap-edges-dropped"
+  ]
+ },
+ {
+  "i": 21,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "addTaps",
+  "op": "??>||",
+  "catalog": [
+   "X7c-rank-frozen-at-build",
+   "X7b-tap-edges-dropped"
+  ]
+ },
+ {
+  "i": 22,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "addTaps",
+  "op": "||>&&",
+  "catalog": [
+   "SH-keyed-tap-object-accepted"
+  ]
+ },
+ {
+  "i": 23,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "attach",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 24,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "attribute",
+  "op": "??>||",
+  "catalog": [
+   "E-HANDLER-code"
+  ]
+ },
+ {
+  "i": 25,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "begin",
+  "op": "true>false",
+  "catalog": []
+ },
+ {
+  "i": 26,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "build",
+  "op": "?.>.",
+  "catalog": [
+   "F-late-fragment-not-disposed"
+  ]
+ },
+ {
+  "i": 27,
+  "cls": "dead",
+  "file": "src/runtime.ts",
+  "fn": "close",
+  "op": "false>true",
+  "catalog": []
+ },
+ {
+  "i": 28,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "close",
+  "op": "false>true",
+  "catalog": [],
+  "note": "probe UB28 (log/probe-28-51.txt)"
+ },
+ {
+  "i": 29,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "ctx",
+  "op": "?.>.",
+  "catalog": [
+   "M5-data-undeclared-kind"
+  ]
+ },
+ {
+  "i": 30,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "ctx",
+  "op": "?.>.",
+  "catalog": [
+   "M5-data-undeclared-kind"
+  ]
+ },
+ {
+  "i": 31,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "facade",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 32,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "facade",
+  "op": "&&>||",
+  "catalog": []
+ },
+ {
+  "i": 33,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "facade",
+  "op": "?.>.",
+  "catalog": []
+ },
+ {
+  "i": 34,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "facade",
+  "op": "?.>.",
+  "catalog": [
+   "E-UNDECLARED"
+  ]
+ },
+ {
+  "i": 35,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "holdBuilds",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 36,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "keys",
+  "op": "?.>.",
+  "catalog": [
+   "M5-keys-unkeyed"
+  ]
+ },
+ {
+  "i": 37,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "keys",
+  "op": "?.>.",
+  "catalog": [
+   "M5-keys-unkeyed"
+  ]
+ },
+ {
+  "i": 38,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "keys",
+  "op": "?.>.",
+  "catalog": [
+   "M5-keys-unkeyed"
+  ]
+ },
+ {
+  "i": 39,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "node",
+  "op": "0>1",
+  "catalog": []
+ },
+ {
+  "i": 40,
+  "cls": "unspecified",
+  "file": "src/runtime.ts",
+  "fn": "node",
+  "op": "false>true",
+  "catalog": []
+ },
+ {
+  "i": 41,
+  "cls": "unspecified",
+  "file": "src/runtime.ts",
+  "fn": "open",
+  "op": "??>||",
+  "catalog": [
+   "S-default-name-repeats"
+  ]
+ },
+ {
+  "i": 42,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "publisherOf",
+  "op": "false>true",
+  "catalog": []
+ },
+ {
+  "i": 43,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "publisherOf",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 44,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "publisherOf",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 45,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "race",
+  "op": "true>false",
+  "catalog": []
+ },
+ {
+  "i": 46,
+  "cls": "dead",
+  "file": "src/runtime.ts",
+  "fn": "rank",
+  "op": "0>1",
+  "catalog": []
+ },
+ {
+  "i": 47,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "retire",
+  "op": "??>||",
+  "catalog": [
+   "G15-draining-not-tracked",
+   "G9-settled-early"
+  ]
+ },
+ {
+  "i": 48,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "soft",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 49,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "soft",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 50,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "statuses",
+  "op": "??>||",
+  "catalog": [
+   "E-ACTIVATION_FAILED-resolves"
+  ]
+ },
+ {
+  "i": 51,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "swap",
+  "op": "||>&&",
+  "catalog": [],
+  "note": "probe UB51 (log/probe-28-51.txt)"
+ },
+ {
+  "i": 52,
+  "cls": "dead",
+  "file": "src/runtime.ts",
+  "fn": "take",
+  "op": "false>true",
+  "catalog": []
+ },
+ {
+  "i": 53,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "unmet",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 54,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "unmet",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 55,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "use",
+  "op": "->+",
+  "catalog": [
+   "R2-batch-setup-order-reversed"
+  ],
+  "note": "probe UB55: pristine passes, mutant fails (log/probe-55.txt)"
+ },
+ {
+  "i": 56,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "use",
+  "op": "??>||",
+  "catalog": [
+   "E-UPGRADE_FAILED-code",
+   "G3-upgrade-failure-no-cause"
+  ]
+ },
+ {
+  "i": 57,
+  "cls": "dead",
+  "file": "src/runtime.ts",
+  "fn": "use",
+  "op": "0>1",
+  "catalog": []
+ },
+ {
+  "i": 58,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "use",
+  "op": "0>1",
+  "catalog": []
+ },
+ {
+  "i": 59,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "use",
+  "op": "?.>.",
+  "catalog": []
+ },
+ {
+  "i": 60,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "||>&&",
+  "catalog": [
+   "LC-name-spaces-allowed",
+   "LC-name-hash-allowed",
+   "LC-name-empty-allowed"
+  ]
+ },
+ {
+  "i": 61,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "?.>.",
+  "catalog": [
+   "LC-name-spaces-allowed",
+   "LC-name-hash-allowed",
+   "LC-name-empty-allowed"
+  ]
+ },
+ {
+  "i": 62,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 63,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 64,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 65,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": [
+   "L0-1-running-not-protected",
+   "L0-1-batch-not-checked",
+   "L0-1-optional-not-protected"
+  ]
+ },
+ {
+  "i": 66,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": [
+   "L0-1-running-not-protected",
+   "L0-1-batch-not-checked",
+   "L0-1-optional-not-protected"
+  ]
+ },
+ {
+  "i": 67,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 68,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "validate",
+  "op": "??>||",
+  "catalog": [
+   "E-CONFLICT-conflicts-ignored",
+   "LC-conflicts-disabled-counts"
+  ]
+ },
+ {
+  "i": 69,
+  "cls": "dead",
+  "file": "src/runtime.ts",
+  "fn": "visible",
+  "op": "false>true",
+  "catalog": []
+ },
+ {
+  "i": 70,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "constructor",
+  "op": "??>||",
+  "catalog": [
+   "D-onError-default-silent"
+  ]
+ },
+ {
+  "i": 71,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "constructor",
+  "op": "??>||",
+  "catalog": [
+   "D-setup-default-short",
+   "D-setup-default-long",
+   "D-setup-option-ignored"
+  ]
+ },
+ {
+  "i": 72,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "constructor",
+  "op": "??>||",
+  "catalog": [
+   "D-drain-default-short",
+   "D-drain-default-long",
+   "D-drain-reads-dispose-option"
+  ]
+ },
+ {
+  "i": 73,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "constructor",
+  "op": "??>||",
+  "catalog": [
+   "D-dispose-default-short",
+   "D-dispose-default-long",
+   "D-dispose-reads-drain-option"
+  ]
+ },
+ {
+  "i": 74,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "||>&&",
+  "catalog": [
+   "X-empty-fragments-shown"
+  ]
+ },
+ {
+  "i": 75,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "||>&&",
+  "catalog": [
+   "X-empty-fragments-shown"
+  ]
+ },
+ {
+  "i": 76,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": []
+ },
+ {
+  "i": 77,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 78,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 79,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "&&>||",
+  "catalog": [
+   "X-consumers-empty"
+  ]
+ },
+ {
+  "i": 80,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 81,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 82,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "M6-conflicts-not-unresolved",
+   "M6-optional-not-unresolved"
+  ]
+ },
+ {
+  "i": 83,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "M6-conflicts-not-unresolved",
+   "M6-optional-not-unresolved"
+  ]
+ },
+ {
+  "i": 84,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "M6-conflicts-not-unresolved",
+   "M6-optional-not-unresolved"
+  ]
+ },
+ {
+  "i": 85,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "M6-conflicts-not-unresolved",
+   "M6-optional-not-unresolved"
+  ]
+ },
+ {
+  "i": 86,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "X-deps-format"
+  ]
+ },
+ {
+  "i": 87,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "X-deps-format"
+  ]
+ },
+ {
+  "i": 88,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "??>||",
+  "catalog": [
+   "X-ownerState-missing"
+  ]
+ },
+ {
+  "i": 89,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": []
+ },
+ {
+  "i": 90,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "||>&&",
+  "catalog": []
+ },
+ {
+  "i": 91,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": []
+ },
+ {
+  "i": 92,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "||>&&",
+  "catalog": []
+ },
+ {
+  "i": 93,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": []
+ },
+ {
+  "i": 94,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "||>&&",
+  "catalog": []
+ },
+ {
+  "i": 95,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": []
+ },
+ {
+  "i": 96,
+  "cls": "gap",
+  "file": "src/runtime.ts",
+  "fn": "explain",
+  "op": "->+",
+  "catalog": [
+   "X-inflight-plugins-empty"
+  ]
+ },
+ {
+  "i": 97,
+  "cls": "equivalent",
+  "file": "src/runtime.ts",
+  "fn": "declaredServices",
+  "op": "??>||",
+  "catalog": []
+ },
+ {
+  "i": 98,
+  "cls": "unspecified",
+  "file": "src/runtime.ts",
+  "fn": "deepestFirst",
+  "op": "->+",
+  "catalog": [
+   "G11-dispose-shallowest-first",
+   "G11-dispose-rank-order"
+  ]
+ },
+ {
+  "i": 99,
+  "cls": "defensive",
+  "file": "src/runtime.ts",
+  "fn": "snapshot",
+  "op": "||>&&",
+  "catalog": []
+ }
+]

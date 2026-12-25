@@ -1,0 +1,49 @@
+{
+  "sample": "样本 18",
+  "sent": "In a topic of the chat that the bot had started earlier by replying to its own message with reply_in_thread: opened the topic from the reply preview under its root message, left 'Also send to the chat' unticked, typed 'feishu-cc 样本 18：话题里的一条回复' and pressed Enter.",
+  "notes": ["A text message with thread_id; root_id and parent_id are both the topic's root message."],
+  "expected": {
+    "messageId": "om_fake_s18",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": "omt_fake_thread",
+    "createTime": 1797442616569,
+    "text": "feishu-cc 样本 18：话题里的一条回复",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s18",
+      "token": "",
+      "create_time": "1797442616844",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 18：话题里的一条回复\"}",
+        "create_time": "1797442616569",
+        "message_id": "om_fake_s18",
+        "message_type": "text",
+        "parent_id": "om_fake_thread_root",
+        "root_id": "om_fake_thread_root",
+        "thread_id": "omt_fake_thread",
+        "update_time": "1797442616569"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

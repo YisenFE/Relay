@@ -1,0 +1,26 @@
+[
+  {
+    "file": "src/api.ts",
+    "why": "tsc quotes a property key as written, so the quotes of these two keys are in the type errors authors read (T5 in test/types.test.ts); oxfmt would turn 'plugin\\'s' into \"plugin's\"",
+    "find": "/** What tsc names when a handler calls a hook that is not in its plugin's `publishes`. */\nexport interface NotInPublishes {\n  readonly \"ctx.call accepts only the hooks listed in this plugin's publishes\": never\n}\n/** What tsc names when a handler uses a service that is not in its plugin's `deps` or `optional`. */\nexport interface NotInDeps {\n  readonly \"ctx.use accepts only the services listed in this plugin's deps or optional\": never\n}",
+    "replace": "// tsc quotes these keys as they are written, so their quotes are part of the message an author reads (T5 in\n// test/types.test.ts): the format keeps them as they were.\n/** What tsc names when a handler calls a hook that is not in its plugin's `publishes`. */\nexport interface NotInPublishes {\n  // oxfmt-ignore\n  readonly 'ctx.call accepts only the hooks listed in this plugin\\'s publishes': never\n}\n/** What tsc names when a handler uses a service that is not in its plugin's `deps` or `optional`. */\nexport interface NotInDeps {\n  // oxfmt-ignore\n  readonly 'ctx.use accepts only the services listed in this plugin\\'s deps or optional': never\n}"
+  },
+  {
+    "file": "test/types.test.ts",
+    "why": "a @ts-expect-error applies to the next line, and tsc now reports the error on a later line of the reflowed call",
+    "find": "    // @ts-expect-error kv is not in deps\n    host.plugin({\n      name: 'sneaky',\n      version: '1',\n      taps: (tap) => [\n        tap(pub, async (s, ctx) => {\n          ctx.use(kv)\n",
+    "replace": "    host.plugin({\n      name: 'sneaky',\n      version: '1',\n      taps: (tap) => [\n        tap(pub, async (s, ctx) => {\n          // @ts-expect-error kv is not in deps\n          ctx.use(kv)\n"
+  },
+  {
+    "file": "test/types.test.ts",
+    "why": "as above",
+    "find": "  // @ts-expect-error thief does not publish owner/pub\n  await k.use(\n    host.plugin({\n      name: 'thief',\n      version: '1',\n      taps: (tap) => [\n        tap(pub, async (s, ctx) => {\n          await ctx.call(pub, s)\n",
+    "replace": "  await k.use(\n    host.plugin({\n      name: 'thief',\n      version: '1',\n      taps: (tap) => [\n        tap(pub, async (s, ctx) => {\n          // @ts-expect-error thief does not publish owner/pub\n          await ctx.call(pub, s)\n"
+  },
+  {
+    "file": "test/bundler.test.ts",
+    "why": "as above",
+    "find": "      // @ts-expect-error sneaky does not publish html/beforeEmit, so its ctx cannot call it\n      try {\n        await ctx.call(beforeEmit, { html: '', tags: [] })\n",
+    "replace": "      try {\n        // @ts-expect-error sneaky does not publish html/beforeEmit, so its ctx cannot call it\n        await ctx.call(beforeEmit, { html: '', tags: [] })\n"
+  }
+]

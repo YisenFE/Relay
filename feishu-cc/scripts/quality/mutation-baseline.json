@@ -1,0 +1,205 @@
+{
+  "survivors": [
+    {
+      "file": "src/baseline.ts",
+      "function": "numbered",
+      "from": "??",
+      "to": "||",
+      "line": "const n = (seen.get(key(item)) ?? 0) + 1",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/context.ts",
+      "function": "runFiles",
+      "from": "??",
+      "to": "||",
+      "line": "const sourcesOf = files.map((file) => ctx.effects.read(join(ws.dir, file)) ?? '')",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/context.ts",
+      "function": "workspaceMigration",
+      "from": "??",
+      "to": "||",
+      "line": "return ctx.migration.get(path) ?? noMigration()",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/lint.ts",
+      "function": "disableComments",
+      "from": "??",
+      "to": "||",
+      "line": "const directive = match[1] ?? ''",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/lint.ts",
+      "function": "looseningOverrides",
+      "from": "??",
+      "to": "||",
+      "line": "const root = object(config['rules'] ?? {}, where.key('rules'))",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/lint.ts",
+      "function": "looseningOverrides",
+      "from": "??",
+      "to": "||",
+      "line": "const rules = Object.entries(object(override['rules'] ?? {}, w.key('rules')))",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/lint.ts",
+      "function": "tally",
+      "from": "??",
+      "to": "||",
+      "line": "for (const key of keys) map.set(key, (map.get(key) ?? 0) + 1)",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/migration.ts",
+      "function": "movedTo",
+      "from": "??",
+      "to": "||",
+      "line": "const name = target.function ?? at.function",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/migration.ts",
+      "function": "parseMigration",
+      "from": "??",
+      "to": "||",
+      "line": "const known = of.get(workspace) ?? { moves: [], adopt: false, survivors: [] }",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/mutator-step.ts",
+      "function": "judge",
+      "from": "??",
+      "to": "||",
+      "line": ".map((file) => readMutations(parseEdn(ctx.effects.read(join(ws.dir, file)) ?? '')))",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/parse.ts",
+      "function": "oneOf",
+      "from": "??",
+      "to": "||",
+      "line": "return options.find((option) => option === string) ?? where.fail(`must be one of ${options.join(', ')}`)",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/steps.ts",
+      "function": "lintStep",
+      "from": "??",
+      "to": "||",
+      "line": ".flatMap((file) => disableComments(file, ctx.effects.read(join(ctx.root, file)) ?? ''))",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/steps.ts",
+      "function": "measuredStep",
+      "from": "??",
+      "to": "||",
+      "line": ".map((path) => ({ path, text: ctx.effects.read(join(ws.dir, path)) ?? '' }))",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/steps.ts",
+      "function": "measuredStep",
+      "from": "??",
+      "to": "||",
+      "line": "const viewed = files.get(ws.path) ?? []",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/steps.ts",
+      "function": "repositoryFiles",
+      "from": "&&",
+      "to": "||",
+      "line": "(file) => file !== '' && ctx.effects.exists(join(ctx.root, file)),",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "Recorder.add",
+      "from": "?.",
+      "to": ".",
+      "line": "type: kind(data.details?.type),",
+      "class": "defensive"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "Recorder.add",
+      "from": "??",
+      "to": "||",
+      "line": "const inner = this.waiting[data.nesting + 1] ?? []",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "Recorder.add",
+      "from": "??",
+      "to": "||",
+      "line": "file: relativeTo(this.cwd, data.file ?? ''),",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "failure",
+      "from": "?.",
+      "to": ".",
+      "line": "const cause = error?.cause",
+      "class": "defensive"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "failure",
+      "from": "?.",
+      "to": ".",
+      "line": "const error = event.data.details?.error",
+      "class": "defensive"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "failure",
+      "from": "?.",
+      "to": ".",
+      "line": "const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : error?.message",
+      "class": "defensive"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "failure",
+      "from": "??",
+      "to": "||",
+      "line": "return message === undefined ? {} : { error: message.split('\\n')[0] ?? '' }",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "status",
+      "from": "?.",
+      "to": ".",
+      "line": "return data.details?.error?.failureType === 'cancelledByParent' ? 'cancelled' : 'failed'",
+      "class": "defensive"
+    },
+    {
+      "file": "src/tests.ts",
+      "function": "status",
+      "from": "?.",
+      "to": ".",
+      "line": "return data.details?.error?.failureType === 'cancelledByParent' ? 'cancelled' : 'failed'",
+      "nth": 2,
+      "class": "defensive"
+    },
+    {
+      "file": "src/workbench.ts",
+      "function": "exec",
+      "from": "!==",
+      "to": "===",
+      "line": "if (child.pid !== undefined) running.delete(child.pid)",
+      "class": "equivalent"
+    }
+  ]
+}

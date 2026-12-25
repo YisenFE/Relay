@@ -1,0 +1,18 @@
+// The code that runs inside Claude Code, checked against the full mod API declarations the local Claude Code writes into
+// .claude-plugin/types (npm run types), in place of types/claude-code.d.ts. npm run check's typecheck step runs it
+// whenever those declarations are there, and says it skipped it when they are not (quality/gate.json): the check must
+// pass without Claude Code.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "typeRoots": ["./.claude-plugin/types", "../../node_modules/@types"],
+    "types": ["node", "claude-code", "claude-code-tools"]
+  },
+  "include": [
+    "${configDir}/hooks/**/*.ts",
+    "${configDir}/src/**/*.ts",
+    "${configDir}/e2e/driver/**/*.ts",
+    "${configDir}/e2e/catcher/**/*.ts",
+    "${configDir}/types/contract.d.ts"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "typecheck": [
+    ".",
+    {
+      "project": "tsconfig.claude-code.json",
+      "needs": ".claude-plugin/types/claude-code/index.d.ts",
+      "reason": "the full mod API declarations of the local Claude Code, which are not committed: npm run types -w @feishu-cc/mod writes them"
+    }
+  ],
+  "outside": {
+    "dev/": "Scripts run by hand (npm run types, explore): they write the type declarations of the local Claude Code, or print what the explorer of test/explore.ts finds.",
+    "e2e/": "The end-to-end check run by hand against a real Claude Code (npm run e2e): run.ts drives it; driver/ and catcher/ are two more mods it loads, one typing slash commands and one answering them unrun while a marker file is there. launch.ts holds what run.ts shares with the bridge's acceptance runner (packages/bridge/dev/acceptance.ts, by the export ./e2e-launch): installing the mod and those mods, calling claude, typing a command; the runner is outside the bridge's gate too. bridge.ts is the reference bridge it starts, which the mod's tests talk to and which judges what the mod sends; the bridge's contract test (packages/bridge/test/claude-code-contract.test.ts, by the export ./reference-bridge) holds it to the protocol beside the real bridge, and test/bridge.test.ts tests its violations and faults. No gate measures it: it is a test double of the mod's. Who holds a session it imports from the bridge (packages/bridge/src/plugins/claude-code/members.ts), where the bridge's gate measures it.",
+    "hooks/": "The hooks module Claude Code loads: register.ts only wires src/hooks.ts to the identity of one load and to install-config.ts, the configuration feishu-cc install writes; e2e/run.ts runs it inside Claude Code.",
+    "lint/": "The mod's oxlint plugin (no-hash-private), which the root .oxlintrc.json runs over the mod's files: a tool of the lint step, not code the mod ships.",
+    "types/": "Type declarations: the subset of Claude Code's mod API the mod uses, and the contract between hooks/ and src/. They hold no code that runs."
+  },
+  "mutator": {
+    "workers": 4,
+    "run": {
+      "flags": ["--test-concurrency=4"],
+      "exclude": {
+        "test/explore.test.ts": "300 seeded sequences take about ten seconds, which would set every mutant's time limit; confirm runs it on each survivor."
+      }
+    },
+    "confirm": {
+      "flags": ["--test-concurrency=4"]
+    }
+  }
+}

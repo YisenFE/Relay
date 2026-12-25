@@ -1,0 +1,24 @@
+diff -ru _pristine/src/api.ts E4-brand/src/api.ts
+--- _pristine/src/api.ts	2026-12-05 10:04:59
++++ E4-brand/src/api.ts	2026-12-05 10:36:13
+@@ -292,12 +292,8 @@
+  * Every kernel-originated or kernel-attributed error. A nested failure is wrapped, never modified:
+  * each frame it crosses adds a new KernelError whose `cause` is the previous one, and `culprit` is the
+  * innermost frame that names a plugin (the plugin that actually failed).
+- * `instanceof` holds across two copies of the kernel in one process (a plugin that brings its own copy): it
+- * checks a registry symbol, not the class.
+  */
+-const brand = Symbol.for('l0-kernel/KernelError')
+ export class KernelError extends Error {
+-  static override [Symbol.hasInstance](v: unknown): v is KernelError { return typeof v === 'object' && v !== null && brand in v }
+   readonly code: ErrorCode
+   readonly plugin: string | undefined
+   readonly hook: string | undefined
+@@ -306,7 +302,6 @@
+   readonly culprit: Frame
+   constructor(code: ErrorCode, message: string, frame: Frame, cause?: unknown) {
+     super(message, cause === undefined ? undefined : { cause })
+-    Object.defineProperty(this, brand, { value: true })
+     this.name = 'KernelError'
+     this.code = code
+     this.plugin = frame.plugin

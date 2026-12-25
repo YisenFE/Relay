@@ -1,0 +1,61 @@
+diff -ru _pristine/src/api.ts E6-config/src/api.ts
+--- _pristine/src/api.ts	2026-12-05 10:04:59
++++ E6-config/src/api.ts	2026-12-05 10:36:13
+@@ -233,8 +233,6 @@
+     readonly conflicts?: readonly string[]
+     readonly before?: readonly string[]
+     readonly after?: readonly string[]
+-    /** Opaque, JSON-serializable; shown by explain(). Reconfiguring = use() of a new object. */
+-    readonly config?: unknown
+     /** Taps on plugin-published hooks: `(tap) => [tap(handle, handler)]`. Pure: it may be called more than once. */
+     readonly taps?: (tap: TapFn<C>) => readonly TapSpec[]
+     /** The root-scope handler: runs on activation (and for the new version on upgrade). */
+@@ -260,7 +258,7 @@
+ 
+ /** Names a plugin object uses for itself; a host member may not reuse them. */
+ export const PLUGIN_FIELDS: ReadonlySet<string> = new Set([
+-  'name', 'version', 'publishes', 'deps', 'optional', 'provides', 'conflicts', 'before', 'after', 'config', 'taps', 'setup', 'dispose',
++  'name', 'version', 'publishes', 'deps', 'optional', 'provides', 'conflicts', 'before', 'after', 'taps', 'setup', 'dispose',
+ ])
+ 
+ /** The host's contract: its hooks (tapped by key, like Rollup) and its scope kinds. */
+diff -ru _pristine/src/runtime.ts E6-config/src/runtime.ts
+--- _pristine/src/runtime.ts	2026-12-05 10:04:59
++++ E6-config/src/runtime.ts	2026-12-05 10:36:13
+@@ -57,7 +57,7 @@
+ }
+ 
+ export interface Explain {
+-  plugins: { name: string; version: string; state: PluginState; reason?: string; rank: number; deps: string[]; publishes: string[]; provides: string[]; config?: unknown; errors: number; lastError?: string; inflight: number; unresolved?: string[] }[]
++  plugins: { name: string; version: string; state: PluginState; reason?: string; rank: number; deps: string[]; publishes: string[]; provides: string[]; errors: number; lastError?: string; inflight: number; unresolved?: string[] }[]
+   hooks: { id: string; owner: string; ownerState?: PluginState; kind: Kind; keyed: boolean; errors: ErrorPolicy; keys: string[] }[]
+   taps: { hook: string; plugin: string; order: 'pre' | 'normal' | 'post'; scope: string; key?: string }[]
+   services: { token: string; provider?: string; providerState?: PluginState; consumers: string[]; boundAt: string[] }[]
+@@ -105,10 +105,6 @@
+ const isKind = (v: any, type: string) => v !== null && typeof v === 'object' && v.type === type
+ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+ const isThenable = (v: any): v is PromiseLike<unknown> => v !== null && (typeof v === 'object' || typeof v === 'function') && typeof v.then === 'function'
+-/** Plain JSON data (undefined-valued keys tolerated): explain() must never carry a function, class instance or RegExp. */
+-const isJSON = (v: unknown): boolean =>
+-  v === null || v === undefined || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) ||
+-  (Array.isArray(v) ? v.every(isJSON) : typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isJSON))
+ const declaredServices = (d: Def): string[] => (d.provides ?? []).map((p: any) => (isKind(p, 'binding') ? p.service.id : p.id))
+ const deepestFirst = (a: Frag, b: Frag) => b.node.depth - a.node.depth || b.gen.rec.rank - a.gen.rec.rank
+ function within(p: Promise<unknown>, ms: number): Promise<boolean> {
+@@ -686,7 +682,6 @@
+     for (const d of list) {
+       if (d === null || typeof d !== 'object' || typeof d.name !== 'string' || !/^[^#\s]+$/.test(d.name)) reject(String((d as any)?.name), 'INVALID', `a plugin needs a name (no '#' or spaces)`)
+       if (typeof d.version !== 'string' || !readVersion(d.version)) reject(d.name, 'INVALID', `plugin ${d.name} needs a version (semver: '1.2.0', or '1' read as 1.0.0)`)
+-      if (!isJSON(d.config)) reject(d.name, 'INVALID', `${d.name}: 'config' must be plain JSON data, because explain() shows it as is`)
+       if (list.filter((x) => x.name === d.name).length > 1) reject(d.name, 'CONFLICT', `plugin ${d.name} appears twice in one batch`)
+       const installed = this.plugins.get(d.name)?.def
+       if (installed && compareVersions(d.version, installed.version) < 0)
+@@ -989,7 +984,7 @@
+         return {
+           name: r.name, version: r.def.version, state: r.state, ...(r.reason ? { reason: r.reason } : {}), rank: r.rank,
+           deps: (r.def.deps ?? []).map((d: any) => (typeof d === 'string' ? d : `${d.type}:${d.id}`)), publishes: (r.def.publishes ?? []).map((h: AnyHook) => h.id), provides: declaredServices(r.def),
+-          ...(r.def.config !== undefined ? { config: r.def.config } : {}), errors: r.errors, ...(r.lastError ? { lastError: r.lastError } : {}), inflight: holdersOf(r.name),
++          errors: r.errors, ...(r.lastError ? { lastError: r.lastError } : {}), inflight: holdersOf(r.name),
+           ...(unresolved.length ? { unresolved } : {}),
+         }
+       }),

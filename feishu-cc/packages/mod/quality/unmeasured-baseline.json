@@ -1,0 +1,10 @@
+{
+  "unmeasured": [
+    {
+      "file": "src/protocol.ts",
+      "what": "+ -> -",
+      "line": "export const POLL_TIMEOUT_MS = POLL_HOLD_MS + 10_000",
+      "reason": "A protocol constant written as the relation protocol rule 14 states: the mod waits for a held poll longer than the bridge may hold it. A top-level constant, which crapper does not score, so mutator drops the site; test/client.test.ts asserts POLL_TIMEOUT_MS > POLL_HOLD_MS, which the mutant (15 s) would fail."
+    }
+  ]
+}

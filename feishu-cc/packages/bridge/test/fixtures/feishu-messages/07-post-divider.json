@@ -1,0 +1,49 @@
+{
+  "sample": "样本 07",
+  "sent": "The web client cannot write a divider: there is no button for it, '---' on a line stays text, and pasting HTML with <hr> inserts nothing. So the bot sent this post into the chat through the open API (paragraphs 'feishu-cc 样本 07：分隔线上面', an hr, '分隔线下面'), and the user forwarded it to the same chat with the message's Forward button, choosing only this chat and adding no note.",
+  "notes": [
+    "The forwarded copy arrives as the user's own post; nothing in the event marks it as forwarded.",
+    "The divider is a paragraph holding one element with tag 'hr' and nothing else."
+  ],
+  "expected": {
+    "messageId": "om_fake_s07",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797442866992,
+    "text": "feishu-cc 样本 07：分隔线上面\n---\n分隔线下面",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s07",
+      "token": "",
+      "create_time": "1797442867248",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"title\":\"\",\"content\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 07：分隔线上面\",\"style\":[]}],[{\"tag\":\"hr\"}],[{\"tag\":\"text\",\"text\":\"分隔线下面\",\"style\":[]}]],\"content_v2\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 07：分隔线上面\",\"style\":[]}],[{\"tag\":\"hr\"}],[{\"tag\":\"text\",\"text\":\"分隔线下面\",\"style\":[]}]]}",
+        "create_time": "1797442866992",
+        "message_id": "om_fake_s07",
+        "message_type": "post",
+        "update_time": "1797442866992"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

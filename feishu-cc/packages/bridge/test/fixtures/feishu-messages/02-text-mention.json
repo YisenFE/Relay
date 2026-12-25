@@ -1,0 +1,63 @@
+{
+  "sample": "样本 02",
+  "sent": "Main chat. Typed 'feishu-cc 样本 02：普通文本里 @', picked the user themself in the mention list that opened, typed ' 你好，这是提到某人的普通文本' (the client had already put a space after the mention, so there are two) and pressed Enter.",
+  "notes": [
+    "A text message: the mention is the placeholder '@_user_1' in the text, and who it is comes in message.mentions (key, ids, name, mentioned_type 'user').",
+    "Expected text replaces each placeholder, whole, with '@' and the name of the mentions item whose key it is: a text message is taken as it is but for its placeholders (spec §8.5 \"文本\", 普通文本)."
+  ],
+  "expected": {
+    "messageId": "om_fake_s02",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797439787847,
+    "text": "feishu-cc 样本 02：普通文本里 @测试用户  你好，这是提到某人的普通文本",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s02",
+      "token": "",
+      "create_time": "1797439788120",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 02：普通文本里 @_user_1  你好，这是提到某人的普通文本\"}",
+        "create_time": "1797439787847",
+        "mentions": [
+          {
+            "id": {
+              "open_id": "ou_fake_user",
+              "union_id": "on_fake_user",
+              "user_id": null
+            },
+            "is_agent": false,
+            "key": "@_user_1",
+            "mentioned_type": "user",
+            "name": "测试用户",
+            "tenant_key": "fake_tenant_key"
+          }
+        ],
+        "message_id": "om_fake_s02",
+        "message_type": "text",
+        "update_time": "1797439787886"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

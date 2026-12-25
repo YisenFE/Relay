@@ -1,0 +1,55 @@
+{
+  "sample": "样本 15",
+  "sent": "Main chat, the expanded editor, no title. Typed 'feishu-cc 样本 15：富文本里文字中间插的图片，图片前面的文字', clicked the image button and chose a 160x90 PNG (blue and white stripes), which the editor put on a line of its own; typed '图片后面的文字' on the line after it; sent with the send button.",
+  "notes": [
+    "A post whose middle paragraph holds only the img element (image_key, width, height); the file name is not in the event.",
+    "Expected text gives every paragraph its line (spec §8.5), so the picture's paragraph leaves an empty line."
+  ],
+  "expected": {
+    "messageId": "om_fake_s15",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441820031,
+    "text": "feishu-cc 样本 15：富文本里文字中间插的图片，图片前面的文字\n\n图片后面的文字",
+    "attachments": [
+      {
+        "kind": "image",
+        "key": "img_fake_inline",
+        "name": null
+      }
+    ]
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s15",
+      "token": "",
+      "create_time": "1797441820288",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"title\":\"\",\"content\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 15：富文本里文字中间插的图片，图片前面的文字\",\"style\":[]}],[{\"tag\":\"img\",\"image_key\":\"img_fake_inline\",\"width\":160,\"height\":90}],[{\"tag\":\"text\",\"text\":\"图片后面的文字\",\"style\":[]}]],\"content_v2\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 15：富文本里文字中间插的图片，图片前面的文字\",\"style\":[]}],[{\"tag\":\"img\",\"image_key\":\"img_fake_inline\",\"width\":160,\"height\":90}],[{\"tag\":\"text\",\"text\":\"图片后面的文字\",\"style\":[]}]]}",
+        "create_time": "1797441820031",
+        "message_id": "om_fake_s15",
+        "message_type": "post",
+        "update_time": "1797441820031"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

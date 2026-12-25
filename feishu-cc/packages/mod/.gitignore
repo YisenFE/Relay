@@ -1,0 +1,4 @@
+# The full mod API declarations of the local Claude Code (npm run types -w @feishu-cc/mod), which npm run check's
+# typecheck step reads through tsconfig.claude-code.json when they are there (quality/gate.json).
+# They carry no licence, so they are not committed; types/claude-code.d.ts is the hand-written subset the build uses.
+/.claude-plugin/types/

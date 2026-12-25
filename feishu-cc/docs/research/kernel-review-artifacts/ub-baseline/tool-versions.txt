@@ -1,0 +1,6 @@
+# 评审（research/kernel-ub-review.md）用的工具和代码版本，2026-12-05 从会话临时目录记下
+crapper      https://github.com/unclebob/crapper   fdd0c01387e4211c74b23c2cdd11c06d90883838
+dryer        https://github.com/unclebob/dryer     ad371d460854b937039410d2c3889a4da94a753a
+mutator      https://github.com/unclebob/mutator   264dc965fa79b60942018143e7e323b517635a69
+dreamux-next https://github.com/YisenFE/dreamux-next 65b2298c9a27400f7fc385e033309907fee25cc3  # 2026-10-15，用户的私有仓库，只读
+# 三个工具是 Python 项目（pyproject.toml），评审时用 uv 管的 Python 3.12 运行

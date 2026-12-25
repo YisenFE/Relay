@@ -1,0 +1,48 @@
+diff -ru K-pristine/src/runtime.ts A9-mixed/src/runtime.ts
+--- K-pristine/src/runtime.ts	2026-12-05 11:26:12
++++ A9-mixed/src/runtime.ts	2026-12-05 10:37:48
+@@ -893,6 +893,8 @@
+     return this.exclusive('use', async () => {
+       if (this.root.closing) throw this.error('SCOPE_CLOSED', 'kernel is closed', { phase: 'lifecycle' })
+       const order = this.validate(defs)
++      const live = defs.filter((d) => this.plugins.get(d.name)?.live).length
++      if (live && live < defs.length) throw this.error('INVALID', 'a batch mixes upgrades of live plugins with other members; use() them separately', { phase: 'validate' })
+       for (const def of defs) this.rejected.delete(def.name)
+       // Upgrades of live plugins first, committed together (sorted by the prospective order, which is not applied yet).
+       // Records change only after they succeed, so a failed batch changes nothing (G3).
+Only in A9-mixed/test: author
+Only in A9-mixed/test: author.test.ts
+Only in A9-mixed/test: bench
+Only in A9-mixed/test: bundler.test.ts
+Only in A9-mixed/test: chat.test.ts
+Only in A9-mixed/test: defaults.test.ts
+Only in A9-mixed/test: fragments-calls.test.ts
+Only in A9-mixed/test: hosts
+Only in A9-mixed/test: introspection.test.ts
+Only in A9-mixed/test: known-by-design.test.ts
+Only in A9-mixed/test: lifecycle.test.ts
+Only in A9-mixed/test: mechanisms.test.ts
+Only in A9-mixed/test: order-and-blame.test.ts
+Only in A9-mixed/test: reload.test.ts
+Only in A9-mixed/test: review-fixes-2.test.ts
+Only in A9-mixed/test: review-fixes.test.ts
+Only in A9-mixed/test: rv-contract.test.ts
+Only in A9-mixed/test: rv-controls.test.ts
+Only in A9-mixed/test: rv-fable.test.ts
+Only in A9-mixed/test: rv-hot-reload.test.ts
+Only in A9-mixed/test: rv-surface.test.ts
+Only in A9-mixed/test: scopes-staging.test.ts
+Only in A9-mixed/test: tarball.test.ts
+Only in A9-mixed/test: types
+Only in A9-mixed/test: types.test.ts
+Only in K-pristine/test: ub-probe.test.ts
+Only in K-pristine/test: ub-probe12.test.ts
+Only in K-pristine/test: ub-probe55.test.ts
+Only in A9-mixed/test: validation.test.ts
+Only in A9-mixed/test: x-dispose-liveness.test.ts
+Only in A9-mixed/test: x-errors.test.ts
+Only in A9-mixed/test: x-extra.test.ts
+Only in A9-mixed/test: x-failloud-owner.test.ts
+Only in A9-mixed/test: x-hot-reload.test.ts
+Only in A9-mixed/test: x-leak.test.ts
+Only in A9-mixed/test: x-order-cascade.test.ts

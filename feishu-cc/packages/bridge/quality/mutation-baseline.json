@@ -1,0 +1,1155 @@
+{
+  "survivors": [
+    {
+      "file": "src/cli/admin.ts",
+      "function": "postToSocket",
+      "from": "0",
+      "to": "1",
+      "line": "resolve({ status: response.statusCode ?? 0, body })",
+      "class": "defensive",
+      "note": "node's types make statusCode optional, but a client response always carries the status line's code, so the fallback never runs"
+    },
+    {
+      "file": "src/cli/admin.ts",
+      "function": "postToSocket",
+      "from": "??",
+      "to": "||",
+      "line": "if (['ENOENT', 'ECONNREFUSED'].includes(codeOf(error) ?? '')) resolve('unreachable')",
+      "class": "equivalent",
+      "note": "codeOf gives a string or undefined; '' and undefined are both not in the list"
+    },
+    {
+      "file": "src/cli/admin.ts",
+      "function": "postToSocket",
+      "from": "??",
+      "to": "||",
+      "line": "resolve({ status: response.statusCode ?? 0, body })",
+      "class": "equivalent",
+      "note": "statusCode is a number on a client response; 0 is the one falsy number and gives 0 either way"
+    },
+    {
+      "file": "src/cli/cli.ts",
+      "function": "statusLines",
+      "from": "??",
+      "to": "||",
+      "line": "const counts = [view.sessions ?? [], view.queue ?? []].flat()",
+      "class": "equivalent",
+      "note": "sessions and queue are null or sessionsLine/queueLine's text, which starts with 会话：/入站消息：, never empty"
+    },
+    {
+      "file": "src/cli/cli.ts",
+      "function": "statusLines",
+      "from": "??",
+      "to": "||",
+      "line": "const counts = [view.sessions ?? [], view.queue ?? []].flat()",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "sessions and queue are null or sessionsLine/queueLine's text, which starts with 会话：/入站消息：, never empty"
+    },
+    {
+      "file": "src/cli/cli.ts",
+      "function": "statusLines",
+      "from": "??",
+      "to": "||",
+      "line": "const head = [stall, pending, view.rejected ?? [], view.unstarted ?? []].flat()",
+      "class": "equivalent",
+      "note": "rejected and unstarted are null or a message the driver builds with a fixed prefix (Driver.fail, the unstarted notice), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/cli/cli.ts",
+      "function": "statusLines",
+      "from": "??",
+      "to": "||",
+      "line": "const head = [stall, pending, view.rejected ?? [], view.unstarted ?? []].flat()",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "rejected and unstarted are null or a message the driver builds with a fixed prefix (Driver.fail, the unstarted notice), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/cli/follow.ts",
+      "function": "Follower.lines",
+      "from": "??",
+      "to": "||",
+      "line": "reading.partial = lines.pop() ?? ''",
+      "class": "equivalent",
+      "note": "split always gives at least one element, so pop() gives a string; '' either way when it is ''"
+    },
+    {
+      "file": "src/cli/pair.ts",
+      "function": "pausedAsk",
+      "from": "??",
+      "to": "||",
+      "line": "if (CUT.includes(codeOf(error) ?? '')) return 'unreachable'",
+      "class": "equivalent",
+      "note": "codeOf gives a string or undefined; '' and undefined are both not in CUT"
+    },
+    {
+      "file": "src/core/bindings.ts",
+      "function": "ensureBinding",
+      "from": "??",
+      "to": "||",
+      "line": "const making = parts.topics.get(sessionId) ?? makeTopic(parts, sessionId)",
+      "class": "equivalent",
+      "note": "the map holds Promises of the topic being made, never a falsy value"
+    },
+    {
+      "file": "src/core/cancel.ts",
+      "function": "accept",
+      "from": "??",
+      "to": "||",
+      "line": "return unreachable(`the holder of session ${sessionId} is not answering (${session.holding ?? 'not reported'})`)",
+      "class": "equivalent",
+      "note": "holding is null or one of HOLDINGS (answering, handover, silent), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/cards.ts",
+      "function": "Cards.known",
+      "from": "??",
+      "to": "||",
+      "line": "return this.get(messageId) ?? refuse(`card ${messageId} is not recorded`)",
+      "class": "equivalent",
+      "note": "get() gives a Card object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/core.ts",
+      "function": "Core.constructor",
+      "from": "??",
+      "to": "||",
+      "line": "decide: ports.decide ?? decide,",
+      "class": "equivalent",
+      "note": "each optional port of CorePorts is an object or a function when given, never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/core.ts",
+      "function": "Core.constructor",
+      "from": "??",
+      "to": "||",
+      "line": "publish(this.parts, ports.events ?? dropEvents, events)",
+      "class": "equivalent",
+      "note": "each optional port of CorePorts is an object or a function when given, never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/core.ts",
+      "function": "Core.constructor",
+      "from": "??",
+      "to": "||",
+      "line": "scopes: ports.scopes ?? NO_SCOPES,",
+      "class": "equivalent",
+      "note": "each optional port of CorePorts is an object or a function when given, never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/core.ts",
+      "function": "Core.constructor",
+      "from": "??",
+      "to": "||",
+      "line": "this.config = new ConfigActions({ ...this.parts, write: ports.writeConfig ?? noConfigFile })",
+      "class": "equivalent",
+      "note": "each optional port of CorePorts is an object or a function when given, never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/delivery.ts",
+      "function": "Delivery.take",
+      "from": "??",
+      "to": "||",
+      "line": "this.parts.log.write('info', 'delivery.report-ignored', { detail: { commandId: id, state: row?.state ?? null } })",
+      "class": "equivalent",
+      "note": "a row's state is a non-empty word; undefined gives null either way"
+    },
+    {
+      "file": "src/core/delivery.ts",
+      "function": "Delivery.withdraw",
+      "from": "??",
+      "to": "||",
+      "line": "const row = inboundRow(this.parts, keyOrCommandId) ?? this.anyAttempt(keyOrCommandId)",
+      "class": "equivalent",
+      "note": "inboundRow gives an Inbound object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/delivery.ts",
+      "function": "resendable",
+      "from": "?.",
+      "to": ".",
+      "line": "const code = row.reason?.code",
+      "class": "defensive",
+      "note": "every move to rejected writes a reason (decide's refusals through withReason, withdrawAll, startSent, settleAs), so a rejected row's reason is never null; the ?. is for the column's type"
+    },
+    {
+      "file": "src/core/inbound-rows.ts",
+      "function": "behindBarrier",
+      "from": ">",
+      "to": ">=",
+      "line": "(row) => row.createTime > barrier.createTime || (row.createTime === barrier.createTime && row.key > barrier.key),",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "the two differ only for a row with the barrier's own key, the barrier itself, which is never among the rows waiting for move or landing: a barrier that lands is submitting or delivered"
+    },
+    {
+      "file": "src/core/inbound-rows.ts",
+      "function": "readReason",
+      "from": "??",
+      "to": "||",
+      "line": "worded === undefined ? (waitReason(value, code) ?? interceptReason(value, code)) : textReason(value, worded)",
+      "class": "equivalent",
+      "note": "waitReason gives a reason object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/inbound-rows.ts",
+      "function": "sessionFacts",
+      "from": "??",
+      "to": "||",
+      "line": "const r: Read = { table: 'sessions', row: session ?? unregistered() }",
+      "class": "equivalent",
+      "note": "get() gives a row object or undefined"
+    },
+    {
+      "file": "src/core/inbound-rows.ts",
+      "function": "settledAtOf",
+      "from": "??",
+      "to": "||",
+      "line": "const row = parts.db.prepare('SELECT settled_at FROM inbound WHERE key = ?').get(key) ?? { settled_at: null }",
+      "class": "equivalent",
+      "note": "get() gives a row object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/inbound-rows.ts",
+      "function": "unregistered",
+      "from": "0",
+      "to": "1",
+      "line": "return { liveness: null, state: null, waiting_for: null, agent: null, forgotten_at: null, reported: 0, holding: null }",
+      "class": "equivalent",
+      "note": "reported also needs an agent, and an unregistered session's agent is null, so reported is false either way"
+    },
+    {
+      "file": "src/core/inbound.ts",
+      "function": "InboundEntry.claimSpawn",
+      "from": "??",
+      "to": "||",
+      "line": "const key = form.messageId ?? `spawn:${form.cardId}`",
+      "class": "equivalent",
+      "note": "messageId is the key of the message a session selector stood for, a Feishu message id the core holds, never empty; null gives spawn:<cardId> either way"
+    },
+    {
+      "file": "src/core/questions.ts",
+      "function": "Questions.known",
+      "from": "??",
+      "to": "||",
+      "line": "return this.get(questionId) ?? refuse(`question ${questionId} is not there`)",
+      "class": "equivalent",
+      "note": "get() gives a Question object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/questions.ts",
+      "function": "Questions.list",
+      "from": "??",
+      "to": "||",
+      "line": ".all(sessionId, status ?? null, status ?? null)",
+      "class": "equivalent",
+      "note": "status is undefined or a QuestionStatus (open, answered, expired), never another falsy value, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/questions.ts",
+      "function": "Questions.list",
+      "from": "??",
+      "to": "||",
+      "line": ".all(sessionId, status ?? null, status ?? null)",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "status is undefined or a QuestionStatus (open, answered, expired), never another falsy value, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "beforeInterception",
+      "from": "??",
+      "to": "||",
+      "line": "if (gate.state === 'discarded') return settleAs(parts, row, gate, { session_id: sessionId ?? null })",
+      "class": "equivalent",
+      "note": "a session id is a non-empty string; undefined gives null either way"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "commandWord",
+      "from": "??",
+      "to": "||",
+      "line": "return text.trim().split(/\\s+/, 1)[0] ?? ''",
+      "class": "equivalent",
+      "note": "split always gives at least one element, a string; '' either way when it is ''"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "decideRoute",
+      "from": "?.",
+      "to": ".",
+      "line": "if (decision.rule === 'unbound' && inboundRow(parts, row.key)?.spawn?.progress === 'arrived')",
+      "class": "defensive",
+      "note": "decideRoute runs for the row being routed, which inboundRow always finds: rows are deleted only a week after they settle, and this one is being decided; the ?. is for its type"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "decideRoute",
+      "from": "??",
+      "to": "||",
+      "line": "const sessionId = sessionOf(parts, row) ?? routed",
+      "class": "equivalent",
+      "note": "sessionOf gives a session id, a non-empty string, or undefined"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "failureText",
+      "from": "??",
+      "to": "||",
+      "line": "return `${by}${hook} 时${outcomes[error.code] ?? '出错'}（${error.code}）：${error.message}`",
+      "class": "equivalent",
+      "note": "the outcomes are non-empty words; a code not in the map gives 出错 either way"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "routeLoose",
+      "from": "??",
+      "to": "||",
+      "line": "return ran ?? ifStillReceived(parts, row, () => awaitPick(parts, row)).state",
+      "class": "equivalent",
+      "note": "ran is a state word, never empty, or undefined"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "sessionNow",
+      "from": "??",
+      "to": "||",
+      "line": "return { ...set, session_id: sessionOf(parts, row) ?? routed }",
+      "class": "equivalent",
+      "note": "sessionOf gives a session id, a non-empty string, or undefined"
+    },
+    {
+      "file": "src/core/routing.ts",
+      "function": "sessionOf",
+      "from": "??",
+      "to": "||",
+      "line": "if (row.spawn !== null || row.path === 'pick') return row.sessionId ?? undefined",
+      "class": "equivalent",
+      "note": "a session id is a non-empty string or null"
+    },
+    {
+      "file": "src/core/sessions.ts",
+      "function": "Sessions.reported",
+      "from": "?.",
+      "to": "",
+      "line": "this.parts.db.prepare('SELECT reported FROM sessions WHERE session_id = ?').get(sessionId)?.['reported'] === 1",
+      "class": "defensive",
+      "note": "its one caller, setLiveness, has just checked the session is registered (known()), so the row is always there; the ?. is for get()'s type"
+    },
+    {
+      "file": "src/core/spawn.ts",
+      "function": "called",
+      "from": "??",
+      "to": "||",
+      "line": "return (await parts.hooks.call(agentAdapter, agent, request)) ?? { failed: `no agent adapter answers for ${agent}` }",
+      "class": "equivalent",
+      "note": "agent.adapter is a first hook, which gives the first answer that is neither null nor undefined, or undefined when there is none; an AdapterAnswer is true or an object, never another falsy value"
+    },
+    {
+      "file": "src/core/spawn.ts",
+      "function": "launchAnswered",
+      "from": "?.",
+      "to": ".",
+      "line": "if (row?.attempt !== attempt || row.spawn === null) return",
+      "class": "defensive",
+      "note": "the row is the form's message whose launch this answers, which inboundRow finds: rows are deleted only a week after they settle (KEEP_SETTLED_MS); the ?. is for its type"
+    },
+    {
+      "file": "src/core/spawn.ts",
+      "function": "topicMade",
+      "from": "?.",
+      "to": ".",
+      "line": "if (row?.sessionId !== sessionId || row.spawn === null) return",
+      "class": "defensive",
+      "note": "the row is the form's message whose topic this is, which inboundRow finds: rows are deleted only a week after they settle; the ?. is for its type"
+    },
+    {
+      "file": "src/core/store.ts",
+      "function": "userVersion",
+      "from": "?.",
+      "to": "",
+      "line": "const version = db.prepare('PRAGMA user_version').get()?.['user_version']",
+      "class": "equivalent",
+      "note": "PRAGMA user_version always answers one row, so get() never gives undefined; were it to, both forms throw a TypeError"
+    },
+    {
+      "file": "src/core/summary.ts",
+      "function": "sessionCounts",
+      "from": "??",
+      "to": "||",
+      "line": "liveness[orNull(r, 'liveness', (_, column) => oneOf(r, column, LIVENESSES)) ?? 'unknown'] += integer(r, 'n')",
+      "class": "equivalent",
+      "note": "orNull gives one of LIVENESSES (non-empty words) or null, so ?? and || pick the same"
+    },
+    {
+      "file": "src/core/sync.ts",
+      "function": "Sync.known",
+      "from": "??",
+      "to": "||",
+      "line": "return this.get(sessionId) ?? refuse(`session ${sessionId} has no sync progress`)",
+      "class": "equivalent",
+      "note": "get() gives a progress object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/core/waits.ts",
+      "function": "expire",
+      "from": "?.",
+      "to": ".",
+      "line": "if (row?.waitingFor !== waitingFor || row.waitingSince !== waitingSince) return",
+      "class": "defensive",
+      "note": "a timer ends the wait of a row that waits, which is not settled and so not deleted (rows go only a week after they settle); the ?. is for inboundRow's type"
+    },
+    {
+      "file": "src/core/withdrawals.ts",
+      "function": "Withdrawals.constructor",
+      "from": "0",
+      "to": "1",
+      "line": "this.count = 0",
+      "class": "equivalent",
+      "note": "count is only ever compared with counts taken from itself (since(): latest.count > began), so where it starts changes no comparison"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.feishuDown",
+      "from": "||",
+      "to": "&&",
+      "line": "return driver === undefined || engine === undefined ? UNBUILT : feishuDown(driver, engine.explain())",
+      "class": "equivalent",
+      "note": "goOn sets the driver and the engine in one synchronous run and nothing clears them, so both are undefined or neither, and || and && agree"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.feishuLine",
+      "from": "?.",
+      "to": ".",
+      "line": "const report = this.driver?.reported(FEISHU)",
+      "class": "defensive",
+      "note": "feishuLine runs only after feishuDown found the feishu plugin running, which it cannot without the driver (UNBUILT then); the ?. is for the type"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.goOn",
+      "from": "?.",
+      "to": ".",
+      "line": "const inEffect = (): Config => this.driver?.inEffect ?? config",
+      "class": "defensive",
+      "note": "inEffect is first called once goOn has assigned this.driver a few lines below in the same synchronous call (no constructor before it reads the configuration or logs content), and the driver is never dropped; the ?. is for the type"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.goOn",
+      "from": "??",
+      "to": "||",
+      "line": "const inEffect = (): Config => this.driver?.inEffect ?? config",
+      "class": "equivalent",
+      "note": "the driver's inEffect is a Config object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.pluginViews",
+      "from": "?.",
+      "to": ".",
+      "line": "held: this.driver?.held(name) ?? null,",
+      "class": "defensive",
+      "note": "pluginViews runs only with an explain(), that is with an engine, which goOn sets together with the driver; the ?. is for the type"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.pluginViews",
+      "from": "?.",
+      "to": ".",
+      "line": "report: this.driver?.reported(name) ?? null,",
+      "class": "defensive",
+      "note": "pluginViews runs only with an explain(), that is with an engine, which goOn sets together with the driver; the ?. is for the type"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.pluginViews",
+      "from": "??",
+      "to": "||",
+      "line": "held: this.driver?.held(name) ?? null,",
+      "class": "equivalent",
+      "note": "held() gives a Hold object or undefined"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.pluginViews",
+      "from": "??",
+      "to": "||",
+      "line": "reason: reason ?? null,",
+      "class": "equivalent",
+      "note": "a reason the kernel gives is never empty (activation of <plugin> failed…, the unmet dependencies, kernel closed, activating), and undefined gives null either way"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.pluginViews",
+      "from": "??",
+      "to": "||",
+      "line": "report: this.driver?.reported(name) ?? null,",
+      "class": "equivalent",
+      "note": "reported() gives a PluginReport object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.stalled",
+      "from": "?.",
+      "to": ".",
+      "line": "const problems = this.config.status().pending?.problems ?? []",
+      "class": "defensive",
+      "note": "stalled is read only after config.start(), which reads the file synchronously: with no configuration in effect, pending holds that read and is never null then; the ?. is for the type"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.stalled",
+      "from": "??",
+      "to": "||",
+      "line": "const problems = this.config.status().pending?.problems ?? []",
+      "class": "equivalent",
+      "note": "problems is an array, never falsy"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "Bridge.status",
+      "from": "??",
+      "to": "||",
+      "line": "queue: counts?.queue ?? null,",
+      "class": "equivalent",
+      "note": "counts.queue is an object, never falsy"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "feishuDown",
+      "from": "??",
+      "to": "||",
+      "line": "if (!running(plugin.state)) return inactive(plugin.state, plugin.reason ?? driver.held(FEISHU)?.message)",
+      "class": "equivalent",
+      "note": "a reason the kernel gives is never empty (activation of <plugin> failed…, the unmet dependencies, kernel closed, activating), so ?? and || pick the same"
+    },
+    {
+      "file": "src/host/bridge.ts",
+      "function": "sessionScopes",
+      "from": "??",
+      "to": "||",
+      "line": "return explain?.scopes.children.filter((child) => child.kind === 'session').length ?? 0",
+      "class": "equivalent",
+      "note": "a length of 0 gives 0 either way"
+    },
+    {
+      "file": "src/host/config-file.ts",
+      "function": "readText",
+      "from": "&&",
+      "to": "||",
+      "line": "const code = error instanceof Error && 'code' in error ? String(error.code) : String(error)",
+      "class": "equivalent",
+      "note": "readFileSync throws only node's errors, which are Errors with a code, so both forms take String(error.code)"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "lineOf",
+      "from": "?.",
+      "to": "",
+      "line": "const start = isNode(node) ? node.range?.[0] : undefined",
+      "class": "defensive",
+      "note": "lineOf is given only nodes parseDocument composed (the top, a key, a value, a list item), and every composed node has a range; range is optional in yaml's type for nodes built in code, which the configuration never holds (200,000 random texts, every node had one)"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "parseConfig",
+      "from": "0",
+      "to": "1",
+      "line": "return { ok: true, config, unknown: walk.unknown.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)) }",
+      "class": "equivalent",
+      "note": "an unknown key's line comes from a parsed pair's key, which always has a range, so the fallback is never used"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "parseConfig",
+      "from": "0",
+      "to": "1",
+      "line": "return { ok: true, config, unknown: walk.unknown.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)) }",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "an unknown key's line comes from a parsed pair's key, which always has a range, so the fallback is never used"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "parseConfig",
+      "from": "??",
+      "to": "||",
+      "line": "return { ok: true, config, unknown: walk.unknown.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)) }",
+      "class": "equivalent",
+      "note": "an unknown key's line comes from a parsed pair's key, which always has a range, so it is a number from 1; ?? 0 and || 0 agree"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "parseConfig",
+      "from": "??",
+      "to": "||",
+      "line": "return { ok: true, config, unknown: walk.unknown.toSorted((a, b) => (a.line ?? 0) - (b.line ?? 0)) }",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "an unknown key's line comes from a parsed pair's key, which always has a range, so it is a number from 1; ?? 0 and || 0 agree"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "readSwitches",
+      "from": "true",
+      "to": "false",
+      "line": "if (on !== undefined) switches[name] = booleanAt(walk, `plugins.${name}`, on, true)",
+      "class": "equivalent",
+      "note": "booleanAt gives the fallback only for a value that is not a boolean, after recording a problem that fails the whole parse, so the switches are never used then"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "syntaxProblem",
+      "from": "?.",
+      "to": "",
+      "line": "return { path: '', line: error.linePos?.[0]?.line, message: `YAML 写法有误：${message}` }",
+      "class": "defensive",
+      "note": "parseDocument is given a LineCounter, and yaml then sets linePos on every error whose position does not start at -1; parseDocument's errors take their positions from token offsets or the text's length, never -1 (yaml 2.9.1: errors.js prettifyError, composer.js, public-api.js; 300,000 random malformed texts, every error had one), so the ?. is for yaml's type"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "syntaxProblem",
+      "from": "?.",
+      "to": ".",
+      "line": "return { path: '', line: error.linePos?.[0]?.line, message: `YAML 写法有误：${message}` }",
+      "class": "equivalent",
+      "note": "yaml's linePos is undefined or a tuple whose first position is always there ([start] or [start, end]), so [0] is never undefined"
+    },
+    {
+      "file": "src/host/config-schema.ts",
+      "function": "syntaxProblem",
+      "from": "??",
+      "to": "||",
+      "line": "const first = error.message.split('\\n')[0] ?? ''",
+      "class": "equivalent",
+      "note": "split always gives at least one element, a string; '' either way when it is ''"
+    },
+    {
+      "file": "src/host/dispatch.ts",
+      "function": "Dispatch.enqueue",
+      "from": "!==",
+      "to": "===",
+      "line": "if (where !== 'root' && this.tails.get(where.session) === item) this.tails.delete(where.session)",
+      "class": "equivalent",
+      "note": "only what the map keeps changes: each session's last, settled item stays instead of going; chaining behind a settled promise orders like Promise.resolve(), and whenDrained compares with its own item, which is that last one, so nothing a test can see differs"
+    },
+    {
+      "file": "src/host/dispatch.ts",
+      "function": "Dispatch.enqueue",
+      "from": "??",
+      "to": "||",
+      "line": "item = this.queued(this.tails.get(where.session) ?? Promise.resolve(), run)",
+      "class": "equivalent",
+      "note": "the map holds the promises queued, never a falsy value"
+    },
+    {
+      "file": "src/host/dispatch.ts",
+      "function": "Dispatch.refused",
+      "from": "??",
+      "to": "||",
+      "line": "plugin: plugin ?? null,",
+      "class": "equivalent",
+      "note": "a KernelError's plugin is a plugin name or undefined, never ''"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.again",
+      "from": "||",
+      "to": "&&",
+      "line": "if (!(error instanceof KernelError) || error.code !== 'ACTIVATION_FAILED') throw error",
+      "class": "defensive",
+      "note": "enable() of an installed plugin rejects only with ACTIVATION_FAILED, or SCOPE_CLOSED once the kernel closes, which this.closed returns before; the rethrow of anything else is for a kernel that breaks that, and the real kernel gives no test a way to make it"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.report",
+      "from": "??",
+      "to": "||",
+      "line": "const reason = plugin.reason ?? ''",
+      "class": "equivalent",
+      "note": "a reason the kernel gives is never empty, and undefined gives '' either way"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.retried",
+      "from": "?.",
+      "to": ".",
+      "line": "const reason = plugin?.reason ?? ''",
+      "class": "defensive",
+      "note": "retried runs right after enable() of a plugin the driver installed, so explain() always lists it; the ?. is for find()'s type"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.retried",
+      "from": "?.",
+      "to": ".",
+      "line": "if (plugin?.state === 'failed') {",
+      "class": "defensive",
+      "note": "retried runs right after enable() of a plugin the driver installed, so explain() always lists it; the ?. is for find()'s type"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.retried",
+      "from": "?.",
+      "to": ".",
+      "line": "} else if (plugin?.state === 'inactive') this.noticeInactive(name, reason)",
+      "class": "defensive",
+      "note": "retried runs right after enable() of a plugin the driver installed, so explain() always lists it; the ?. is for find()'s type"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.retried",
+      "from": "??",
+      "to": "||",
+      "line": "const reason = plugin?.reason ?? ''",
+      "class": "equivalent",
+      "note": "a reason the kernel gives is never empty, and undefined gives '' either way"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.retryFailed",
+      "from": "?.",
+      "to": ".",
+      "line": "this.installed.get(name)?.port.stop()",
+      "class": "defensive",
+      "note": "report() calls it only for a plugin of the batch just committed or one newly() finds installed, so the record is always there; the ?. is for get()'s type"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.setAside",
+      "from": "?.",
+      "to": ".",
+      "line": "const replaced = batch.flatMap((plugin) => this.installed.get(plugin.name)?.port ?? [])",
+      "class": "defensive",
+      "note": "the batch is upgrade()'s plugins that running() found, which counts only plugins the driver installed, and the installed map changes only in the lifecycle queue's items, of which this reload is the one running; the ?. is for get()'s type"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.setAside",
+      "from": "??",
+      "to": "||",
+      "line": "const replaced = batch.flatMap((plugin) => this.installed.get(plugin.name)?.port ?? [])",
+      "class": "equivalent",
+      "note": "an installed plugin's port is a ReportPort object, never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.submit",
+      "from": ">",
+      "to": ">=",
+      "line": "while (left.length > 0) {",
+      "class": "equivalent",
+      "note": "with every plugin of the batch refused, the mutant goes round once more: use([]) validates nothing, evaluates a settled kernel and gives [], so 'taken', and committed([]) reads endpoints and adapters again and finds them as they were"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "Driver.use",
+      "from": "||",
+      "to": "&&",
+      "line": "if (error.phase !== 'validate' || error.plugin === undefined) throw error",
+      "class": "defensive",
+      "note": "use() of plugins not running rejects with a validate refusal, which always names its plugin (spec.ts bad(), published(), Runtime.validate), or with ACTIVATION_FAILED or SCOPE_CLOSED, handled above; the rethrow is for a kernel that breaks that"
+    },
+    {
+      "file": "src/host/driver.ts",
+      "function": "inSession",
+      "from": "?.",
+      "to": ".",
+      "line": "if (at.scope?.startsWith(SESSION_SCOPE) === true)",
+      "class": "defensive",
+      "note": "every KernelError an upgrade's swap gives carries the scope it failed in (root or a session's); scope is optional only in the type"
+    },
+    {
+      "file": "src/host/endpoints.ts",
+      "function": "matchTemplate",
+      "from": "??",
+      "to": "||",
+      "line": "const value = given[index] ?? ''",
+      "class": "equivalent",
+      "note": "the two splits have the same length, so given[index] is always a string; '' either way when it is ''"
+    },
+    {
+      "file": "src/host/fault.ts",
+      "function": "FaultBoundary.later",
+      "from": "?.",
+      "to": ".",
+      "line": "void this.parts.driver()?.retry(plugin, () => episode.live)",
+      "class": "defensive",
+      "note": "a retry is set only for a plugin the driver paused, and once goOn made the driver the bridge never drops it; driver() is undefined only while stalled, when no plugin runs to fault"
+    },
+    {
+      "file": "src/host/fault.ts",
+      "function": "firstLine",
+      "from": "??",
+      "to": "||",
+      "line": "return text.split('\\n', 1)[0] ?? ''",
+      "class": "equivalent",
+      "note": "split always gives at least one element, a string; '' either way when it is ''"
+    },
+    {
+      "file": "src/host/fault.ts",
+      "function": "nameAfter",
+      "from": "0",
+      "to": "1",
+      "line": "if (at < 0) return undefined",
+      "class": "equivalent",
+      "note": "culprit passes only frame lines, which start with `at ` (after any spaces), so the prefix is never at index 0 and at < 0, at < 1 agree"
+    },
+    {
+      "file": "src/host/fault.ts",
+      "function": "nameAfter",
+      "from": "<",
+      "to": "<=",
+      "line": "if (at < 0) return undefined",
+      "class": "equivalent",
+      "note": "culprit passes only frame lines, which start with `at ` (after any spaces), so a root's prefix is never found at index 0"
+    },
+    {
+      "file": "src/host/fault.ts",
+      "function": "stackOf",
+      "from": "??",
+      "to": "||",
+      "line": "return error instanceof Error ? (error.stack ?? '') : ''",
+      "class": "equivalent",
+      "note": "stack is a string or undefined; '' either way when it is ''"
+    },
+    {
+      "file": "src/host/install-file.ts",
+      "function": "parsedInstall",
+      "from": "&&",
+      "to": "||",
+      "line": "const code = error instanceof Error && 'code' in error ? String(error.code) : String(error)",
+      "class": "equivalent",
+      "note": "readFileSync throws only node's errors, which are Errors with a code, so both forms take String(error.code)"
+    },
+    {
+      "file": "src/host/install-file.ts",
+      "function": "parsedInstall",
+      "from": "true",
+      "to": "false",
+      "line": "return code === 'ENOENT' ? { missing: true } : { problem: `读不了（${code}）` }",
+      "class": "equivalent",
+      "note": "the value of missing is never read: note() asks 'missing' in read, and sameRead compares two reads made the same way"
+    },
+    {
+      "file": "src/host/lifecycle.ts",
+      "function": "LifecycleQueue.constructor",
+      "from": "true",
+      "to": "false",
+      "line": "this.tail = Promise.resolve(true)",
+      "class": "equivalent",
+      "note": "the tail's value is never read: each run() chains on it with a callback that ignores it, and idle() only awaits it"
+    },
+    {
+      "file": "src/host/loader.ts",
+      "function": "importPlugin",
+      "from": "&&",
+      "to": "||",
+      "line": "const plugin = typeof module === 'object' && module !== null && 'plugin' in module ? module.plugin : undefined",
+      "class": "equivalent",
+      "note": "import() resolves to a module namespace object, never null, so the guards before 'plugin' in module are always true and module.plugin is read either way (undefined without the export)"
+    },
+    {
+      "file": "src/host/loader.ts",
+      "function": "importPlugin",
+      "from": "&&",
+      "to": "||",
+      "line": "const plugin = typeof module === 'object' && module !== null && 'plugin' in module ? module.plugin : undefined",
+      "nth": 2,
+      "class": "equivalent",
+      "note": "import() resolves to a module namespace object, never null, so the guards before 'plugin' in module are always true and module.plugin is read either way (undefined without the export)"
+    },
+    {
+      "file": "src/host/loader.ts",
+      "function": "isNamed",
+      "from": "||",
+      "to": "&&",
+      "line": "if (typeof value !== 'object' || value === null || !('name' in value) || !('version' in value)) return false",
+      "nth": 3,
+      "class": "equivalent",
+      "note": "an object without name or without version fails the typeof checks on the next line all the same"
+    },
+    {
+      "file": "src/host/log.ts",
+      "function": "Log.write",
+      "from": "??",
+      "to": "||",
+      "line": "session: extra.session ?? null,",
+      "class": "unspecified",
+      "note": "a session given as '' would be logged as '' or as null; session ids are never empty, and LogExtra.session says neither"
+    },
+    {
+      "file": "src/host/log.ts",
+      "function": "errorText",
+      "from": "??",
+      "to": "||",
+      "line": "if (error instanceof Error) return error.stack ?? error.message",
+      "class": "unspecified",
+      "note": "an Error whose stack is '' would be written as '' or as its message; node always fills stack, and no spec says which"
+    },
+    {
+      "file": "src/host/log.ts",
+      "function": "prune",
+      "from": "true",
+      "to": "false",
+      "line": "for (const name of old) rmSync(join(dir, name), { force: true })",
+      "class": "defensive",
+      "note": "the file was listed a moment before; it is gone only if something else deletes it in between, which the bridge's lock (one bridge per state directory) rules out"
+    },
+    {
+      "file": "src/host/self-check.ts",
+      "function": "clashes",
+      "from": "??",
+      "to": "||",
+      "line": "const entry = found.get(id) ?? { hook, key, plugins: new Set<string>() }",
+      "class": "equivalent",
+      "note": "the map holds entry objects or nothing, never a falsy value"
+    },
+    {
+      "file": "src/host/server.ts",
+      "function": "answer",
+      "from": "??",
+      "to": "||",
+      "line": "const path = request.url ?? ''",
+      "class": "equivalent",
+      "note": "a server request's url is a string that starts with /, never empty; undefined gives '' either way"
+    },
+    {
+      "file": "src/host/server.ts",
+      "function": "served",
+      "from": "??",
+      "to": "||",
+      "line": "const path = exchange.request.url ?? ''",
+      "class": "equivalent",
+      "note": "a server request's url is a string that starts with /, never empty; undefined gives '' either way"
+    },
+    {
+      "file": "src/host/session-scopes.ts",
+      "function": "SessionScopes.turn",
+      "from": "??",
+      "to": "||",
+      "line": "const before = this.turns.get(id) ?? Promise.resolve()",
+      "class": "equivalent",
+      "note": "turns holds only promises (Map<string, Promise<void>>), and a promise is never falsy, so ?? and || pick the same"
+    },
+    {
+      "file": "src/plugins/claude-code/abort.ts",
+      "function": "Aborts.done",
+      "from": "??",
+      "to": "||",
+      "line": "const turnId = abort?.turnId ?? null",
+      "class": "equivalent",
+      "note": "turnId is the id the mod minted for the turn, a protocol name (turn, turn.start), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/plugins/claude-code/again.ts",
+      "function": "Again.pointed",
+      "from": "??",
+      "to": "||",
+      "line": "const ids = this.named.get(instanceId) ?? new Set<string>()",
+      "class": "equivalent",
+      "note": "get() gives a Set or undefined, and a Set is never falsy"
+    },
+    {
+      "file": "src/plugins/claude-code/delivered.ts",
+      "function": "submittedOf",
+      "from": "&&",
+      "to": "||",
+      "line": "return typeof text === 'string' && typeof sentAtMs === 'number' ? { text, sentAtMs } : undefined",
+      "class": "equivalent",
+      "note": "a feishu update's text is always a string (userText); the mutant lets one whose sentAtMs is no number through, which matched() lets go (every owner's createTime > null), so the held entries are only looked at once more, which changes nothing: a held entry's owner turns unknown with no result only through delivery.lost, after which Delivered.lost looks at them anyway"
+    },
+    {
+      "file": "src/plugins/claude-code/events.ts",
+      "function": "Events.seqOf",
+      "from": "??",
+      "to": "||",
+      "line": "return this.taken.get(instanceId) ?? 0",
+      "class": "equivalent",
+      "note": "?? and || differ only for a seq of 0, for which both give 0"
+    },
+    {
+      "file": "src/plugins/claude-code/events.ts",
+      "function": "Events.setState",
+      "from": "??",
+      "to": "||",
+      "line": "promptId: live.turn?.promptId ?? null,",
+      "class": "equivalent",
+      "note": "a running turn's promptId is null or a protocol name (turn, turn.start), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/plugins/claude-code/events.ts",
+      "function": "runningTurn",
+      "from": "??",
+      "to": "||",
+      "line": "return { turnId, promptId: promptId ?? null }",
+      "class": "equivalent",
+      "note": "promptId is absent or a protocol name (turn, turn.start), never empty, so ?? and || pick the same"
+    },
+    {
+      "file": "src/plugins/claude-code/generation.ts",
+      "function": "Generation.restored",
+      "from": "??",
+      "to": "||",
+      "line": "return Members.restored(this.membersPorts(), kept ?? NO_MEMBERS)",
+      "class": "equivalent",
+      "note": "the store gives the members as stored, an object, or undefined; never another falsy value"
+    },
+    {
+      "file": "src/plugins/claude-code/launch.ts",
+      "function": "runCommand",
+      "from": "??",
+      "to": "||",
+      "line": "const argv = [...(claude.command ?? ports.defaultCommand), ...args]",
+      "class": "equivalent",
+      "note": "claude.command is absent or a list (config-schema readCommand), and a list is never falsy"
+    },
+    {
+      "file": "src/plugins/claude-code/launch.ts",
+      "function": "spawnSession",
+      "from": "??",
+      "to": "||",
+      "line": "const first = claude.config_dirs[0] ?? '~/.claude'",
+      "class": "equivalent",
+      "note": "config_dirs holds at least one item, each a non-empty string (config-schema readStrings with min 1; a config with a problem is refused), so neither fallback is taken"
+    },
+    {
+      "file": "src/plugins/claude-code/liveness.ts",
+      "function": "LivenessTimer.tick",
+      "from": "false",
+      "to": "true",
+      "line": "let again = false",
+      "class": "equivalent",
+      "note": "once a check passed, every session of the agent the core lists counts as reported (sessions.reported is reset only when the core is made or the adapter stops, which disposes this timer; a session registered later is reported attached by its registration), and setLiveness of an unchanged liveness on a reported session writes the same row and raises nothing (Sessions.setLiveness)"
+    },
+    {
+      "file": "src/plugins/claude-code/members.ts",
+      "function": "Members.before",
+      "from": "??",
+      "to": "||",
+      "line": "const stays = place.holder ?? place.stored",
+      "class": "equivalent",
+      "note": "holder and stored are undefined or a process key, `<pid> <start>`, never empty"
+    },
+    {
+      "file": "src/plugins/claude-code/members.ts",
+      "function": "Members.storedPlaces",
+      "from": "??",
+      "to": "||",
+      "line": "const holder = place.holder ?? place.stored",
+      "class": "equivalent",
+      "note": "holder and stored are undefined or a process key, `<pid> <start>`, never empty"
+    },
+    {
+      "file": "src/plugins/claude-code/poll.ts",
+      "function": "Polls.forget",
+      "from": "false",
+      "to": "true",
+      "line": "if (!this.held.delete(held)) return false",
+      "class": "equivalent",
+      "note": "The branch is reached: a liveness check's commit can start a resume whose occupied() runs a nested check synchronously (Commits.flush), so the outer done.answer() delivers a poll the nested change already answered (claude-code-poll test 'a standby's poll answered twice…'). The mutant returns true before held.stop() and the count, so held never goes negative; it sets answeredAt to the same moment again, resolves a settled promise again, and calls again.listed with the outer answer's ids. The outer answer differs from the nested one only if the process table changes between two reads in one synchronous stretch, and then the extra again.listed can only leave out a claude-code.again-withdrawn info line the original would write. A test would need a fake whose process table changes between those two reads; judged not worth writing for one missing count line"
+    },
+    {
+      "file": "src/plugins/claude-code/resume.ts",
+      "function": "ResumeWatch.end",
+      "from": "?.",
+      "to": "",
+      "line": "this.cancel?.()",
+      "class": "defensive",
+      "note": "end runs only from the timer next() set or the abort listener watch() added, and watch() sets unlisten and then cancel (next(1)) before either can run; the ?. is for the field's type"
+    },
+    {
+      "file": "src/plugins/claude-code/resume.ts",
+      "function": "ResumeWatch.end",
+      "from": "?.",
+      "to": "",
+      "line": "this.unlisten?.()",
+      "class": "defensive",
+      "note": "end runs only from the timer next() set or the abort listener watch() added, and watch() sets unlisten and then cancel (next(1)) before either can run; the ?. is for the field's type"
+    },
+    {
+      "file": "src/plugins/claude-code/resume.ts",
+      "function": "resumeSession",
+      "from": "?.",
+      "to": ".",
+      "line": "attached: () => ctx.use(sessions).get(sessionId)?.liveness === 'attached',",
+      "class": "defensive",
+      "note": "resumeSession has returned already unless sessions.get found the session, and the core never deletes a session's row (forget keeps it, only leaving list()); the ?. is for get()'s type"
+    },
+    {
+      "file": "src/plugins/claude-code/stuck.ts",
+      "function": "Stuck.polled",
+      "from": "??",
+      "to": "||",
+      "line": "this.judge(commandId, this.timed.get(commandId) ?? this.time(sessionId, instanceId, commandId))",
+      "class": "equivalent",
+      "note": "get() gives a Timed object or undefined, never another falsy value"
+    },
+    {
+      "file": "src/plugins/claude-code/transcript-file.ts",
+      "function": "bytesOf",
+      "from": "-",
+      "to": "+",
+      "line": "const bytes = Buffer.alloc(end - offset)",
+      "class": "equivalent",
+      "note": "the buffer only grows: only the bytes readSync says it read are taken and the offset moves by that many, so bytes past end come only from a file that grew since its size was read, and taking them now is as right as at the next read; only memory differs"
+    },
+    {
+      "file": "src/plugins/claude-code/transcript.ts",
+      "function": "Transcript.add",
+      "from": ">",
+      "to": ">=",
+      "line": "if (updates.length > 0) this.updates.push({ position, updates })",
+      "class": "equivalent",
+      "note": "an entry with no updates kept as an empty list adds nothing to what after() hands over, which flattens the lists; the check only spares the index an item for every entry, which no test can see"
+    },
+    {
+      "file": "src/plugins/claude-code/transcript.ts",
+      "function": "Transcript.add",
+      "from": "??",
+      "to": "||",
+      "line": "const promptId = own ?? this.turn",
+      "class": "unspecified",
+      "note": "own is a user entry's promptId; Claude Code writes it as a UUID (test/fixtures/transcripts/) or leaves it out, so ?? and || pick the same unless it ever writes an empty one, which no fixture or document shows"
+    },
+    {
+      "file": "src/plugins/feishu/attachments.ts",
+      "function": "header",
+      "from": "??",
+      "to": "||",
+      "line": "return headers[name] ?? ''",
+      "class": "equivalent",
+      "note": "a header's value is a string or absent; an empty one gives '' either way"
+    },
+    {
+      "file": "src/plugins/feishu/connection.ts",
+      "function": "Instance.constructor",
+      "from": "false",
+      "to": "true",
+      "line": "this.up = false",
+      "class": "equivalent",
+      "note": "up is read only of the kept instance (lost), and an instance becomes the kept one only in up(), which sets up = true first, so its first value is never read"
+    },
+    {
+      "file": "src/plugins/feishu/connection.ts",
+      "function": "Link.close",
+      "from": "?.",
+      "to": "",
+      "line": "this.cancelMidnight?.()",
+      "class": "defensive",
+      "note": "close() runs only for a Link the kernel kept, which start() has shown: start() runs in the same synchronous step as ctx.resource(), which refuses once the setup signal has aborted, so tell() runs show() and cancelMidnight is set; the ?. is for the field's type"
+    },
+    {
+      "file": "src/plugins/feishu/connection.ts",
+      "function": "Link.constructor",
+      "from": "0",
+      "to": "1",
+      "line": "this.rebuilds = 0",
+      "class": "equivalent",
+      "note": "rebuilds is read only in the line of a connection the SDK gave up on, and the state becomes that only through become(), which sets rebuilds to 0 first, so its first value is never read"
+    }
+  ]
+}

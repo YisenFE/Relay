@@ -1,0 +1,6 @@
+{
+  "name": "feishu-cc-e2e-driver",
+  "version": "0.0.0",
+  "description": "End-to-end fixture: types slash commands for the run, as a person would.",
+  "author": { "name": "feishu-cc" }
+}

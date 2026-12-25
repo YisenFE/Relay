@@ -1,0 +1,59 @@
+{
+  "workspaces": [
+    {
+      "path": "scripts/fixtures/sample",
+      "files": [
+        {
+          "path": "src/sample.ts",
+          "crapper": true,
+          "mutator": true,
+          "dryer": true,
+          "functions": [
+            { "namespace": "sample", "name": "grade", "startLine": 5, "endLine": 16, "startByte": 276, "endByte": 591 },
+            {
+              "namespace": "sample",
+              "name": "isAdult",
+              "startLine": 19,
+              "endLine": 21,
+              "startByte": 667,
+              "endByte": 728
+            },
+            {
+              "namespace": "sample",
+              "name": "sumOdd",
+              "startLine": 24,
+              "endLine": 30,
+              "startByte": 807,
+              "endByte": 968
+            },
+            {
+              "namespace": "sample",
+              "name": "sumEven",
+              "startLine": 32,
+              "endLine": 38,
+              "startByte": 977,
+              "endByte": 1128
+            },
+            {
+              "namespace": "sample",
+              "name": "unused",
+              "startLine": 41,
+              "endLine": 43,
+              "startByte": 1171,
+              "endByte": 1229
+            },
+            {
+              "namespace": "sample.Counter",
+              "name": "next",
+              "startLine": 49,
+              "endLine": 52,
+              "startByte": 1340,
+              "endByte": 1402
+            }
+          ],
+          "unmeasured": [{ "line": 46, "start": 1272, "what": "0 -> 1" }]
+        }
+      ]
+    }
+  ]
+}

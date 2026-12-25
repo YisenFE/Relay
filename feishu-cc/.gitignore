@@ -1,0 +1,7 @@
+# Quality tools, their Python and caches: scripts/install-tools.sh puts them here.
+/.tools/
+node_modules/
+# Written by the gates on every run.
+coverage/
+.metrics/
+target/

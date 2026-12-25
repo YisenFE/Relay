@@ -1,0 +1,49 @@
+{
+  "sample": "样本 03",
+  "sent": "Main chat. Typed 'feishu-cc 样本 03：链接文字和网址不同，看', clicked the link button of the formatting bar, filled Text '示例文档' and Link 'https://example.com/docs/page?from=feishu-cc', confirmed, typed '，链接后面还有文字' and pressed Enter.",
+  "notes": [
+    "The web client sends this as a text message, with the link written '[示例文档](https://...)'.",
+    "Expected text keeps that form: a text message is taken as it is but for its mentions' placeholders, a link written as Markdown included (spec §8.5 \"文本\", 普通文本); '文字 (网址)' is the rule for a post's a element (sample 12)."
+  ],
+  "expected": {
+    "messageId": "om_fake_s03",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797439867080,
+    "text": "feishu-cc 样本 03：链接文字和网址不同，看[示例文档](https://example.com/docs/page?from=feishu-cc)，链接后面还有文字",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s03",
+      "token": "",
+      "create_time": "1797439867367",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 03：链接文字和网址不同，看[示例文档](https://example.com/docs/page?from=feishu-cc)，链接后面还有文字\"}",
+        "create_time": "1797439867080",
+        "message_id": "om_fake_s03",
+        "message_type": "text",
+        "update_time": "1797439867080"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

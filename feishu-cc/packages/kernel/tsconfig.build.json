@@ -1,0 +1,18 @@
+// Builds dist/ for the tarball test (prepack: tsc -b tsconfig.build.json --force) with the kernel's settings,
+// tsconfig.json, which extends the repository's tsconfig.base.json: this file adds only what emitting needs. The gate's
+// copies of this workspace carry tsconfig.base.json (CONTRIBUTING, The mutation catalog), so the build runs there too.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    // Sources import `./x.ts` (Node runs them as they are); the build writes `./x.js`. Without it dist/ keeps `.ts`
+    // specifiers and the installed package fails with ERR_MODULE_NOT_FOUND.
+    "rewriteRelativeImportExtensions": true,
+    "composite": true,
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist",
+    // Inside dist/: deleting dist/ then deletes the build record too. Kept beside it, `tsc -b` would call the deleted
+    // output up to date and build nothing.
+    "tsBuildInfoFile": "${configDir}/dist/tsconfig.tsbuildinfo"
+  }
+}

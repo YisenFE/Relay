@@ -1,0 +1,35 @@
+{
+  "name": "feishu-cc",
+  "private": true,
+  "description": "Take over local Claude Code sessions from Feishu.",
+  "workspaces": [
+    "packages/kernel",
+    "packages/bridge",
+    "packages/mod",
+    "scripts"
+  ],
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/src/main/check.ts",
+    "check:full": "node scripts/src/main/check.ts --full",
+    "check:changed": "node scripts/src/main/check.ts --full --changed",
+    "check:recorded": "node scripts/src/main/check.ts --recorded",
+    "test": "node scripts/src/main/check.ts test",
+    "typecheck": "node scripts/src/main/check.ts typecheck",
+    "lint": "node scripts/src/main/check.ts lint",
+    "format": "oxfmt",
+    "baselines": "node scripts/src/main/check.ts --full --rewrite-baselines",
+    "tools:install": "scripts/install-tools.sh",
+    "lockfile:public": "node scripts/src/main/lockfile.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "protobufjs": false
+  }
+}

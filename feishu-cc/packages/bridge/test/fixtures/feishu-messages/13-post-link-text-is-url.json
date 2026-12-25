@@ -1,0 +1,46 @@
+{
+  "sample": "样本 13",
+  "sent": "Main chat. Typed 'feishu-cc 样本 13：富文本里文字和网址相同的链接', inserted a link whose Text and Link are both 'https://example.org/same', typed '，直接输入的网址 https://example.net/typed?q=1 结尾', Shift+Enter, a quote '这一行是引用，让消息成为富文本', pressed Enter.",
+  "notes": ["A post. The typed URL is an a element too, its text the URL."],
+  "expected": {
+    "messageId": "om_fake_s13",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441659933,
+    "text": "feishu-cc 样本 13：富文本里文字和网址相同的链接https://example.org/same，直接输入的网址 https://example.net/typed?q=1 结尾\n这一行是引用，让消息成为富文本",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s13",
+      "token": "",
+      "create_time": "1797441660217",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"title\":\"\",\"content\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 13：富文本里文字和网址相同的链接\",\"style\":[]},{\"tag\":\"a\",\"href\":\"https://example.org/same\",\"text\":\"https://example.org/same\",\"style\":[]},{\"tag\":\"text\",\"text\":\"，直接输入的网址 \",\"style\":[]},{\"tag\":\"a\",\"href\":\"https://example.net/typed?q=1\",\"text\":\"https://example.net/typed?q=1\",\"style\":[]},{\"tag\":\"text\",\"text\":\" 结尾\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"这一行是引用，让消息成为富文本\",\"style\":[]}]],\"content_v2\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 13：富文本里文字和网址相同的链接\",\"style\":[]},{\"tag\":\"a\",\"href\":\"https://example.org/same\",\"text\":\"https://example.org/same\",\"style\":[]},{\"tag\":\"text\",\"text\":\"，直接输入的网址 \",\"style\":[]},{\"tag\":\"a\",\"href\":\"https://example.net/typed?q=1\",\"text\":\"https://example.net/typed?q=1\",\"style\":[]},{\"tag\":\"text\",\"text\":\" 结尾\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"这一行是引用，让消息成为富文本\",\"style\":[]}]]}",
+        "create_time": "1797441659933",
+        "message_id": "om_fake_s13",
+        "message_type": "post",
+        "update_time": "1797441659933"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

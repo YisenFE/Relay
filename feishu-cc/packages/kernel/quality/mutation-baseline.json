@@ -1,0 +1,243 @@
+{
+  "survivors": [
+    {
+      "file": "src/api.ts",
+      "function": "makeHook",
+      "from": "??",
+      "to": "||",
+      "line": "const base = { type: 'hook' as const, id, kind, keyed: o.keyed === true, errors: o.errors ?? defaultPolicy(kind) }",
+      "class": "equivalent",
+      "catalog": [
+        "A-policy-override-ignored"
+      ]
+    },
+    {
+      "file": "src/api.ts",
+      "function": "makeHook",
+      "from": "||",
+      "to": "&&",
+      "line": "if (typeof id !== 'string' || id === '') throw new TypeError(`a ${kind} hook needs a non-empty string id`)",
+      "class": "unspecified",
+      "catalog": [
+        "A-hook-empty-id"
+      ]
+    },
+    {
+      "file": "src/api.ts",
+      "function": "service",
+      "from": "||",
+      "to": "&&",
+      "line": "if (typeof id !== 'string' || id === '') throw new TypeError('a service needs a non-empty string id')",
+      "class": "unspecified",
+      "catalog": [
+        "A-service-empty-id"
+      ]
+    },
+    {
+      "file": "src/order.ts",
+      "function": "orderTaps",
+      "from": "&&",
+      "to": "||",
+      "line": "if (!sorted.some((a) => sorted.some((b) => mustPrecede(b, a) && byKey(b, a) > 0))) return sorted",
+      "class": "equivalent",
+      "catalog": [
+        "X7b-edges-never-reorder"
+      ]
+    },
+    {
+      "file": "src/order.ts",
+      "function": "orderTaps",
+      "from": ">",
+      "to": ">=",
+      "line": "if (!sorted.some((a) => sorted.some((b) => mustPrecede(b, a) && byKey(b, a) > 0))) return sorted",
+      "class": "equivalent",
+      "catalog": [
+        "X7b-edges-never-reorder"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.attribute",
+      "from": "??",
+      "to": "||",
+      "line": "`${plugin} failed in ${hook ?? phase} @ ${node.info.path}: ${message(e)}`,",
+      "class": "equivalent",
+      "catalog": [
+        "E-HANDLER-code"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.begin",
+      "from": "true",
+      "to": "false",
+      "line": "s.addEventListener('abort', on, { once: true })",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.constructor",
+      "from": "??",
+      "to": "||",
+      "line": "o.onError?.bind(o) ??",
+      "class": "equivalent",
+      "catalog": [
+        "D-onError-default-silent"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.ctx",
+      "from": "?.",
+      "to": ".",
+      "line": "if (!isKind(this.host.members[kind?.id], 'scope'))",
+      "class": "defensive",
+      "catalog": [
+        "M5-data-undeclared-kind"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.ctx",
+      "from": "?.",
+      "to": ".",
+      "line": "throw this.error('INVALID', `${name}: ctx.data() of '${kind?.id}', which is not a scope kind of this host`, {",
+      "class": "defensive",
+      "catalog": [
+        "M5-data-undeclared-kind"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.facade",
+      "from": "?.",
+      "to": ".",
+      "line": "const has = (refs: PluginSpec['optional']) => refs.some((d) => d.kind === 'service' && d.id === s?.id)",
+      "class": "defensive",
+      "catalog": [
+        "E-UNDECLARED"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.facade",
+      "from": "?.",
+      "to": ".",
+      "line": "throw this.error('UNDECLARED', `${name} uses service ${s?.id} without declaring it in deps or optional`, {",
+      "class": "defensive"
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.keys",
+      "from": "?.",
+      "to": ".",
+      "line": "hook: h?.id,",
+      "class": "defensive",
+      "catalog": [
+        "M5-keys-unkeyed"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.keys",
+      "from": "?.",
+      "to": ".",
+      "line": "if (!h?.keyed)",
+      "class": "defensive",
+      "catalog": [
+        "M5-keys-unkeyed"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.keys",
+      "from": "?.",
+      "to": ".",
+      "line": "throw this.error('INVALID', `keys() of ${h?.id}, which is not a keyed hook`, {",
+      "class": "defensive",
+      "catalog": [
+        "M5-keys-unkeyed"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.node",
+      "from": "0",
+      "to": "1",
+      "line": "depth: parent ? parent.depth + 1 : 0,",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.open",
+      "from": "??",
+      "to": "||",
+      "line": "const node = this.node(kind, parent, `${kind.id}:${name ?? String(++this.seq)}`, data)",
+      "class": "unspecified",
+      "catalog": [
+        "S-default-name-repeats"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.publisherOf",
+      "from": "??",
+      "to": "||",
+      "line": "const hook = (prospective ? (rec.staging?.spec ?? rec.spec) : rec.spec).publishes.find((h) => h.id === id)",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.race",
+      "from": "true",
+      "to": "false",
+      "line": "signal.addEventListener('abort', onAbort, { once: true })",
+      "class": "equivalent"
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.statuses",
+      "from": "??",
+      "to": "||",
+      "line": "throw this.error('ACTIVATION_FAILED', failed.reason ?? 'activation failed', {",
+      "class": "equivalent",
+      "catalog": [
+        "E-ACTIVATION_FAILED-resolves"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.use",
+      "from": "0",
+      "to": "1",
+      "line": "if (!rec) this.plugins.set(spec.name, { name: spec.name, spec, enabled: true, rank: 0, errors: 0 })",
+      "class": "equivalent",
+      "note": "The initial rank of a new record: evaluate() ranks every record before anything reads it."
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "Runtime.use",
+      "from": "??",
+      "to": "||",
+      "line": "plugin: (e as KernelError).plugin ?? upgrades[0].rec.name,",
+      "class": "equivalent",
+      "catalog": [
+        "E-UPGRADE_FAILED-code",
+        "G3-upgrade-failure-no-cause"
+      ]
+    },
+    {
+      "file": "src/runtime.ts",
+      "function": "deepestFirst",
+      "from": "-",
+      "to": "+",
+      "line": "const deepestFirst = (a: Frag, b: Frag) => b.node.depth - a.node.depth || b.gen.rec.rank - a.gen.rec.rank",
+      "nth": 2,
+      "class": "unspecified",
+      "catalog": [
+        "G11-dispose-shallowest-first",
+        "G11-dispose-rank-order"
+      ]
+    }
+  ]
+}

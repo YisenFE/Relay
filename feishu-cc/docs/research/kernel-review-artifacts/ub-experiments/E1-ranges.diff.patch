@@ -1,0 +1,124 @@
+diff -ru _pristine/src/api.ts E1-ranges/src/api.ts
+--- _pristine/src/api.ts	2026-12-05 10:04:59
++++ E1-ranges/src/api.ts	2026-12-05 10:36:12
+@@ -224,7 +224,7 @@
+     readonly version: string
+     /** Hooks this plugin owns (and alone may call). */
+     readonly publishes?: P
+-    /** Required: service tokens, or plugin names with an optional semver range ('html@^1'). */
++    /** Required: service tokens, or plugin names. */
+     readonly deps?: D
+     /** Optional: services (use() may return undefined), plugin names, or hooks tapped without requiring a publisher. */
+     readonly optional?: O
+diff -ru _pristine/src/order.ts E1-ranges/src/order.ts
+--- _pristine/src/order.ts	2026-12-05 10:04:59
++++ E1-ranges/src/order.ts	2026-12-05 10:36:12
+@@ -4,20 +4,11 @@
+ 
+ type Decl = { readonly [field: string]: unknown; readonly deps?: readonly unknown[]; readonly optional?: readonly unknown[]; readonly before?: readonly string[]; readonly after?: readonly string[]; readonly provides?: readonly unknown[] }
+ 
+-/** 'name', 'name@^1.2.0', '@scope/name@~1' -> { name, range } */
+-export function parseDep(dep: string): { name: string; range?: string } {
+-  const at = dep.lastIndexOf('@')
+-  return at > 0 ? { name: dep.slice(0, at), range: dep.slice(at + 1) } : { name: dep }
+-}
+-
+-// Versions and ranges are npm's (the semver package). A partial version is read as npm coerces it: '1' is 1.0.0.
++// Versions are npm's (the semver package). A partial version is read as npm coerces it: '1' is 1.0.0.
+ /** The version semver reads, or undefined if it cannot read one. */
+ export const readVersion = (v: string): string | undefined => semver.valid(v) ?? semver.coerce(v)?.version
+ /** Negative when version a is lower than b (semver precedence: a prerelease comes before its release). */
+ export const compareVersions = (a: string, b: string): number => semver.compare(readVersion(a)!, readVersion(b)!)
+-/** npm range syntax: '^1.2.0', '~1', '1.x', '>=1 <2', '1 || 2', '*' … false for syntax semver cannot read. */
+-export const satisfies = (version: string, range: string): boolean => semver.satisfies(readVersion(version) ?? version, range)
+-export const isRange = (range: string): boolean => semver.validRange(range) !== null
+ 
+ /**
+  * Edges: a dependency (plugin name, or the plugin that declares a depended-on service) comes before
+@@ -31,7 +22,7 @@
+   const edge = (from: string | undefined, to: string) => { if (from && from !== to && defs.has(from) && defs.has(to)) out.get(from)!.add(to) }
+   for (const [name, d] of defs) {
+     for (const dep of [...(d.deps ?? []), ...(d.optional ?? [])]) {
+-      if (typeof dep === 'string') edge(parseDep(dep).name, name)
++      if (typeof dep === 'string') edge(dep, name)
+       else if ((dep as any)?.type === 'service') edge(provider.get((dep as any).id), name)
+     }
+     for (const a of d.after ?? []) edge(a, name)
+diff -ru _pristine/src/runtime.ts E1-ranges/src/runtime.ts
+--- _pristine/src/runtime.ts	2026-12-05 10:04:59
++++ E1-ranges/src/runtime.ts	2026-12-05 10:36:12
+@@ -12,7 +12,7 @@
+   type AnyHook, type AnyPlugin, type CallArgs, type CallOptions, type CallResult, type Ctx, type DisposeReason, type ErrorCode,
+   type ErrorPolicy, type Frame, type Host, type Kind, type Members, type Phase, type ScopeInfo, type ScopeKind, type Service,
+ } from './api.ts'
+-import { compareVersions, computeOrder, isRange, orderTaps, parseDep, readVersion, satisfies, type Ordered } from './order.ts'
++import { compareVersions, computeOrder, orderTaps, readVersion, type Ordered } from './order.ts'
+ 
+ const HOST = '#host'
+ 
+@@ -696,22 +696,12 @@
+       for (const dep of d.deps ?? []) if (isKind(dep, 'hook')) reject(d.name, 'INVALID', `${d.name}: a hook in deps (${dep.id}); a hook is tapped without its publisher from optional, and the publisher is required by its plugin name in deps`)
+       for (const dep of [...(d.deps ?? []), ...(d.optional ?? [])]) {
+         if (typeof dep !== 'string' && !isKind(dep, 'service') && !isKind(dep, 'hook')) reject(d.name, 'INVALID', `${d.name}: deps/optional entries are services, plugin names, or (optional only) hooks`)
+-        const { range } = typeof dep === 'string' ? parseDep(dep) : {}
+-        if (range !== undefined && !isRange(range)) reject(d.name, 'INVALID', `${d.name}: unsupported version range '${range}' in '${dep}' (npm semver range syntax)`)
+       }
+       next.set(d.name, d); enabled.add(d.name)
+     }
+     const publishers = new Map<string, string>()
+     const providers = new Map<string, string>()
+-    const changing = new Set([...list.map((d) => d.name), ...enabling])
+     for (const [name, def] of next) {
+-      // A running plugin is never torn down (§12.2): an operation that would leave one outside a range it declares
+-      // (deps or optional) on an enabled plugin is refused, as a downgrade is (§8.6). Batch members count with their new objects.
+-      if (this.plugins.get(name)?.live || list.some((d) => d.name === name)) for (const dep of [...(def.deps ?? []), ...(def.optional ?? [])]) {
+-        const { name: p, range } = typeof dep === 'string' ? parseDep(dep) : {}
+-        const version = p !== undefined && enabled.has(p) ? next.get(p)?.version : undefined
+-        if (range && version && !satisfies(version, range)) reject(changing.has(p!) ? p! : name, 'CONFLICT', `${p}@${version} would break ${name} (${name} needs ${p}@${range})`)
+-      }
+       for (const h of def.publishes ?? []) {
+         if (!isKind(h, 'hook')) reject(name, 'INVALID', `${name}: 'publishes' entries must be hook handles`)
+         if (this.host.members[h.id]) reject(name, 'CONFLICT', `${name} publishes ${h.id}, which is a host member`)
+@@ -733,29 +723,21 @@
+     const why: string[] = []
+     for (const d of def.deps ?? []) {
+       if (typeof d === 'string') {
+-        const { name, range } = parseDep(d)
+-        const r = this.plugins.get(name)
+-        if (!r) why.push(`missing plugin ${name}`)
+-        else if (!r.live) why.push(`plugin ${name} is ${r.state}`)
+-        else if (range && !satisfies(r.def.version, range)) why.push(`needs ${name}@${range}, found ${r.def.version}`)
++        const r = this.plugins.get(d)
++        if (!r) why.push(`missing plugin ${d}`)
++        else if (!r.live) why.push(`plugin ${d} is ${r.state}`)
+       } else {
+         const p = this.providerOf(d.id)
+         if (!p) why.push(`missing provider for service ${d.id}`)
+         else if (!p.live) why.push(`provider ${p.name} of service ${d.id} is ${p.state}`)
+       }
+     }
+-    // An optional plugin may be absent or disabled; installed and enabled, it must be in the range written for it.
+-    for (const o of def.optional ?? []) {
+-      const { name, range } = typeof o === 'string' ? parseDep(o) : {}
+-      const r = name === undefined ? undefined : this.plugins.get(name)
+-      if (range && r?.enabled && !satisfies(r.def.version, range)) why.push(`needs ${name}@${range} (optional), found ${r.def.version}`)
+-    }
+     return why
+   }
+   /** Non-gating problems of an active plugin: taps on hooks that no active plugin publishes (as that kind). */
+   private soft(rec: Rec): string[] {
+     const why = new Set<string>()
+-    const optional = new Set((rec.def.optional ?? []).map((o: any) => (typeof o === 'string' ? parseDep(o).name : o.id)))
++    const optional = new Set((rec.def.optional ?? []).map((o: any) => (typeof o === 'string' ? o : o.id)))
+     for (const f of rec.live?.frags ?? []) for (const t of f.taps) {
+       if (this.host.members[t.hook.id] || optional.has(t.hook.id)) continue
+       const pub = this.publisherOf(t.hook.id)
+@@ -984,7 +966,7 @@
+     return {
+       plugins: recs.map((r) => {
+         // Plugin names this one refers to without requiring them (order, conflicts, optional): a typo shows up here.
+-        const named = [...(r.def.before ?? []), ...(r.def.after ?? []), ...(r.def.conflicts ?? []), ...(r.def.optional ?? []).filter((o: unknown) => typeof o === 'string').map((o: string) => parseDep(o).name)]
++        const named = [...(r.def.before ?? []), ...(r.def.after ?? []), ...(r.def.conflicts ?? []), ...(r.def.optional ?? []).filter((o: unknown) => typeof o === 'string')]
+         const unresolved = [...new Set(named)].filter((n: string) => !this.plugins.has(n))
+         return {
+           name: r.name, version: r.def.version, state: r.state, ...(r.reason ? { reason: r.reason } : {}), rank: r.rank,

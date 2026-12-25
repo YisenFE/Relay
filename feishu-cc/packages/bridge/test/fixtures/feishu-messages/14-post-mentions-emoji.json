@@ -1,0 +1,75 @@
+{
+  "sample": "样本 14",
+  "sent": "Main chat. Typed 'feishu-cc 样本 14：富文本里提到机器人 @', picked the bot, typed '和本人 @', picked the user themself, typed '，表情 ', picked OK, typed ' 中间 ', picked Like, typed ' 结尾', Shift+Enter, a quote '这一行是引用，让消息成为富文本', pressed Enter.",
+  "notes": [
+    "A post. A mention is an at element: user_id holds the placeholder ('@_user_1'), user_name the name; the ids are in message.mentions.",
+    "An emoji is an emotion element with nothing but emoji_type ('Lark_Emoji_OK_0', 'Lark_Emoji_Thumbsup_0'): no text, unlike '[OK]' and '[赞]' in a text message (sample 08). Expected text writes '[' emoji_type ']', as spec §8.5 \"文本\" says for a post (the rule that wrote an emoji's text went: a post's emotion element has none); see docs/research/feishu-rich-text-samples.md."
+  ],
+  "expected": {
+    "messageId": "om_fake_s14",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441730949,
+    "text": "feishu-cc 样本 14：富文本里提到机器人 @fake-bot 和本人 @测试用户 ，表情 [Lark_Emoji_OK_0] 中间 [Lark_Emoji_Thumbsup_0] 结尾\n这一行是引用，让消息成为富文本",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s14",
+      "token": "",
+      "create_time": "1797441731329",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"title\":\"\",\"content\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 14：富文本里提到机器人 \",\"style\":[]},{\"tag\":\"at\",\"user_id\":\"@_user_1\",\"user_name\":\"fake-bot\",\"style\":[]},{\"tag\":\"text\",\"text\":\" 和本人 \",\"style\":[]},{\"tag\":\"at\",\"user_id\":\"@_user_2\",\"user_name\":\"测试用户\",\"style\":[]},{\"tag\":\"text\",\"text\":\" ，表情 \",\"style\":[]},{\"tag\":\"emotion\",\"emoji_type\":\"Lark_Emoji_OK_0\"},{\"tag\":\"text\",\"text\":\" 中间 \",\"style\":[]},{\"tag\":\"emotion\",\"emoji_type\":\"Lark_Emoji_Thumbsup_0\"},{\"tag\":\"text\",\"text\":\" 结尾\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"这一行是引用，让消息成为富文本\",\"style\":[]}]],\"content_v2\":[[{\"tag\":\"text\",\"text\":\"feishu-cc 样本 14：富文本里提到机器人 \",\"style\":[]},{\"tag\":\"at\",\"user_id\":\"@_user_1\",\"user_name\":\"fake-bot\",\"style\":[]},{\"tag\":\"text\",\"text\":\" 和本人 \",\"style\":[]},{\"tag\":\"at\",\"user_id\":\"@_user_2\",\"user_name\":\"测试用户\",\"style\":[]},{\"tag\":\"text\",\"text\":\" ，表情 \",\"style\":[]},{\"tag\":\"emotion\",\"emoji_type\":\"Lark_Emoji_OK_0\"},{\"tag\":\"text\",\"text\":\" 中间 \",\"style\":[]},{\"tag\":\"emotion\",\"emoji_type\":\"Lark_Emoji_Thumbsup_0\"},{\"tag\":\"text\",\"text\":\" 结尾\",\"style\":[]}],[{\"tag\":\"text\",\"text\":\"这一行是引用，让消息成为富文本\",\"style\":[]}]]}",
+        "create_time": "1797441730949",
+        "mentions": [
+          {
+            "id": {
+              "open_id": "ou_fake_bot",
+              "union_id": "on_fake_bot",
+              "user_id": null
+            },
+            "is_agent": false,
+            "key": "@_user_1",
+            "mentioned_type": "bot",
+            "name": "fake-bot",
+            "tenant_key": "fake_tenant_key"
+          },
+          {
+            "id": {
+              "open_id": "ou_fake_user",
+              "union_id": "on_fake_user",
+              "user_id": null
+            },
+            "is_agent": false,
+            "key": "@_user_2",
+            "mentioned_type": "user",
+            "name": "测试用户",
+            "tenant_key": "fake_tenant_key"
+          }
+        ],
+        "message_id": "om_fake_s14",
+        "message_type": "post",
+        "update_time": "1797441731009"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

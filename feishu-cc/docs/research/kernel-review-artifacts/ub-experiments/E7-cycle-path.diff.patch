@@ -1,0 +1,28 @@
+diff -ru _pristine/src/order.ts E7-cycle-path/src/order.ts
+--- _pristine/src/order.ts	2026-12-05 10:04:59
++++ E7-cycle-path/src/order.ts	2026-12-05 10:36:13
+@@ -22,7 +22,7 @@
+ /**
+  * Edges: a dependency (plugin name, or the plugin that declares a depended-on service) comes before
+  * its dependent; `after: [x]` puts x first; `before: [y]` puts this plugin first. Names that are not
+- * installed are ignored (soft ordering). Returns the order, or the plugins of one cycle.
++ * installed are ignored (soft ordering). Returns the order, or the plugins a cycle leaves unordered.
+  */
+ export function computeOrder(defs: ReadonlyMap<string, Decl>): { order: string[] } | { cycle: string[] } {
+   const provider = new Map<string, string>()
+@@ -48,14 +48,8 @@
+     for (const t of out.get(n)!) { indegree.set(t, indegree.get(t)! - 1); if (indegree.get(t) === 0) ready.push(t) }
+   }
+   if (order.length === defs.size) return { order }
+-  // Walk the leftover graph until a node repeats: that loop is the cycle to name.
+   const left = new Set([...defs.keys()].filter((n) => !order.includes(n)))
+-  // A dependent of a loop is left over too; drop leftovers with no successor left, so the walk below cannot dead-end.
+-  for (let pruned = true; pruned;) { pruned = false; for (const x of left) if (![...out.get(x)!].some((t) => left.has(t))) { left.delete(x); pruned = true } }
+-  const path: string[] = []
+-  let n = [...left].sort()[0]
+-  while (!path.includes(n)) { path.push(n); n = [...out.get(n)!].filter((t) => left.has(t)).sort()[0] }
+-  return { cycle: [...path.slice(path.indexOf(n)), n] }
++  return { cycle: [...left].sort() }
+ }
+ 
+ /** What the per-call sort needs to know about one tap. */

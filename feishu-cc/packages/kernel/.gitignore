@@ -1,0 +1,3 @@
+.tmp/
+# Written by the tarball test (its prepack builds dist/); dreamux-next ignored it at its root.
+dist/

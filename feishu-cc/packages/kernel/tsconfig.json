@@ -1,0 +1,12 @@
+// The kernel's source under the repository's compiler settings (../../tsconfig.base.json), as every workspace that
+// imports the kernel checks it. Only src/: the base's include would also take test/ (checked by test/tsconfig.json),
+// and the scratch output of the tests (.tmp/, dist/). tsconfig.build.json builds dist/ from these settings for the
+// tarball test.
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Resolve a sibling the way the tests do (`node --conditions=dreamux-source`): to its src/*.ts.
+    "customConditions": ["dreamux-source"]
+  },
+  "include": ["${configDir}/src"]
+}

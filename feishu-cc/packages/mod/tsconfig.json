@@ -1,0 +1,7 @@
+// One program for the whole mod: src/ and hooks/ run inside Claude Code, test/, e2e/ and dev/ in Node. Claude Code's mod
+// API comes from types/claude-code.d.ts, the hand-written subset this package uses; tsconfig.claude-code.json checks the
+// same code against the full declarations a local Claude Code writes, when they are there (quality/gate.json). Node's globals are
+// visible to src/ and hooks/ here, so an override in the root .oxlintrc.json keeps Node out of them.
+{
+  "extends": "../../tsconfig.base.json"
+}

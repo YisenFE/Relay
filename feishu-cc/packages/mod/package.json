@@ -1,0 +1,22 @@
+{
+  "name": "@feishu-cc/mod",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./protocol": "./src/protocol.ts",
+    "./install": "./src/install.ts",
+    "./reference-bridge": "./e2e/bridge.ts",
+    "./e2e-launch": "./e2e/launch.ts",
+    "./instance": "./src/instance.ts",
+    "./host": "./src/host.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "test": "node --test 'test/**/*.test.ts'",
+    "types": "node dev/types.ts",
+    "e2e": "node e2e/run.ts",
+    "explore": "node dev/explore.ts"
+  }
+}

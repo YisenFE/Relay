@@ -1,0 +1,46 @@
+{
+  "sample": "样本 08",
+  "sent": "Main chat. Typed 'feishu-cc 样本 08：普通文本里的表情 ', picked OK in the emoji panel, typed ' 中间文字 ', picked Like (a thumbs up), typed ' 结尾' and pressed Enter.",
+  "notes": ["A text message; each emoji is its text in brackets: '[OK]', '[赞]'."],
+  "expected": {
+    "messageId": "om_fake_s08",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797441323499,
+    "text": "feishu-cc 样本 08：普通文本里的表情 [OK] 中间文字 [赞] 结尾",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s08",
+      "token": "",
+      "create_time": "1797441323826",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 08：普通文本里的表情 [OK] 中间文字 [赞] 结尾\"}",
+        "create_time": "1797441323499",
+        "message_id": "om_fake_s08",
+        "message_type": "text",
+        "update_time": "1797441323499"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

@@ -1,0 +1,939 @@
+{
+  "findings": [
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(no-unsafe-argument)",
+      "count": 1
+    },
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 17
+    },
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 6
+    },
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 5
+    },
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 2
+    },
+    {
+      "file": "mutations.mjs",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "src/api.ts",
+      "rule": "typescript(consistent-indexed-object-style)",
+      "count": 1
+    },
+    {
+      "file": "src/api.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 15
+    },
+    {
+      "file": "src/api.ts",
+      "rule": "typescript(no-invalid-void-type)",
+      "count": 7
+    },
+    {
+      "file": "src/api.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "src/order.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 7
+    },
+    {
+      "file": "src/runtime.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 6
+    },
+    {
+      "file": "src/runtime.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 7
+    },
+    {
+      "file": "src/runtime.ts",
+      "rule": "typescript(prefer-promise-reject-errors)",
+      "count": 2
+    },
+    {
+      "file": "src/runtime.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/author.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 3
+    },
+    {
+      "file": "test/author.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/author/feed-conn.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/author/feed-conn.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 5
+    },
+    {
+      "file": "test/author/feed.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/bench/bench-leak.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/bench-leak.ts",
+      "rule": "typescript(no-meaningless-void-operator)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/bench-leak.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/bench-leak.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/bench-leak.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 7
+    },
+    {
+      "file": "test/bench/bench-nested-timeout.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 2
+    },
+    {
+      "file": "test/bench/bench-nested-timeout.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/bench-nested-timeout.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 2
+    },
+    {
+      "file": "test/bench/bench-nested-timeout.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/churn-leak.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/churn-leak.ts",
+      "rule": "typescript(no-meaningless-void-operator)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/churn-leak.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/bench/churn-leak.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 9
+    },
+    {
+      "file": "test/bundler.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 4
+    },
+    {
+      "file": "test/bundler.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/chat.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 3
+    },
+    {
+      "file": "test/chat.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 1
+    },
+    {
+      "file": "test/defaults.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 2
+    },
+    {
+      "file": "test/defaults.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 1
+    },
+    {
+      "file": "test/defaults.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/fixture.ts",
+      "rule": "eslint(complexity)",
+      "count": 1
+    },
+    {
+      "file": "test/fixture.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 1
+    },
+    {
+      "file": "test/fixture.ts",
+      "rule": "typescript(no-unnecessary-type-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/fixture.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 4
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(consistent-type-definitions)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(no-unsafe-argument)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 2
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 5
+    },
+    {
+      "file": "test/fragments-calls.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/hosts/bundler/host.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/hosts/chat/host.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/hosts/chat/plugins/greeter.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/hosts/chat/plugins/memory-kv.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/introspection.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/lifecycle.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/lifecycle.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 3
+    },
+    {
+      "file": "test/lifecycle.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 3
+    },
+    {
+      "file": "test/lifecycle.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 2
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "eslint(prefer-const)",
+      "count": 1
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 3
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 4
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(no-unnecessary-type-assertion)",
+      "count": 4
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 5
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 5
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(prefer-includes)",
+      "count": 1
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/mechanisms.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 4
+    },
+    {
+      "file": "test/order-and-blame.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 2
+    },
+    {
+      "file": "test/order-and-blame.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/order-and-blame.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/order-and-blame.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/reload.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 3
+    },
+    {
+      "file": "test/reload.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 6
+    },
+    {
+      "file": "test/reload.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 1
+    },
+    {
+      "file": "test/reload.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/review-fixes-2.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 5
+    },
+    {
+      "file": "test/review-fixes-2.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/review-fixes.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 2
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 4
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 6
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 2
+    },
+    {
+      "file": "test/rv-controls.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 2
+    },
+    {
+      "file": "test/rv-fable.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-fable.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 2
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 6
+    },
+    {
+      "file": "test/rv-hot-reload.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 4
+    },
+    {
+      "file": "test/rv-surface.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 3
+    },
+    {
+      "file": "test/rv-surface.test.ts",
+      "rule": "typescript(no-unnecessary-type-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/rv-surface.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 3
+    },
+    {
+      "file": "test/scopes-staging.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/scopes-staging.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 10
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(no-unsafe-argument)",
+      "count": 1
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 2
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 2
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(prefer-nullish-coalescing)",
+      "count": 1
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/tarball.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/types.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 2
+    },
+    {
+      "file": "test/types.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 6
+    },
+    {
+      "file": "test/types.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/types.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/types.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/types/p-judge.ts",
+      "rule": "typescript(ban-ts-comment)",
+      "count": 11
+    },
+    {
+      "file": "test/types/p-judge.ts",
+      "rule": "typescript(restrict-plus-operands)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t1-kinds.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t1-kinds.ts",
+      "rule": "typescript(no-confusing-void-expression)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t1-kinds.ts",
+      "rule": "typescript(no-invalid-void-type)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t1-kinds.ts",
+      "rule": "typescript(no-meaningless-void-operator)",
+      "count": 2
+    },
+    {
+      "file": "test/types/t1-kinds.ts",
+      "rule": "typescript(require-await)",
+      "count": 2
+    },
+    {
+      "file": "test/types/t2-owner.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t3-services.ts",
+      "rule": "typescript(no-meaningless-void-operator)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t3-services.ts",
+      "rule": "typescript(require-await)",
+      "count": 5
+    },
+    {
+      "file": "test/types/t3-services.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/types/t6-strict-taps.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 1
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(no-base-to-string)",
+      "count": 1
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 8
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 4
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "test/validation.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 2
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "eslint(no-empty-function)",
+      "count": 5
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 1
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 1
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 6
+    },
+    {
+      "file": "test/x-dispose-liveness.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 7
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-unnecessary-type-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 9
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 9
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 5
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(require-array-sort-compare)",
+      "count": 2
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(require-await)",
+      "count": 1
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 1
+    },
+    {
+      "file": "test/x-errors.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 4
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 1
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 1
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(no-unsafe-argument)",
+      "count": 1
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 1
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 2
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(require-array-sort-compare)",
+      "count": 1
+    },
+    {
+      "file": "test/x-extra.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 7
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 13
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 2
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unnecessary-type-conversion)",
+      "count": 1
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unsafe-argument)",
+      "count": 7
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 3
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 10
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 21
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 5
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 4
+    },
+    {
+      "file": "test/x-failloud-owner.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 2
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "eslint(prefer-const)",
+      "count": 1
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 3
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-unnecessary-condition)",
+      "count": 2
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 4
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 4
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 3
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(require-array-sort-compare)",
+      "count": 1
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 4
+    },
+    {
+      "file": "test/x-hot-reload.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 2
+    },
+    {
+      "file": "test/x-leak.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 3
+    },
+    {
+      "file": "test/x-leak.test.ts",
+      "rule": "typescript(no-unsafe-assignment)",
+      "count": 3
+    },
+    {
+      "file": "test/x-leak.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 15
+    },
+    {
+      "file": "test/x-leak.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 7
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(no-explicit-any)",
+      "count": 8
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(no-non-null-assertion)",
+      "count": 2
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(no-unsafe-call)",
+      "count": 10
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(no-unsafe-member-access)",
+      "count": 13
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(no-unsafe-return)",
+      "count": 4
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(prefer-includes)",
+      "count": 1
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(restrict-template-expressions)",
+      "count": 13
+    },
+    {
+      "file": "test/x-order-cascade.test.ts",
+      "rule": "typescript(use-unknown-in-catch-callback-variable)",
+      "count": 1
+    }
+  ]
+}

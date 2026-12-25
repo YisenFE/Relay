@@ -1,0 +1,46 @@
+{
+  "sample": "样本 04",
+  "sent": "Main chat. Typed 'feishu-cc 样本 04：文字和网址相同的链接', inserted a link with the link button whose Text and Link were both 'https://example.org/same', typed '，再直接输入一个网址 https://example.net/typed?q=1 结尾' and pressed Enter.",
+  "notes": ["A text message; both URLs come bare."],
+  "expected": {
+    "messageId": "om_fake_s04",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797439921544,
+    "text": "feishu-cc 样本 04：文字和网址相同的链接https://example.org/same，再直接输入一个网址 https://example.net/typed?q=1 结尾",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s04",
+      "token": "",
+      "create_time": "1797439921879",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 04：文字和网址相同的链接https://example.org/same，再直接输入一个网址 https://example.net/typed?q=1 结尾\"}",
+        "create_time": "1797439921544",
+        "message_id": "om_fake_s04",
+        "message_type": "text",
+        "update_time": "1797439921544"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "sample": "样本 05",
+  "sent": "Main chat. Typed 'feishu-cc 样本 05：字体样式 ', then '加粗', '斜体', '删除线', '下划线', each with its button of the formatting bar on (bold, italic, strikethrough, underline) and a space between them, then ' 普通结尾'; pressed Enter.",
+  "notes": ["The chat shows the styles, but the event is a text message without any of them."],
+  "expected": {
+    "messageId": "om_fake_s05",
+    "sender": "ou_fake_user",
+    "chatId": "oc_fake_p2p_chat",
+    "threadId": null,
+    "createTime": 1797440743812,
+    "text": "feishu-cc 样本 05：字体样式 加粗 斜体 删除线 下划线 普通结尾",
+    "attachments": []
+  },
+  "payload": {
+    "schema": "2.0",
+    "header": {
+      "event_id": "fake_event_s05",
+      "token": "",
+      "create_time": "1797440744122",
+      "event_type": "im.message.receive_v1",
+      "tenant_key": "fake_tenant_key",
+      "app_id": "cli_0000000000000000"
+    },
+    "event": {
+      "message": {
+        "chat_id": "oc_fake_p2p_chat",
+        "chat_type": "p2p",
+        "content": "{\"text\":\"feishu-cc 样本 05：字体样式 加粗 斜体 删除线 下划线 普通结尾\"}",
+        "create_time": "1797440743812",
+        "message_id": "om_fake_s05",
+        "message_type": "text",
+        "update_time": "1797440743812"
+      },
+      "sender": {
+        "is_agent": false,
+        "sender_id": {
+          "open_id": "ou_fake_user",
+          "union_id": "on_fake_user",
+          "user_id": null
+        },
+        "sender_type": "user",
+        "tenant_key": "fake_tenant_key"
+      }
+    }
+  }
+}

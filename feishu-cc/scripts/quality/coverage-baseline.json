@@ -1,0 +1,28 @@
+{
+  "exempt": [
+    {
+      "file": "src/main/after-failure.ts",
+      "reason": "What mutator's test command runs after a failed run of the tests (prints the run's first failure, and has an unmutated run run once more); runs only as a process of its own, inside that command. scripts/test/e2e.test.ts runs it, and test/after-failure.test.ts tests the logic it applies."
+    },
+    {
+      "file": "src/main/check.ts",
+      "reason": "Entry point of npm run check; runs only as a process of its own. scripts/test/e2e.test.ts runs it."
+    },
+    {
+      "file": "src/main/copies.ts",
+      "reason": "Entry point of the runner that runs mutants and the catalog in full copies (the mutator step's second look, the catalog and catalog-plan steps); runs only as a process of its own. scripts/test/e2e.test.ts runs it."
+    },
+    {
+      "file": "src/main/first-failure.ts",
+      "reason": "The preload of mutator's test command that ends a run at its first failed test (node --import); runs only inside that command, in its test runner and test file processes. scripts/test/e2e.test.ts runs it, and test/first-failure.test.ts tests the logic it applies."
+    },
+    {
+      "file": "src/main/lockfile.ts",
+      "reason": "Entry point of npm run lockfile:public; runs only as a process of its own. scripts/test/e2e.test.ts runs it."
+    },
+    {
+      "file": "src/main/real-dependencies.ts",
+      "reason": "The resolve hook mutator's test command preloads (node --import); runs only inside that command. scripts/test/e2e.test.ts runs it, and test/real-dependencies.test.ts tests the logic it registers."
+    }
+  ]
+}

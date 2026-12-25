@@ -1,0 +1,26 @@
+{
+  "name": "@excitedjs/dreamux-kernel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The L0 plugin kernel. Not a contract: plugins never import it; the kit re-exports what they use.",
+  "files": [
+    "dist",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "dreamux-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "test": "node --conditions=dreamux-source --test 'test/**/*.test.ts'",
+    "prepack": "tsc -b tsconfig.build.json --force"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

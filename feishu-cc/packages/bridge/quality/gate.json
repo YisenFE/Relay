@@ -1,0 +1,22 @@
+{
+  "node": ["--conditions=dreamux-source"],
+  "outside": {
+    "dev/": "Scripts run by hand. The acceptance runner (dev/acceptance.ts, spec §19): M5's run against the test app or, as its self-test, the local fake Feishu, which wires test/acceptance-run.ts, whose self-test test/acceptance.test.ts runs in the gate on fake clocks, to the system clock, the process's signals and `feishu-cc pair` as a process of its own; and M6's `claude` run against a real Claude Code (M6 ticket 42), which wires test/acceptance-claude.ts, whose self-test test/acceptance-claude.test.ts runs in the gate on a fake Claude Code (test/fake-claude.ts), to the real one: @feishu-cc/mod/e2e-launch's install, installDriver, claude and typed, a reload by changing the mod's hooks module, `claude auth status` read only, and `git status`. Both print what they found. The making of the transcript fixtures (dev/transcript-fixtures.ts, spec §7.4 \"夹具\"), which starts real Claude Code sessions on haiku and so cannot run in the gate, and their redaction (dev/transcript-redact.ts), whose rules test/transcript-redact.test.ts checks in the gate, with the fixtures it wrote."
+  },
+  "mutator": {
+    "run": {
+      "flags": ["--test-timeout=60000", "--test-concurrency=2"],
+      "exclude": {
+        "test/feishu-cc.test.ts": "Runs the entry script as processes of its own, which import the bridge by its real path: in mutator's worker they run the unmutated tree, so they can kill no mutant there, and their child processes would set every mutant's time limit. confirm runs them in a full copy.",
+        "test/feishu-cc-pair.test.ts": "Runs `feishu-cc pair` as processes of their own, which import the command line by its real path, so in mutator's worker they run the unmutated tree and can kill no mutant there; each waits a second of real time for its first ask. test/cli-pair.test.ts runs the same command in-process on fake clocks, and confirm runs this file in a full copy.",
+        "test/acceptance-claude.test.ts": "The `claude` run's self-test runs on the system clock for about 20 s and starts processes (the fake `claude` command, a `sleep` for each fake session's process): it would set every mutant's time limit. What it goes through is tested part by part by faster tests (the adapter's, the core's, the host's, the man in the middle's, the M6 fixture's). It runs in the gate's test step."
+      }
+    },
+    "confirm": {
+      "flags": ["--test-concurrency=2"],
+      "exclude": {
+        "test/acceptance-claude.test.ts": "The `claude` run's self-test runs on the system clock for about 20 s and starts processes (the fake `claude` command, a `sleep` for each fake session's process): it would set every mutant's time limit. What it goes through is tested part by part by faster tests (the adapter's, the core's, the host's, the man in the middle's, the M6 fixture's). It runs in the gate's test step."
+      }
+    }
+  }
+}

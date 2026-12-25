@@ -1,0 +1,52 @@
+diff -ru _pristine/src/order.ts E3-downgrade/src/order.ts
+--- _pristine/src/order.ts	2026-12-05 10:04:59
++++ E3-downgrade/src/order.ts	2026-12-05 10:36:12
+@@ -13,8 +13,6 @@
+ // Versions and ranges are npm's (the semver package). A partial version is read as npm coerces it: '1' is 1.0.0.
+ /** The version semver reads, or undefined if it cannot read one. */
+ export const readVersion = (v: string): string | undefined => semver.valid(v) ?? semver.coerce(v)?.version
+-/** Negative when version a is lower than b (semver precedence: a prerelease comes before its release). */
+-export const compareVersions = (a: string, b: string): number => semver.compare(readVersion(a)!, readVersion(b)!)
+ /** npm range syntax: '^1.2.0', '~1', '1.x', '>=1 <2', '1 || 2', '*' … false for syntax semver cannot read. */
+ export const satisfies = (version: string, range: string): boolean => semver.satisfies(readVersion(version) ?? version, range)
+ export const isRange = (range: string): boolean => semver.validRange(range) !== null
+diff -ru _pristine/src/runtime.ts E3-downgrade/src/runtime.ts
+--- _pristine/src/runtime.ts	2026-12-05 10:04:59
++++ E3-downgrade/src/runtime.ts	2026-12-05 10:36:12
+@@ -12,7 +12,7 @@
+   type AnyHook, type AnyPlugin, type CallArgs, type CallOptions, type CallResult, type Ctx, type DisposeReason, type ErrorCode,
+   type ErrorPolicy, type Frame, type Host, type Kind, type Members, type Phase, type ScopeInfo, type ScopeKind, type Service,
+ } from './api.ts'
+-import { compareVersions, computeOrder, isRange, orderTaps, parseDep, readVersion, satisfies, type Ordered } from './order.ts'
++import { computeOrder, isRange, orderTaps, parseDep, readVersion, satisfies, type Ordered } from './order.ts'
+ 
+ const HOST = '#host'
+ 
+@@ -46,7 +46,7 @@
+ 
+ export interface Kernel<M extends Members> {
+   readonly root: Scope<M>
+-  /** Install, upgrade or reconfigure (same name = replace, never a downgrade). Resolves to each batch member's status. */
++  /** Install, upgrade or reconfigure (same name = replace). Resolves to each batch member's status. */
+   use(plugins: AnyPlugin | readonly AnyPlugin[]): Promise<PluginStatus[]>
+   enable(name: string): Promise<PluginStatus>
+   disable(name: string): Promise<void>
+@@ -688,9 +688,6 @@
+       if (typeof d.version !== 'string' || !readVersion(d.version)) reject(d.name, 'INVALID', `plugin ${d.name} needs a version (semver: '1.2.0', or '1' read as 1.0.0)`)
+       if (!isJSON(d.config)) reject(d.name, 'INVALID', `${d.name}: 'config' must be plain JSON data, because explain() shows it as is`)
+       if (list.filter((x) => x.name === d.name).length > 1) reject(d.name, 'CONFLICT', `plugin ${d.name} appears twice in one batch`)
+-      const installed = this.plugins.get(d.name)?.def
+-      if (installed && compareVersions(d.version, installed.version) < 0)
+-        reject(d.name, 'CONFLICT', `${d.name}@${d.version} would replace the installed ${d.name}@${installed.version}: a downgrade, or another plugin reusing the name; remove('${d.name}') first to replace it on purpose`)
+       const scratch = { gen: { rec: { name: d.name }, def: d }, node: this.root, taps: [], services: new Map(), resources: [] } as unknown as Frag
+       try { this.absorb(scratch, d, true) } catch (e) { reject(d.name, 'INVALID', message(e)) }
+       for (const dep of d.deps ?? []) if (isKind(dep, 'hook')) reject(d.name, 'INVALID', `${d.name}: a hook in deps (${dep.id}); a hook is tapped without its publisher from optional, and the publisher is required by its plugin name in deps`)
+@@ -706,7 +703,7 @@
+     const changing = new Set([...list.map((d) => d.name), ...enabling])
+     for (const [name, def] of next) {
+       // A running plugin is never torn down (§12.2): an operation that would leave one outside a range it declares
+-      // (deps or optional) on an enabled plugin is refused, as a downgrade is (§8.6). Batch members count with their new objects.
++      // (deps or optional) on an enabled plugin is refused. Batch members count with their new objects.
+       if (this.plugins.get(name)?.live || list.some((d) => d.name === name)) for (const dep of [...(def.deps ?? []), ...(def.optional ?? [])]) {
+         const { name: p, range } = typeof dep === 'string' ? parseDep(dep) : {}
+         const version = p !== undefined && enabled.has(p) ? next.get(p)?.version : undefined

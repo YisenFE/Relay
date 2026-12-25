@@ -1,0 +1,76 @@
+{
+  "survivors": [
+    {
+      "file": "src/commands.ts",
+      "function": "Commands.constructor",
+      "from": "false",
+      "to": "true",
+      "line": "this.drainAgain = false",
+      "class": "equivalent",
+      "note": "Starting with drainAgain set makes the first drain of the session lane look once more after it finds nothing: one more claimNext, which finds nothing again (or what the next pump would find, since every offer pumps). The commands handed out and their order are the same. Classified at the merge (merge-mod), reading the code."
+    },
+    {
+      "file": "src/commands.ts",
+      "function": "Commands.retryLater",
+      "from": "true",
+      "to": "false",
+      "line": "this.retrying = true",
+      "class": "equivalent",
+      "note": "The flag only merges retry timers into one. Without it each failure adds a timer, and Commands.retried is idempotent: reportFinished skips a result on its way (reporting) or reported, and pump guards the lane with draining. More timers, the same requests and results. Round 4 delivery section 6, round 5 section 7, and the round-5 review's sample 2."
+    },
+    {
+      "file": "src/commands.ts",
+      "function": "Commands.run",
+      "from": "false",
+      "to": "true",
+      "line": "if (answer === undefined) return false",
+      "class": "equivalent",
+      "note": "The return value only says whether the session lane takes another command. The head of the lane is the command whose start got no answer, waiting on its backoff, so Ledger.claimNext returns nothing and the extra look ends the same; the immediate lane ignores the value. Round 4 delivery section 6, round 5 section 7, and the round-5 review's sample 1."
+    },
+    {
+      "file": "src/instance.ts",
+      "function": "Instance.constructor",
+      "from": "0",
+      "to": "1",
+      "line": "this.loop = 0",
+      "class": "equivalent",
+      "note": "The loop number is only compared for equality with the current one (Instance.live) and incremented to start a new loop: starting at 1 instead of 0 shifts every number alike. Classified at the merge (merge-mod), reading the code."
+    },
+    {
+      "file": "src/ledger.ts",
+      "function": "Ledger.constructor",
+      "from": "0",
+      "to": "1",
+      "line": "this.polls = 0",
+      "class": "equivalent",
+      "note": "Poll numbers are only compared with each other: a place records the polls sent so far (after) and only a poll numbered above it may drop the place (gone). Starting at 1 shifts every number alike. Classified at the merge (merge-mod), reading the code."
+    },
+    {
+      "file": "src/uses.ts",
+      "function": "Uses.begin",
+      "from": "??",
+      "to": "||",
+      "line": "} else this.usedAt = this.facts.startedAt ?? 0",
+      "class": "equivalent",
+      "note": "startedAt is a safe integer (recordedStart, elapsedStart) or undefined; at 0 both forms give 0. Round 4 delivery section 6, round 5 section 7, and the round-5 review's sample 3."
+    },
+    {
+      "file": "src/uses.ts",
+      "function": "Uses.constructor",
+      "from": "0",
+      "to": "1",
+      "line": "this.loadSeq = 0",
+      "class": "dead",
+      "note": "Uses.begin, the first step of the instance's Serial, sets loadSeq unconditionally after readAnywhere, which never throws, and every read of it runs in a later step: the initial value is never read. Classified at the merge (merge-mod), reading the code."
+    },
+    {
+      "file": "src/uses.ts",
+      "function": "Uses.constructor",
+      "from": "false",
+      "to": "true",
+      "line": "this.follows = false",
+      "class": "dead",
+      "note": "Uses.begin, the first step of the instance's Serial, sets follows unconditionally after readAnywhere, which never throws, and every read of it (followsLoad) runs in a later step: the initial value is never read. Classified at the merge (merge-mod), reading the code."
+    }
+  ]
+}

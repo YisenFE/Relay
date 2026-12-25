@@ -1,0 +1,78 @@
+{
+  "workspaces": [
+    {
+      "path": "scripts/fixtures/blind",
+      "files": [
+        {
+          "path": "src/extra.mts",
+          "crapper": true,
+          "mutator": true,
+          "dryer": true,
+          "functions": [
+            { "namespace": "extra", "name": "extra", "startLine": 2, "endLine": 4, "startByte": 85, "endByte": 145 }
+          ],
+          "unmeasured": []
+        },
+        {
+          "path": "src/shapes.ts",
+          "crapper": true,
+          "mutator": true,
+          "dryer": true,
+          "functions": [
+            { "namespace": "shapes", "name": "wrap", "startLine": 5, "endLine": 7, "startByte": 361, "endByte": 415 },
+            {
+              "namespace": "shapes.Shapes",
+              "name": "open",
+              "startLine": 23,
+              "endLine": 25,
+              "startByte": 726,
+              "endByte": 782
+            }
+          ],
+          "unmeasured": [
+            { "line": 12, "start": 519, "what": "decision ternary_expression" },
+            { "line": 12, "start": 521, "what": "> -> >=" },
+            { "line": 12, "start": 523, "what": "1 -> 0" },
+            { "line": 12, "start": 529, "what": "- -> +" },
+            { "line": 12, "start": 531, "what": "1 -> 0" },
+            { "line": 12, "start": 535, "what": "0 -> 1" },
+            { "line": 16, "start": 607, "what": "decision ternary_expression" },
+            { "line": 16, "start": 609, "what": "> -> >=" },
+            { "line": 16, "start": 611, "what": "0 -> 1" },
+            { "line": 16, "start": 617, "what": "=== -> !==" },
+            { "line": 16, "start": 621, "what": "1 -> 0" },
+            { "line": 16, "start": 625, "what": "false -> true" },
+            { "line": 20, "start": 704, "what": "decision ternary_expression" },
+            { "line": 20, "start": 706, "what": ">= -> >" },
+            { "line": 20, "start": 717, "what": "1 -> 0" },
+            { "line": 28, "start": 799, "what": "decision if_statement" },
+            { "line": 28, "start": 815, "what": "=== -> !==" },
+            { "line": 34, "start": 938, "what": "decision for_statement" },
+            { "line": 34, "start": 951, "what": "0 -> 1" },
+            { "line": 34, "start": 956, "what": "< -> <=" },
+            { "line": 34, "start": 970, "what": "1 -> 0" },
+            { "line": 38, "start": 1065, "what": "decision ternary_expression" },
+            { "line": 38, "start": 1067, "what": "> -> >=" },
+            { "line": 43, "start": 1222, "what": "decision ternary_expression" },
+            { "line": 43, "start": 1224, "what": "> -> >=" },
+            { "line": 43, "start": 1232, "what": "* -> /" },
+            { "line": 48, "start": 1336, "what": "decision ternary_expression" },
+            { "line": 48, "start": 1347, "what": "> -> >=" },
+            { "line": 51, "start": 1425, "what": "decision ternary_expression" },
+            { "line": 51, "start": 1432, "what": "decision binary_expression" },
+            { "line": 51, "start": 1453, "what": "?? -> ||" },
+            { "line": 51, "start": 1456, "what": "1 -> 0" },
+            { "line": 51, "start": 1459, "what": "> -> >=" },
+            { "line": 51, "start": 1461, "what": "0 -> 1" },
+            { "line": 51, "start": 1465, "what": "1 -> 0" },
+            { "line": 51, "start": 1469, "what": "0 -> 1" },
+            { "line": 54, "start": 1527, "what": "decision ternary_expression" },
+            { "line": 54, "start": 1529, "what": "=== -> !==" },
+            { "line": 54, "start": 1541, "what": "0 -> 1" }
+          ]
+        },
+        { "path": "src/vendor/util.ts", "crapper": false, "mutator": false, "dryer": false }
+      ]
+    }
+  ]
+}
