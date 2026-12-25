@@ -229,6 +229,21 @@ function advisedUpdate(entry: TranscriptEntry, promptId: string, block: Transcri
 }
 
 /**
+ * The advisor asked `id`, whose answer never comes: the terminal's dot is red then, and nothing is said under it
+ * (`came: null`).
+ */
+function unadvisedUpdate(entry: TranscriptEntry, promptId: string, id: string): SessionUpdate {
+  const content = { toolUseId: id, status: 'failed', result: null, output: '', came: null, parentUuid: parentOf(entry) }
+  return update(entry, promptId, 'tool_call_update', content)
+}
+
+/** The API's own ID of the message `entry` is a block of; undefined for a user's. */
+function messageIdOf(entry: TranscriptEntry): string | undefined {
+  const message = entry['message']
+  return entry['type'] === 'assistant' && isEntry(message) ? text(message['id']) : undefined
+}
+
+/**
  * What an assistant entry's block shows: a text block a message_chunk; a note on the way a progress_note; a tool_use
  * block, or the advisor asked, a tool_call; the advisor's answer a tool_call_update; else nothing.
  */
@@ -369,6 +384,12 @@ export function clearedFrom(entry: TranscriptEntry): string | undefined {
   return undefined
 }
 
+/** The advisor asked, and not answered yet: in which turn, and in which message of Claude's. */
+interface Asked {
+  readonly promptId: string
+  readonly messageId: string | undefined
+}
+
 /**
  * A transcript read entry by entry from the start of its file: the updates of each, and the index from `uuid` to
  * place (spec §7.4 item 9), so that following can hand over what comes after the sync progress. The turn of an entry
@@ -383,6 +404,7 @@ export class Transcript {
   private indexing: boolean
   private readonly places = new Map<string, Place>()
   private readonly open = new Map<string, OpenCall>()
+  private readonly asked = new Map<string, Asked>()
   private updates: { readonly position: number; readonly updates: readonly SessionUpdate[] }[] = []
 
   constructor() {
@@ -432,16 +454,31 @@ export class Transcript {
     if (opensTurn(entry) && own !== undefined) this.turn = own
     const promptId = own ?? this.turn
     const uuid = text(entry['uuid'])
-    const updates = translate(entry, promptId, this.open)
-    this.remember(entry)
+    const updates = [...this.unadvised(entry), ...translate(entry, promptId, this.open)]
+    this.remember(entry, promptId)
     if (!this.indexing) return updates
     if (uuid !== undefined) this.places.set(uuid, { position, promptId })
     if (updates.length > 0) this.updates.push({ position, updates })
     return updates
   }
 
+  /**
+   * The advisor's answer stands in the message that asked (2.1.358, measured: 184 of 184): once the conversation goes
+   * on in another, what was asked and not answered never is (79 of 263, most asked beside another call).
+   */
+  private unadvised(entry: TranscriptEntry): SessionUpdate[] {
+    const isSaid = entry['type'] === 'user' || entry['type'] === 'assistant'
+    if (this.asked.size === 0 || !isSaid || outside(entry)) return []
+    const messageId = messageIdOf(entry)
+    const left = [...this.asked].filter(([, asked]) => messageId === undefined || asked.messageId !== messageId)
+    return left.map(([id, { promptId }]) => {
+      this.asked.delete(id)
+      return unadvisedUpdate(entry, promptId, id)
+    })
+  }
+
   /** Keeps the calls `entry` makes until the entry with their results. */
-  private remember(entry: TranscriptEntry): void {
+  private remember(entry: TranscriptEntry, promptId: string): void {
     for (const block of blocks(entry)) {
       if (!isEntry(block)) continue
       if (block['type'] === 'tool_use') {
@@ -449,6 +486,9 @@ export class Transcript {
         const cwd = textOrEmpty(entry['cwd'])
         this.open.set(textOrEmpty(id), { name: textOrEmpty(name), input: input ?? null, cwd })
       } else if (block['type'] === 'tool_result') this.open.delete(textOrEmpty(block['tool_use_id']))
+      else if (block['type'] === 'advisor_tool_result') this.asked.delete(textOrEmpty(block['tool_use_id']))
+      else if (isCall(block) && !outside(entry))
+        this.asked.set(textOrEmpty(block['id']), { promptId, messageId: messageIdOf(entry) })
     }
   }
 

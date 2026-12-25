@@ -316,7 +316,7 @@ function failureOf(call: ToolCall): string {
 /** What came of a call, in a line; empty for nothing to say. */
 function outcomeOf(call: ToolCall): string {
   const came = call.came === '' && call.status === 'failed' ? failureOf(call) : call.came
-  return plainWithin(brief(came, TITLE), OUTCOME)
+  return plainWithin(brief(came ?? '', TITLE), OUTCOME)
 }
 
 /** `line` as plain words, cut where they would take more than `bytes`: each mark of Markdown takes five. */

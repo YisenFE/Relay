@@ -33,8 +33,8 @@ export interface ToolCall {
   readonly output: string
   /** How the agent's terminal shows it; null for one it does not. */
   readonly look: RowLook | null
-  /** What the terminal says came of it, a line; empty for nothing. */
-  readonly came: string
+  /** What the terminal says came of it, a line; empty for nothing, null for a failure it says nothing of. */
+  readonly came: string | null
 }
 
 /** One thing that happened in a turn, in the transcript's order. */
@@ -291,7 +291,8 @@ function lookOf(content: Json, name: string): RowLook | null {
 function resultOf(content: Json): Pick<ToolCall, 'status' | 'result' | 'output' | 'came'> {
   const result = isObject(content) ? content['result'] : undefined
   const status = textOf(content, 'status') === 'failed' ? 'failed' : 'completed'
-  return { status, result: result ?? null, output: textOf(content, 'output'), came: textOf(content, 'came') }
+  const came = isObject(content) && content['came'] === null ? null : textOf(content, 'came')
+  return { status, result: result ?? null, output: textOf(content, 'output'), came }
 }
 
 /** The list a TodoWrite gives, whole each time. */

@@ -727,6 +727,22 @@ test('what was done is a size smaller than the answer, how the turn stands small
     })
 })
 
+test('a call that failed with nothing said of it has the red dot alone, as in the terminal', () => {
+  const told = new Told().called('Bash', { command: 'ls' }, null, 'failed')
+  const updates = told.updates.map((update) => {
+    const content = update.content as Record<string, Json>
+    const look = { name: 'Advising', rest: ' using Fable 5.2', tally: null }
+    return {
+      ...update,
+      content: update.kind === 'tool_call' ? { ...content, input: null, look } : { ...content, came: null },
+    }
+  })
+  told.updates.splice(0, told.updates.length, ...updates)
+  const [made] = cards(told)
+  assert.match(JSON.stringify(made), /<font color='red'>●<\/font> \*\*Advising\*\* using Fable 5\.2/)
+  assert.doesNotMatch(readCard(made), /⎿|…\n/)
+})
+
 test('what follows a name in words stands apart from it', () => {
   const told = new Told().called('Bash', { command: 'ls' })
   const look = { name: 'Advising', rest: ' using Opus 5.6', tally: null }

@@ -1807,7 +1807,7 @@ M7 实现；没另注的 [已测试]：`packages/bridge/test/render-card.test.ts
 
 ### 10.3 工具那一行怎么写
 
-**谁来写**：agent 的适配插件。`tool_call` 更新带 `look`（`core/model.ts` 的 `RowLook`）：工具叫什么、后面跟什么，和怎么计数（`Tally`：过去时、现在时、单数、复数、先后、同一个对象只算一次）；`null` 表示终端不显示它。`tool_call_update` 带 `came`，一行结果。画卡片的 `render` 只排版，不认识任何工具，所以以后接 Codex 只在它的适配插件里照 Codex 终端另写一份。
+**谁来写**：agent 的适配插件。`tool_call` 更新带 `look`（`core/model.ts` 的 `RowLook`）：工具叫什么、后面跟什么，和怎么计数（`Tally`：过去时、现在时、单数、复数、先后、同一个对象只算一次）；`null` 表示终端不显示它。`tool_call_update` 带 `came`，一行结果；没成又没有话可说的是 `null`。画卡片的 `render` 只排版，不认识任何工具，所以以后接 Codex 只在它的适配插件里照 Codex 终端另写一份。
 
 Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的真终端抄来 [已测试]：
 
@@ -1820,7 +1820,7 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 | Write | `Write(src/b.ts)` | `Wrote 2 lines to src/b.ts` |
 | Agent | `Agent(<描述>)`；抓网页的那种写 `Fetch(<地址>)` | `Backgrounded agent`、`Done (3 tool uses · 5s)` [推断，前台跑完的没抄到]、`Received 14 bytes` |
 | Skill、WebSearch、WebFetch | `Skill(tdd)`、`Web Search("…")`、`Fetch(<地址>)` | `Loaded skill`、`Did 1 search in 4s`、`Received 2.0KB` |
-| 向 advisor 请教 | `Advising using Opus 5.6` | `Advisor has reviewed the conversation`；它说了什么转录里是密文 |
+| 向 advisor 请教 | `Advising using Opus 5.6` | `Advisor has reviewed the conversation`；它说了什么转录里是密文。没有答复的是红点，下面不写字，和终端一样：答复总在问它的那条消息里（184 次里 184 次），对话走到了下一条消息还没有，就不会有了（263 次里 79 次，多半是同时还调了别的工具），不当它还在跑（2026-12-25，`transcript.ts` 的 `Transcript.unadvised`）[已测试] |
 | MCP 工具 | `<服务> - <工具> (MCP)(<第一个参数>)` [推断] | |
 | AskUserQuestion、ExitPlanMode | `Question(<第一个问题>)`、`Plan`：自己定的，它们另有卡片 | |
 | ToolSearch | 不显示 | |

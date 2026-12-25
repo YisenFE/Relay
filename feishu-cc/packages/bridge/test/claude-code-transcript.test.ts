@@ -584,6 +584,47 @@ test('the advisor asked is a tool_call with its model, and its answer, which nob
   assert.deepEqual(translate(block({ type: 'server_tool_use', id: 's', name: 'web_search' }), 'p'), [])
 })
 
+test('an advisor the conversation goes on without is a call that failed, in the turn that asked, with nothing to say', () => {
+  const said = (id: string, block: Record<string, Json>, more = {}): TranscriptEntry => ({
+    type: 'assistant',
+    uuid: `a-${id}`,
+    message: { id, content: [block] },
+    ...more,
+  })
+  const asks = (id: string, call: string): TranscriptEntry =>
+    said(id, { type: 'server_tool_use', id: call, name: 'advisor', input: {} })
+  const answer = { type: 'advisor_tool_result', content: { type: 'advisor_redacted_result' } }
+  const opens = (promptId: string): TranscriptEntry => ({
+    type: 'user',
+    uuid: promptId,
+    promptId,
+    turnOrigin: 'human',
+    message: { content: 'x' },
+  })
+  const transcript = new Transcript()
+  const failures = (entry: TranscriptEntry): unknown[] =>
+    transcript.add(entry).flatMap(({ kind, promptId, content }) => {
+      const { toolUseId, status, came } = content as Record<string, Json>
+      return kind === 'tool_call_update' && status === 'failed' ? [[promptId, toolUseId, came]] : []
+    })
+  assert.deepEqual(failures(opens('p-1')), [])
+  assert.deepEqual(failures(asks('m-1', 's-1')), [])
+  assert.deepEqual(
+    failures(said('m-1', { type: 'tool_use', id: 't-1', name: 'Bash', input: {} })),
+    [],
+    'its own message',
+  )
+  assert.deepEqual(failures({ type: 'system', uuid: 'n', subtype: 'informational' }), [])
+  assert.deepEqual(failures(said('m-9', { type: 'text', text: 'x' }, { isSidechain: true })), [], 'a subagent’s')
+  const result = { type: 'user', uuid: 'r', message: { content: [{ type: 'tool_result', tool_use_id: 't-1' }] } }
+  assert.deepEqual(failures(result), [['p-1', 's-1', null]])
+  assert.deepEqual(failures(asks('m-2', 's-2')), [], 'said once')
+  assert.deepEqual(failures(said('m-2', { ...answer, tool_use_id: 's-2' })), [])
+  assert.deepEqual(failures(asks('m-3', 's-3')), [], 'the one before was answered')
+  assert.deepEqual(failures(asks('m-4', 's-4')), [['p-1', 's-3', null]], 'another message of Claude’s')
+  assert.deepEqual(failures(opens('p-2')), [['p-1', 's-4', null]], 'the turn that asked, not the one that opens')
+})
+
 test('background tasks that ended: what the terminal says of each, and whether one went wrong', () => {
   const task = (summary: string, status: string, usage = ''): string =>
     `<task-notification>\n<status>${status}</status>\n<summary>${summary}</summary>\n${usage}</task-notification>`
