@@ -41,6 +41,7 @@ interface Choice {
   /** The words it takes; none while that is not known. */
   readonly words: (figures: Figures | undefined) => readonly string[]
   readonly facts: (figures: Figures | undefined) => readonly Fact[]
+  readonly note: string
 }
 
 const USAGE: Page = { title: '用量', facts: usageFacts }
@@ -61,14 +62,20 @@ const CHOICES: ReadonlyMap<string, Choice> = new Map<string, Choice>([
       title: '切换模型',
       words: modelsOf,
       facts: modelNow,
+      note: '点一个就切换，也会成为以后新会话的默认，和在终端里选一样',
     },
   ],
-  // Of `/effort`'s own usage (2.1.358).
-  ['effort', { title: '思考强度', words: () => ['auto', 'low', 'medium', 'high', 'xhigh', 'max'], facts: () => [] }],
+  [
+    'effort',
+    {
+      title: '思考强度',
+      // Of `/effort`'s own usage (2.1.358).
+      words: () => ['auto', 'low', 'medium', 'high', 'xhigh', 'max'],
+      facts: () => [],
+      note: '点一个就切换，也会成为以后新会话的默认；max 只管这个会话，auto 是回到模型自己的默认',
+    },
+  ],
 ])
-
-/** Claude Code saves either as the person's default, wherever it is sent from. */
-const SAVED = '点一个就切换，也会成为以后新会话的默认，和在终端里选一样'
 
 /** Claude Code's permission modes, in words; another is shown as it calls it. */
 const MODES: ReadonlyMap<string, string> = new Map([
@@ -112,9 +119,9 @@ function modelNow(figures: Figures | undefined): readonly Fact[] {
 }
 
 /** `choice` to make in Feishu; no answer while its words are not known, and then the command is refused (classify.ts). */
-function choiceOf(command: string, { title, words, facts }: Choice, figures: Figures | undefined): AdapterAnswer {
+function choiceOf(command: string, { title, words, facts, note }: Choice, figures: Figures | undefined): AdapterAnswer {
   const choices = words(figures).map((word) => ({ label: word, command: `/${command} ${word}` }))
-  return choices.length === 0 || { answer: { title, facts: facts(figures), note: SAVED, choices } }
+  return choices.length === 0 || { answer: { title, facts: facts(figures), note, choices } }
 }
 
 /** Of when the figures are, or that there are none yet. */

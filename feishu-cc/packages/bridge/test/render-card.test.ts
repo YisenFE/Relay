@@ -562,26 +562,52 @@ test('the dot of a text that begins with a heading, a list, a table or code stan
 })
 
 test('what went in and came out gives way before the card does: the latest calls open on it, each has its line', () => {
-  for (const granularity of ['summary', 'verbose'] as const) {
-    const told = new Told()
-    for (let n = 0; n < 28; n += 1)
-      told.called(
-        'Edit',
-        { file_path: `/work/${String(n)}.ts` },
-        { structuredPatch: [{ lines: [`+line ${String(n)}`, `+${'x'.repeat(600)}`] }] },
+  for (const granularity of ['summary', 'verbose'] as const)
+    for (const edits of [28, 31, 45, 60]) {
+      const told = new Told()
+      for (let n = 0; n < edits; n += 1)
+        told.called(
+          'Edit',
+          { file_path: `/work/${String(n)}.ts` },
+          { structuredPatch: [{ lines: [`+line ${String(n)}`, `+${'x'.repeat(600)}`] }] },
+        )
+      const all = shown(told, { granularity })
+      const [only = ''] = all
+      assert.equal(all.length, 1, String(edits))
+      assert.equal(only.match(/Update\**\(\d+\.ts\)/g)?.length, edits)
+      const opened = [...only.matchAll(/\+line (\d+)/g)].map(([, n]) => Number(n))
+      assert.ok(opened.length >= 5 && opened.length < edits, `${String(opened.length)} of ${String(edits)} open`)
+      assert.deepEqual(
+        opened,
+        Array.from({ length: opened.length }, (_, n) => edits - opened.length + n),
       )
-    const all = shown(told, { granularity })
-    const [only = ''] = all
-    assert.equal(all.length, 1)
-    assert.equal(only.match(/Update\**\(\d+\.ts\)/g)?.length, 28)
-    const opened = [...only.matchAll(/\+line (\d+)/g)].map(([, n]) => Number(n))
-    assert.equal(opened.at(-1), 27)
-    assert.ok(opened.length > 0 && opened.length < 28)
-    assert.deepEqual(
-      opened,
-      Array.from({ length: opened.length }, (_, n) => 28 - opened.length + n),
-    )
+    }
+})
+
+test('a card full of calls that run has room for what comes of them, and one of notes for their tables and length', () => {
+  const said = '*_"\\'.repeat(400)
+  const running = new Told()
+  for (let n = 0; n < 90; n += 1) running.called('Edit', { file_path: `/work/${String(n)}.ts` })
+  const posts: Post[] = []
+  extend(posts, { turn: turnOf(running.updates), ended: false, answered: false, due: false })
+  const failed = new Told()
+  failed.updates.push(...running.updates)
+  for (const { content } of running.updates) {
+    const { toolUseId } = content as { toolUseId: string }
+    const uuid = `came-${toolUseId}`
+    failed.updates.push({
+      kind: 'tool_call_update',
+      uuid,
+      promptId: 'p',
+      committed: true,
+      content: { toolUseId, status: 'failed', result: null, output: said, came: '' },
+    })
   }
+  for (const card of drawn(posts, turnOf(failed.updates))) assert.ok(bytesOf(card) <= 25_000, String(bytesOf(card)))
+  const noted = new Told()
+  for (let n = 0; n < 6; n += 1) noted.noted('| a | b |\n| - | - |\n| 1 | 2 |')
+  assert.equal(cards(noted).length, 2, 'three tables a card')
+  for (const card of cards(new Told().noted('长'.repeat(12_000)))) assert.ok(bytesOf(card) <= 5000)
 })
 
 test('a turn of the length people see every day is on one card: thirty commands with long output, in fifteen runs', () => {

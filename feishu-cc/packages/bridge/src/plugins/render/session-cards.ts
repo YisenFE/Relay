@@ -649,7 +649,7 @@ export class SessionCards {
       followedBy: followerOf(posts.slice(index + 1)),
       late: late ? spanOf(read) : undefined,
       granularity: this.parts.display.granularity,
-      stops: turn.typing.text === '' ? this.sessionId : undefined,
+      stops: turn.typing.text === '' ? { sessionId: this.sessionId, promptId: turn.promptId } : undefined,
       bare: false,
     }
     await this.show(turn, index, {

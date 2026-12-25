@@ -176,7 +176,7 @@
 //  9. Slash commands from Feishu. Refuse, without sending them, `/resume` in any form and by any of its aliases
 //     (`RESUME_ALIASES`; it moves the process to a conversation another topic may hold), and the commands known to
 //     open a dialog when sent without arguments (such as `/model`): only the person at the terminal could close the
-//     dialog. Compare names in lower case, without the spaces around them. `/clear` (or its aliases `reset`, `new`) and
+//     dialog. (The bridge may let the person choose in Feishu, and send the command with its argument.) Compare names in lower case, without the spaces around them. `/clear` (or its aliases `reset`, `new`) and
 //     `/branch` sent as `slash` commands run (measured: no dialog; the call returns within a second, or once a turn
 //     that runs ends): the mod reports `ran`, and the same process then registers a new session (10). The protocol
 //     does not say which session the topic, or the takeover, follows: the bridge sees the same process leave one

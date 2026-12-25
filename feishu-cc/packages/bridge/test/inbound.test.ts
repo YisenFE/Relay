@@ -393,7 +393,9 @@ test('a command answered with its choices has a button for each: one pressed goe
   const { card } = await w.presses(cardId, 'opus')
   assert.equal(card?.text, '已选：/model opus')
   await until(() => w.via().delivery.listable('s1').length === 1)
-  await w.presses(cardId, 'sonnet')
+  const again = await w.presses(cardId, 'sonnet')
+  assert.equal(again.toast, '这张卡片已经选过了')
+  assert.equal(again.card?.text, '已选：/model opus')
   await quiet()
   const sent = w.via().delivery.listable('s1')
   assert.deepEqual(

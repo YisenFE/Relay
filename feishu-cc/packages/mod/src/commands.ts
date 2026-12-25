@@ -44,8 +44,8 @@ export class Commands {
   /** A retry of the requests the bridge did not answer is waiting on the clock. */
   private retrying: boolean
   private slash: Running | undefined
-  /** Whether a dialog is open in the terminal. */
-  private isDialogOpen: boolean
+  /** The dialog open in the terminal, one object for each; undefined while none is. */
+  private dialog: object | undefined
   /**
    * The session Claude Code said it has none bound for: no command is taken there until a turn runs in it (it was not
    * mounted yet) or the process moves to another session. Measured only as the process exits.
@@ -56,7 +56,7 @@ export class Commands {
     this.draining = false
     this.drainAgain = false
     this.retrying = false
-    this.isDialogOpen = false
+    this.dialog = undefined
     this.ports = ports
   }
 
@@ -102,17 +102,19 @@ export class Commands {
    */
   activityChanged(activity: Activity): void {
     if (activity.status === 'busy') this.unboundIn = undefined
-    this.isDialogOpen = activity.status === 'waiting' && activity.waitingFor === 'dialog open'
-    if (this.isDialogOpen) this.awaitDialog()
+    if (activity.status !== 'waiting' || activity.waitingFor !== 'dialog open') this.dialog = undefined
+    else if (this.dialog === undefined) this.awaitDialog()
     if (activity.status === 'idle') this.pump()
   }
 
-  /** Takes the dialog open now for the running command's, unless it closes or the command ends within DIALOG_MS. */
+  /** Takes the dialog that opened now for the running command's, unless it closes or the command ends within DIALOG_MS. */
   private awaitDialog(): void {
+    const dialog = {}
+    this.dialog = dialog
     const { slash } = this
     if (slash === undefined) return
     this.ports.host.after(DIALOG_MS, () => {
-      if (this.isDialogOpen && this.slash === slash) slash.dialogOpened()
+      if (this.dialog === dialog && this.slash === slash) slash.dialogOpened()
     })
   }
 

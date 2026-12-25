@@ -33,8 +33,11 @@ export function choose(parts: ChooseParts, { cardId, operator, value }: CardActi
   const topic = parts.bindings.get(sessionId)
   if (topic === undefined || parts.takeover.get(sessionId)?.enabled !== true) return GONE
   const { chatId, threadId } = topic
+  const messageId = `${CHOICE}${cardId}`
+  const made = parts.inbound.get(messageId)
+  if (made !== undefined) return { card: chosenCard(made.text), toast: { kind: 'warning', text: '这张卡片已经选过了' } }
   const createTime = parts.clock.now()
-  const message = { messageId: `${CHOICE}${cardId}`, sender: operator, chatId, threadId, createTime, attachments: [] }
+  const message = { messageId, sender: operator, chatId, threadId, createTime, attachments: [] }
   // The press came just now, whenever the connection did.
   void parts.inbound.claim({ ...message, connectedAt: 0, text: command }).catch((error: unknown) => {
     parts.log.write('error', 'choice.failed', { error, detail: { sessionId, command } })

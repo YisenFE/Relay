@@ -107,7 +107,7 @@ async function start({ config, load }: Wiring, $: EngineInterface, cwd: string):
   const { name, description, argumentHint } = FEISHU_COMMAND
   await $.command.register({ name, description, argumentHint, immediate: true })
   // A load that ended as it switched the model left it set.
-  await $.env.set('FEISHU_CC_MODEL_SWITCH', undefined)
+  await switchAsked($, false)
   return instance
 }
 
@@ -409,11 +409,20 @@ async function sessionIdOf($: EngineInterface): Promise<string | undefined> {
  */
 async function ranFromFeishu($: EngineInterface, name: string, args: string): Promise<string | undefined> {
   if (name !== 'model') return (await $.command.run({ command: name, args })).text
-  await $.env.set('FEISHU_CC_MODEL_SWITCH', '1')
+  await switchAsked($, true)
   try {
     return (await $.command.run({ command: name, args })).text
   } finally {
-    await $.env.set('FEISHU_CC_MODEL_SWITCH', undefined)
+    await switchAsked($, false)
+  }
+}
+
+/** Says to the `PreModelSwitch` command whether Feishu asked for the switch; one that cannot be said stops nothing. */
+async function switchAsked($: EngineInterface, isAsked: boolean): Promise<void> {
+  try {
+    await $.env.set('FEISHU_CC_MODEL_SWITCH', isAsked ? '1' : undefined)
+  } catch (error) {
+    $.ui.log(`feishu-cc: FEISHU_CC_MODEL_SWITCH was not set: ${messageOf(error)}`, { to: 'debug' })
   }
 }
 

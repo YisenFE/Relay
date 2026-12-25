@@ -1,6 +1,6 @@
-// The `render` plugin (spec §10): each session's messages (session-cards.ts) fed by the hooks, and what two buttons of
-// the `takeover` plugin's cards do: "中断" on a topic's header card, and "完整记录" on the card that opens it, which sends
-// the whole session. The cards an earlier build sent have both for one turn, and a "详情", which sends its record now.
+// The `render` plugin (spec §10): each session's messages (session-cards.ts) fed by the hooks, and what two buttons
+// do: "中断", on a topic's header card and on the card of a turn that runs, and "完整记录", on the header card, which
+// sends the whole session. The cards an earlier build sent have both for one turn, and a "详情", which sends its record now.
 
 import {
   bindings,
@@ -76,7 +76,7 @@ class Render {
     for (const cards of this.cards.values()) cards.stop()
   }
 
-  /** "中断": ends the turn the session runs, or the one the button of an earlier build's card names. */
+  /** "中断": ends the turn the button names, as a turn's own card does; on the header card, the one the session runs. */
   async cancel({ value }: CardAction): Promise<CardAnswer> {
     const sessionId = textOf(value, 'sessionId')
     const named = textOf(value, 'promptId')

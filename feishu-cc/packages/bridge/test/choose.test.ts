@@ -15,7 +15,7 @@ test('a command the bridge could not take in is logged, and the press is answere
       },
     },
     clock: { now: () => 5000 },
-    inbound: { claim: () => Promise.reject(new Error('the store is gone')) },
+    inbound: { get: () => undefined, claim: () => Promise.reject(new Error('the store is gone')) },
     bindings: { get: () => ({ chatId: 'oc', threadId: 'omt', rootMessageId: 'om', sessionId: 's' }) },
     takeover: { get: () => ({ enabled: true }) },
   } as unknown as ChooseParts

@@ -10,7 +10,7 @@ import { brief, card, type Element, markdown, note, plain } from '../../ui/card.
 import type { Card } from '../feishu/contract.ts'
 import { bytesOf, isTableRule, safeMarkdown, TABLES, tablesIn } from './text.ts'
 import { inputShown, outputOf } from './tools.ts'
-import { dot, type Ending, endingLine, happenedLine, headOf, runningLine, workedFor } from './turn-card.ts'
+import { dot, type Ending, endingLine, happenedLine, headOf, runningLine, type Stops, workedFor } from './turn-card.ts'
 import { type Block, isSeen, type Task, type ToolCall, type Turn } from './turn.ts'
 
 /** What a card of the process shows. */
@@ -28,10 +28,10 @@ export interface ProcessView {
   readonly late: string | undefined
   readonly granularity: Granularity
   /**
-   * The session whose turn may be interrupted from the card; undefined while Claude's words are typed onto it, since
+   * The turn, when it may be interrupted from the card; undefined while Claude's words are typed onto it, since
    * Feishu takes few presses on a card that is written without a pause (spec §8.7).
    */
-  readonly stops?: string | undefined
+  readonly stops?: Stops | undefined
   /** Without Markdown and details: for a card Feishu refused. */
   readonly bare: boolean
 }
@@ -69,22 +69,39 @@ const FOLD = 4
 const TITLE = 160
 const AROUND = 650
 
+/** The bytes that stand around calls counted on one line: a fold's own, and the words of the count. */
+const COUNTED = 500
+
 /** The least bytes worth showing of what went in and came out: a call that has no room for them shows its line alone. */
 const DETAIL = 300
 
 /** What each call may take for what went in and came out, by its place among the blocks of the card. */
 type Details = (at: number) => number
 
+/** What a call that runs with a line of its own is given for what will come of it, in bytes. */
+const OUTCOME = 400
+
 /** The bytes a block takes, `detail` being what a call may take for what went in and came out. */
 function bytesOfBlock(block: Block, detail: number): number {
-  if (block.kind === 'text' || block.kind === 'note') return bytesOf(safeMarkdown(block.text)) + 100
+  if (block.kind === 'text' || block.kind === 'note') return bytesOf(safeMarkdown(wordsOf(block))) + 100
   if (block.kind === 'event') return bytesOf(block.event.text) + 100
   if (block.kind !== 'tool') return 100
   const { call } = block
   // The room of what is still to come of a call is kept, for a full card has no more given back.
-  const owed = call.status === 'running' ? detail : 0
+  const owed = call.status === 'running' ? detail + OUTCOME : 0
   const words = [headOfCall(call), outcomeOf(call), codeOf(call, detail)]
-  return words.reduce((sum, text) => sum + bytesOf(text), owed + (isCounted(block) ? 20 : AROUND))
+  const around = isCounted(block) ? 20 : aroundOf(call, detail)
+  return words.reduce((sum, text) => sum + bytesOf(text), owed + around)
+}
+
+/** What stands around a call with a line of its own: a fold's own, when there is something to open it on. */
+function aroundOf(call: ToolCall, detail: number): number {
+  return codeOf(call, detail) === '' ? 250 : AROUND
+}
+
+/** The words of a text, or of a note on the way, which is a sentence or two: of a longer one, the beginning. */
+function wordsOf(block: Extract<Block, { readonly kind: 'text' | 'note' }>): string {
+  return block.kind === 'text' ? block.text : fit(block.text, LONG)
 }
 
 function isCounted(block: Block | undefined): boolean {
@@ -106,18 +123,19 @@ function after(left: Left, block: Block, detail: number): Left {
   if (!isSeen(block)) return left
   const goesOn = isCounted(left.last) && isCounted(block)
   const { bytes, elements, tables } = left.room
-  const fold = isCounted(block) && !goesOn ? AROUND : 0
+  const fold = isCounted(block) && !goesOn ? COUNTED : 0
   const room = {
     bytes: bytes - bytesOfBlock(block, detail) - fold,
-    elements: goesOn ? elements : elements - elementsOf(block),
-    tables: block.kind === 'text' ? tables - tablesIn(block.text) : tables,
+    elements: goesOn ? elements : elements - elementsOf(block, detail),
+    tables: block.kind === 'text' || block.kind === 'note' ? tables - tablesIn(wordsOf(block)) : tables,
   }
   return { ...left, room, last: block }
 }
 
-function elementsOf(block: Block): number {
+function elementsOf(block: Block, detail: number): number {
   if (block.kind !== 'tool') return 1
-  return isCounted(block) ? FOLD : FOLD + 1
+  if (isCounted(block)) return FOLD
+  return codeOf(block.call, detail) === '' ? 2 : FOLD + 1
 }
 
 /** Whether all that is on the card fits. */
@@ -200,7 +218,7 @@ function lineOf(block: Block, at: number, detail: number, bare: boolean): Elemen
   if (block.kind === 'tool') return alone(at, block.call, detail)
   if (block.kind === 'event') return [happenedLine(block.event)]
   if (block.kind === 'compact') return [note('✻ Conversation compacted')]
-  return block.kind !== 'plan' && block.text.trim() !== '' ? [said(block.text, at, bare)] : []
+  return block.kind !== 'plan' && block.text.trim() !== '' ? [said(wordsOf(block), at, bare)] : []
 }
 
 /**

@@ -117,9 +117,12 @@ export function sourceName(source: string | undefined): string {
 /** What stands under a turn that runs. */
 const RUNNING = note('✻ Working…')
 
+/** A turn by its session and its prompt, which its own button names: pressed late, it ends no turn that came after. */
+export type Stops = Readonly<{ sessionId: string; promptId: string }>
+
 /** The same with what ends the turn, as the terminal has its "esc to interrupt" there. */
-export function runningLine(sessionId: string | undefined): Element {
-  return sessionId === undefined ? RUNNING : listed(RUNNING, [button('中断', 'render.cancel', { sessionId })])
+export function runningLine(stops: Stops | undefined): Element {
+  return stops === undefined ? RUNNING : listed(RUNNING, [button('中断', 'render.cancel', stops)])
 }
 
 function lastOf({ closes, opens, turn, ending }: View): Element[] {

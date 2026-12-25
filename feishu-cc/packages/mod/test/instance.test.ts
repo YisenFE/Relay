@@ -59,6 +59,19 @@ test('a poll the bridge held is followed by the next at once, one at a time', as
   assert.equal(bridge.held.length, 1)
 })
 
+test('the link of the session’s topic goes out with the next poll as it was given, and is gone from it with the topic', async () => {
+  const { clock, bridge } = await started()
+  const topicUrl = 'https://applink.feishu.cn/client/thread/open?open_chat_id=oc&open_thread_id=omt'
+  assert.equal(bridge.of('poll')[0]?.body.topicUrl, undefined)
+  bridge.answer({ kind: 'holder', takeover: true, topicUrl, commands: [] })
+  await clock.advance(1000)
+  assert.equal(bridge.of('poll')[1]?.body.topicUrl, topicUrl, 'else the bridge would answer every poll at once')
+  bridge.answer({ kind: 'holder', takeover: true, commands: [] })
+  await clock.advance(1000)
+  assert.equal(bridge.of('poll').length, 3)
+  assert.equal(bridge.of('poll')[2]?.body.topicUrl, undefined)
+})
+
 test('an answer that came at once with nothing new is followed by the next poll a second after the last went', async () => {
   const { clock, bridge } = await started()
   await clock.advance(400)

@@ -59,11 +59,12 @@ class Play {
   }
 
   private step(): void {
-    const which = this.roll(12)
+    const which = this.roll(13)
     if (which < 5) this.type()
     else if (which < 8) this.call()
     else if (which < 10) this.returned()
     else if (which === 10) this.restart()
+    else if (which === 11) this.note()
     else this.stopAndGoOn()
     this.draw()
   }
@@ -77,6 +78,15 @@ class Play {
     }
     this.draw()
     if (this.roll(3) > 0) this.commit('tool_use')
+  }
+
+  /** A note on the way, a sentence most times. */
+  private note(): void {
+    this.commit('tool_use')
+    const mark = `«n${String(this.marks.length)}»`
+    if (!this.textOnly) this.marks.push(mark)
+    const text = `${mark} ${FORMS[this.roll(FORMS.length)]?.('') ?? ''}${'说明_'.repeat(this.roll(this.roll(6) === 0 ? 3000 : 20))}`
+    this.add('progress_note', { text })
   }
 
   private commit(stopReason: string): void {
@@ -160,7 +170,7 @@ class Play {
       const card = this.cardOf(turn, post, index)
       const shown = readCard(card)
       assert.ok(bytesOf(card) <= 28_000, `${String(bytesOf(card))} bytes`)
-      assert.ok((JSON.stringify(card).match(/"tag":/g)?.length ?? 0) <= 190, 'elements')
+      assert.ok((JSON.stringify(card).match(/"tag":/g)?.length ?? 0) <= 200, 'elements')
       assert.ok(tablesIn(shown.replaceAll('  ', '')) <= 3, 'tables')
       return shown
     })
@@ -175,7 +185,8 @@ class Play {
     const rest = later.some(({ kind }) => kind === 'process') ? 'process' : 'answer'
     const followedBy = later.length === 0 ? 'nothing' : rest
     const to = post.to ?? turn.blocks.length
-    return processCard({ ...base, from: post.block, to, followedBy, granularity: 'summary' })
+    const stops = this.typed === '' ? { sessionId: 's', promptId: 'p' } : undefined
+    return processCard({ ...base, from: post.block, to, followedBy, granularity: 'summary', stops })
   }
 }
 

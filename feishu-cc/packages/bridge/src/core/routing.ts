@@ -366,9 +366,7 @@ type Final = Extract<Placement, { readonly state: 'rejected' | 'failed' | 'disca
  * Writes `placement` for `row` in a transaction of its own, while it still stands as the route read it
  * (`ifStillReceived`); resolves to where it stands then. A session written is the one `row` is for then, as
  * `decideRoute` takes it (`sessionNow`): a move that landed while it was intercepted or classified rebound its topic.
- * One a plugin turned away keeps the plugin's reason, though the session's messages were taken back meanwhile: the
- * plugin may have had that done for this very message ("停" said in the topic, spec §11.1), which is no message to send
- * again.
+ * One a plugin turned away keeps the plugin's reason, though the session's messages were taken back meanwhile.
  */
 function settleAs(parts: Parts, row: Inbound, placement: Final, set: Record<string, Value>): InboundState {
   return ifStillReceived(parts, row, () => {

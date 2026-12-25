@@ -81,6 +81,24 @@ test('a dialog open for a moment as a slash command runs is not its own: what th
   assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'ran', text: 'Set model to Opus 5.6' })
 })
 
+test('two dialogs, each open for a moment, are not one that stays; one said to be open again and again is', async () => {
+  const { clock, host, bridge, instance } = await started()
+  host.runCommand = () => new Promise(() => undefined)
+  bridge.send({ kind: 'slash', id: 'c-1', name: 'model', args: 'opus' })
+  await clock.advance(0)
+  const open = { status: 'waiting', waitingFor: 'dialog open' } as const
+  instance.activityChanged(open)
+  await clock.advance(300)
+  instance.activityChanged({ status: 'busy' })
+  await clock.advance(DIALOG_MS - 400)
+  instance.activityChanged(open)
+  await clock.advance(200)
+  assert.equal(bridge.of('done').length, 0, 'the second has just opened')
+  instance.activityChanged(open)
+  await clock.advance(DIALOG_MS - 200)
+  assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'dialog' })
+})
+
 test('a dialog that opens while no slash command runs changes nothing for the commands', async () => {
   const { clock, host, bridge, instance } = await started()
   instance.activityChanged({ status: 'waiting', waitingFor: 'dialog open' })

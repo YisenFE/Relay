@@ -947,6 +947,13 @@ test('a switch of the model sent from Feishu says so while it runs, and no longe
   assert.deepEqual(engine.envWrites, [...during, ...during])
 })
 
+test('an environment that cannot be set stops neither the command nor the mod', async () => {
+  const engine = new FakeEngine()
+  const env = { set: () => Promise.reject(new Error('not here')) }
+  assert.equal(await hostOf({ ...engine.$, env }).runCommand('model', 'opus'), 'ran')
+  assert.match(engine.logs.join(), /FEISHU_CC_MODEL_SWITCH was not set/)
+})
+
 test('the command of hooks.json allows a switch of the model only while Feishu asked for it', () => {
   const file = readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8')
   const { hooks } = JSON.parse(file) as { hooks: { PreModelSwitch: [{ hooks: [{ command: string }] }] } }

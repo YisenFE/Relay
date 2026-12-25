@@ -200,6 +200,12 @@ test('the card of a turn that runs has "中断" beside "Working…", but not whi
       'card' in content ? (readCard(shownBy(messageId, content.card)).match(/\[中断\]/g) ?? []) : [],
     )
   await until(() => labels().length === 1)
+  const { messageId = '' } = fakeService.side.posted.find(({ content }) => 'card' in content) ?? {}
+  const late = await click(messageId, 'render.cancel', { sessionId: 's-1', promptId: 'p-0' })
+  assert.match(JSON.stringify(late), /这个回合已经结束/, 'the button of a turn before ends no other')
+  const button = JSON.stringify([...fakeService.side.cards.values()].map(({ card }) => card))
+  assert.match(button, /"action":"render.cancel"/)
+  assert.match(button, /"promptId":"p-1"/)
   await mod({ kind: 'text', turnId: 't-1', text: '看完了，' })
   await until(() => topic()[0]?.includes('看完了') === true)
   assert.deepEqual(labels(), [], 'Feishu takes few presses on a card that is written without a pause')
