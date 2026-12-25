@@ -1,0 +1,10 @@
+{
+  "name": "next-in-line",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Shows which Claude Code session has waited for you the longest, and takes you to its window.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "bin": { "jiaohao": "src/main.ts" },
+  "scripts": { "test": "node --test --test-concurrency=4 'test/*.test.ts'" }
+}

@@ -2,11 +2,12 @@
 
 让一个人带得动很多 Agent。现在能用的是 feishu-cc：在飞书里接管电脑上的 Claude Code 会话。以后的本机网页和手机 App 也在这个仓库里做。
 
-**现状（2026-12-25）**：feishu-cc 装上试用中；叫号机（告诉你下一个该回哪个会话）和蜂群在定方案；手机 App 搁置。理由、数据和分步见[评估与方案](docs/plan.md)。
+**现状（2026-12-25）**：feishu-cc 装上试用中；叫号机在电脑上试一周；蜂群在定方案；手机 App 搁置。理由、数据和分步见[评估与方案](docs/plan.md)。
 
 | 位置 | 是什么 |
 |---|---|
 | [feishu-cc/](feishu-cc/README.md) | 代码。动手前先读它的 [CLAUDE.md](feishu-cc/CLAUDE.md) 和 [CONTRIBUTING.md](feishu-cc/CONTRIBUTING.md)。和飞书行为有关的决定只写在 `feishu-cc/docs/requirements.md` 和 `feishu-cc/docs/spec.md` |
+| [next-in-line/](next-in-line/README.md) | 叫号机的试用版：告诉你下一个该回哪个会话，点一下就到它的窗口。命令是 `jiaohao` |
 | [docs/plan.md](docs/plan.md) | 开头是接下来要聊的事，后面是方向和分步 |
 | [docs/research/](docs/research/one-person-many-agents.md) | 调研。先看「一个人带很多 Agent」 |
 | [docs/prototypes/](docs/prototypes) | 能点的原型，浏览器双击打开 |
