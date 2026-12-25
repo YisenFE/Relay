@@ -85,7 +85,9 @@ export function draw(view: View, columns: number, rows: number): Frame {
       field('它原话', shown.tail.said, Math.max(3, room))
     }
     if (view.brief && view.brief.options.length > 0) {
-      const buttons = view.brief.options.flatMap((text): Part[] => [{ text: ` ${text} `, style: KEY, click: { do: 'answer', id, text } }, ' '])
+      // Held up on a question, the choice is made in its own window: no text can be put in, so nothing here looks clickable.
+      const held = shown.session.status === 'waiting'
+      const buttons = view.brief.options.flatMap((text): Part[] => (held ? [{ text, style: BOLD }, '   '] : [{ text: ` ${text} `, style: KEY, click: { do: 'answer', id, text } }, ' ']))
       card(pad('', 8), ...buttons)
     }
     cursor = { row, column: Math.min(4 + widthOf(view.input), cardWidth - 2) }

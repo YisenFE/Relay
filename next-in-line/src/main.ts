@@ -145,8 +145,8 @@ function leave(stop: Stop, why: 'later' | 'done'): void {
 async function go(stop: Stop, words: string): Promise<void> {
   try {
     const went = await goTo(stop.session, words)
+    store.log(went, { session: stop.session.id, waitedMs: Date.now() - stop.since })
     if (went === 'no window') return say(`「${stop.session.name}」不在 Ghostty 的窗口里，跳不过去`)
-    store.log(words === '' ? 'went' : 'answered', { session: stop.session.id, waitedMs: Date.now() - stop.since })
     if (went === 'there without the text') return say('它停在要你点选的地方，那句话没有带过去')
     if (went === 'opened' && words !== '') return say('它在后台，给它开了一个窗口；那句话没有带过去')
     input = ''

@@ -43,6 +43,14 @@ test('a click lands on the very words it is drawn under', () => {
   assert.match(under(others[0]!.row, others[0]!.from, others[0]!.to), /^会话 b/)
 })
 
+test('the options of a question it is held up on are shown and cannot be clicked', () => {
+  const held = stop('a', 40)
+  const shown = { ...held, session: { ...held.session, status: 'waiting' as const } }
+  const { lines, clicks } = draw(view({ shown }), 160, 30)
+  assert.ok(lines.some(line => plain(line).includes('30 天')))
+  assert.equal(clicks.some(c => c.click.do === 'answer'), false)
+})
+
 test('wrapping loses nothing', () => {
   const text = '优惠那行 3 处 spacing 不对，照设计稿改。'.repeat(5)
   assert.equal(wrap(text, 17).join(''), text)

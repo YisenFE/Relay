@@ -2,8 +2,9 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import type { Went } from './ghostty.ts'
 
-export type Act = 'start' | 'shown' | 'went' | 'answered' | 'later' | 'done'
+export type Act = 'start' | 'shown' | 'later' | 'done' | Went
 
 export class Store {
   readonly done: Map<string, string>
