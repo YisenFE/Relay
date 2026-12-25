@@ -30,6 +30,10 @@ class Told {
     return this.add('message_chunk', { role: 'assistant', text, stopReason, at: T + 65_000 })
   }
 
+  noted(text: string): this {
+    return this.add('progress_note', { text, at: T + 60_000 })
+  }
+
   called(name: string, input: Json, result?: Json, status = 'completed', output = ''): this {
     const toolUseId = `c-${String(this.updates.length)}`
     this.add('tool_call', { toolUseId, name, input, look: lookOf(name, input, '/work') as unknown as Json })
@@ -557,18 +561,49 @@ test('the dot of a text that begins with a heading, a list, a table or code stan
   assert.match(first('| a |', true), /^&#124; a &#124;/, 'without its Markdown it is words')
 })
 
-test('however many files are changed, each opens on what changed', () => {
+test('what went in and came out gives way before the card does: the latest calls open on it, each has its line', () => {
   for (const granularity of ['summary', 'verbose'] as const) {
     const told = new Told()
-    for (let n = 0; n < 60; n += 1)
+    for (let n = 0; n < 28; n += 1)
       told.called(
         'Edit',
         { file_path: `/work/${String(n)}.ts` },
-        { structuredPatch: [{ lines: [`+line ${String(n)}`] }] },
+        { structuredPatch: [{ lines: [`+line ${String(n)}`, `+${'x'.repeat(600)}`] }] },
       )
-    const all = shown(told, { granularity }).join('\n')
-    assert.equal(all.match(/\+line \d+/g)?.length, 60)
+    const all = shown(told, { granularity })
+    const [only = ''] = all
+    assert.equal(all.length, 1)
+    assert.equal(only.match(/Update\**\(\d+\.ts\)/g)?.length, 28)
+    const opened = [...only.matchAll(/\+line (\d+)/g)].map(([, n]) => Number(n))
+    assert.equal(opened.at(-1), 27)
+    assert.ok(opened.length > 0 && opened.length < 28)
+    assert.deepEqual(
+      opened,
+      Array.from({ length: opened.length }, (_, n) => 28 - opened.length + n),
+    )
   }
+})
+
+test('a turn of the length people see every day is on one card: thirty commands with long output, in fifteen runs', () => {
+  const told = new Told()
+  for (let n = 0; n < 15; n += 1)
+    told
+      .said(`第 ${String(n)} 步，先看一眼再改。`)
+      .called('Bash', { command: `node a.js ${'x'.repeat(900)}` }, { stdout: 'y'.repeat(3000), stderr: '' })
+      .called('Bash', { command: 'node b.js' }, { stdout: 'y'.repeat(3000), stderr: '' })
+  assert.equal(shown(told).length, 1)
+  assert.equal(shown(told.said('好了。', 'end_turn'), { ending: 'answer' }).length, 2, 'and its answer')
+})
+
+test('a note on the way has a line of its own between the calls, which are counted on each side of it; it is no answer', () => {
+  const told = new Told()
+  for (let n = 0; n < 3; n += 1) told.called('Bash', { command: 'make' }, 'ok')
+  told.noted('请求头里带有会话信息，接下来实测。').called('Bash', { command: 'make' }, 'ok')
+  const [card = ''] = shown(told)
+  assert.match(card, /Ran 3 shell commands[\s\S]*● 请求头里带有会话信息，接下来实测。[\s\S]*Ran 1 shell command/)
+  const last = new Told().called('Bash', { command: 'make' }, 'ok').noted('接下来再看一眼。')
+  assert.equal(shown(last, { ending: 'answer' }).length, 1, 'no card of an answer')
+  assert.match(recordText('记录', last.updates), /接下来再看一眼。/)
 })
 
 test('texts alone are not spread over cards for the calls that are not shown between them', () => {
@@ -584,7 +619,7 @@ test('texts alone are not spread over cards for the calls that are not shown bet
   assert.equal(posts.length, 1)
 })
 
-test('many calls that run at once: what came of each opens, though the cards were full before any of it came', () => {
+test('many calls that run at once: each has its line and the latest open, though the cards were full before any of it came', () => {
   const told = new Told()
   const files = Array.from({ length: 60 }, (_, n) => `/work/${'long/'.repeat(40)}${String(n)}.ts`)
   const both = files.map((file, n) =>
@@ -610,7 +645,8 @@ test('many calls that run at once: what came of each opens, though the cards wer
   const all = drawn(posts, turn)
     .map((card) => readCard(card))
     .join('\n')
-  assert.equal(all.match(/\+line \d+/g)?.length, 60)
+  assert.equal(all.match(/Update\**\(/g)?.length, 60)
+  assert.match(all, /\+line 59/)
 })
 
 test('the dot of a call has the colour of the terminal: green once done, red when it failed; blue while it runs; a text has none', () => {

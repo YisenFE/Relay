@@ -34,7 +34,13 @@ export interface ProcessView {
 /** Calls beside each other that are counted on one line, from the block `at` on. */
 interface Run {
   readonly at: number
-  readonly calls: ToolCall[]
+  readonly calls: Shown[]
+}
+
+/** A call, and the bytes it may take for what went in and came out. */
+interface Shown {
+  readonly call: ToolCall
+  readonly detail: number
 }
 
 /** What a text between two calls takes at most, in bytes: a longer one, about 1,000 characters of Chinese, has a card. */
@@ -46,18 +52,24 @@ export function isLong(text: string): boolean {
 }
 
 /** What a card takes: 25,000 bytes, less what stands around the lines; elements, of which Feishu takes 200; tables. */
-const ROOM = { bytes: 22_000, elements: 120, tables: TABLES }
+const ROOM = { bytes: 22_000, elements: 180, tables: TABLES }
+
+/** The elements of a line that opens, with what came of it under it; any other line is one. */
+const FOLD = 5
 
 /** The longest title of a call, and the bytes that stand around one, the fold's own and what came of it among them. */
 const TITLE = 160
 const AROUND = 650
 
-/** The bytes of what went in and came out that each call has room for at least: a card is full before it has less. */
+/** The least bytes worth showing of what went in and came out: a call that has no room for them shows its line alone. */
 const DETAIL = 300
+
+/** What each call may take for what went in and came out, by its place among the blocks of the card. */
+type Details = (at: number) => number
 
 /** The bytes a block takes, `detail` being what a call may take for what went in and came out. */
 function bytesOfBlock(block: Block, detail: number): number {
-  if (block.kind === 'text') return bytesOf(safeMarkdown(block.text)) + 100
+  if (block.kind === 'text' || block.kind === 'note') return bytesOf(safeMarkdown(block.text)) + 100
   if (block.kind === 'event') return bytesOf(block.event.text) + 100
   if (block.kind !== 'tool') return 100
   const { call } = block
@@ -89,7 +101,7 @@ function after(left: Left, block: Block, detail: number): Left {
   const fold = isCounted(block) && !goesOn ? AROUND : 0
   const room = {
     bytes: bytes - bytesOfBlock(block, detail) - fold,
-    elements: goesOn ? elements : elements - 5,
+    elements: goesOn ? elements : elements - (block.kind === 'tool' ? FOLD : 1),
     tables: block.kind === 'text' ? tables - tablesIn(block.text) : tables,
   }
   return { ...left, room, last: block }
@@ -101,11 +113,14 @@ function fits({ room, tasks }: Left): boolean {
   return room.bytes >= plan && room.elements >= 0 && room.tables >= 0
 }
 
-/** Where a card that begins with the block `from` is full: the block the next one begins with. */
+/**
+ * Where a card that begins with the block `from` is full: the block the next one begins with. What went in and came out
+ * of the calls gives way first (`detailsOf`), so that a turn is on one card, as it is in one piece in the terminal.
+ */
 export function fullAt(blocks: readonly Block[], from: number): number {
   let left: Left = { room: ROOM }
   for (const [index, block] of blocks.slice(from).entries()) {
-    left = after(left, block, DETAIL)
+    left = after(left, block, 0)
     if (index > 0 && !fits(left)) return from + index
   }
   return blocks.length
@@ -130,10 +145,10 @@ export function processCard(view: ProcessView): Card {
 function linesOf(view: ProcessView): Element[] {
   const { turn, from, to } = view
   const blocks = turn.blocks.slice(from, to)
-  const detail = detailOf(view, blocks)
+  const details = detailsOf(view, blocks)
   const plan = blocks.findLast((block) => block.kind === 'plan')
-  const lines = groupsOf(view, blocks).flatMap(({ at, block, calls }) =>
-    calls.length > 0 ? counted({ at, calls }, detail) : lineOf(block, at, detail, view.bare),
+  const lines = groupsOf(view, blocks, details).flatMap(({ at, block, calls }) =>
+    calls.length > 0 ? counted({ at, calls }) : lineOf(block, at, details(at - from), view.bare),
   )
   return plan === undefined ? lines : [...lines, markdown(plannedText(plan.tasks), 'plan')]
 }
@@ -143,13 +158,13 @@ interface Group extends Run {
   readonly block: Block
 }
 
-function groupsOf({ from, ending }: ProcessView, blocks: readonly Block[]): Group[] {
+function groupsOf({ from, ending }: ProcessView, blocks: readonly Block[], details: Details): Group[] {
   const groups: Group[] = []
   for (const [index, own] of blocks.entries()) {
     // Neither stands between two calls that are counted together.
     if (own.kind === 'plan' || (own.kind === 'tool' && own.call.look === null)) continue
     const block = ending === undefined ? own : stopped(own)
-    const calls = countedCall(block)
+    const calls = countedCall(block, details(index))
     const last = groups.at(-1)
     if (calls.length > 0 && last !== undefined && last.calls.length > 0) last.calls.push(...calls)
     else groups.push({ at: from + index, block, calls })
@@ -158,8 +173,8 @@ function groupsOf({ from, ending }: ProcessView, blocks: readonly Block[]): Grou
 }
 
 /** The call of a block that is counted, alone; none for any other block. */
-function countedCall(block: Block): ToolCall[] {
-  return block.kind === 'tool' && isCounted(block) ? [block.call] : []
+function countedCall(block: Block, detail: number): Shown[] {
+  return block.kind === 'tool' && isCounted(block) ? [{ call: block.call, detail }] : []
 }
 
 /** A call of a turn that ended runs no more, though its result never came. */
@@ -172,16 +187,26 @@ function lineOf(block: Block, at: number, detail: number, bare: boolean): Elemen
   if (block.kind === 'tool') return alone(at, block.call, detail)
   if (block.kind === 'event') return [happenedLine(block.event)]
   if (block.kind === 'compact') return [note('✻ Conversation compacted')]
-  return block.kind === 'text' && block.text.trim() !== '' ? [said(block.text, at, bare)] : []
+  return block.kind !== 'plan' && block.text.trim() !== '' ? [said(block.text, at, bare)] : []
 }
 
-/** The bytes each call may take for what went in and came out: the most with which all of them fit on the card. */
-function detailOf({ granularity, bare }: ProcessView, blocks: readonly Block[]): number {
-  if (bare) return 0
-  const start: Left = { room: ROOM }
-  const allFit = (detail: number): boolean => fits(blocks.reduce((left, block) => after(left, block, detail), start))
+/**
+ * What each call may take for what went in and came out: as much as all of them can have alike; when they cannot all
+ * have `DETAIL`, the latest have it, as many as there is room for, and the earlier ones show their line alone. The
+ * session's whole record has the rest.
+ */
+function detailsOf({ granularity, bare }: ProcessView, blocks: readonly Block[]): Details {
+  if (bare) return () => 0
   const most = granularity === 'verbose' ? 4000 : 1200
-  return [most, most / 2, most / 4, DETAIL].find(allFit) ?? 0
+  const alike = [most, most / 2, most / 4, DETAIL].find((detail) => allFit(blocks, () => detail))
+  if (alike !== undefined) return () => alike
+  const first = blocks.findIndex((_, from) => allFit(blocks, (at) => (at >= from ? DETAIL : 0)))
+  return (at) => (first !== -1 && at >= first ? DETAIL : 0)
+}
+
+function allFit(blocks: readonly Block[], details: Details): boolean {
+  const start: Left = { room: ROOM }
+  return fits(blocks.reduce((left, block, at) => after(left, block, details(at)), start))
 }
 
 /** What a line begins with that Markdown reads as more than words, so that no dot may stand before it. */
@@ -195,11 +220,12 @@ function said(text: string, at: number, bare: boolean): Element {
 }
 
 /** Calls counted on one line, `Read 1 file, ran 2 shell commands`, which opens on each of them. */
-function counted({ at, calls }: Run, detail: number): Element[] {
+function counted({ at, calls: shown }: Run): Element[] {
+  const calls = shown.map(({ call }) => call)
   const isRunning = calls.some(({ status }) => status === 'running')
   const last = calls.findLast(({ status }) => status === 'running')?.look?.tally
   const line = panel(`g${String(at)}`, plain(tallied(calls, isRunning)), [
-    markdown(calls.map((call) => detailed(call, detail)).join('\n')),
+    markdown(shown.map(({ call, detail }) => detailed(call, detail)).join('\n')),
   ])
   return last == null ? [line] : [line, note(`⎿ ${plain(brief(last.now, 80))}`)]
 }

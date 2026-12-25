@@ -40,6 +40,8 @@ export interface ToolCall {
 /** One thing that happened in a turn, in the transcript's order. */
 export type Block =
   | { readonly kind: 'text'; readonly text: string }
+  /** What the agent says on the way of what it found and does next: never the answer. */
+  | { readonly kind: 'note'; readonly text: string }
   | { readonly kind: 'tool'; readonly call: ToolCall }
   | { readonly kind: 'compact' }
   | { readonly kind: 'event'; readonly event: Happened }
@@ -80,7 +82,7 @@ export interface Over {
 /** Whether there is anything to see of a block. */
 export function isSeen(block: Block | undefined): boolean {
   if (block === undefined) return false
-  if (block.kind === 'text') return block.text.trim() !== ''
+  if (block.kind === 'text' || block.kind === 'note') return block.text.trim() !== ''
   return block.kind !== 'tool' || block.call.look !== null
 }
 
@@ -173,6 +175,7 @@ class Reading {
     if (kind === 'message_chunk') this.message(content)
     else if (kind === 'tool_call') this.called(content)
     else if (kind === 'tool_call_update') this.returned(content)
+    else if (kind === 'progress_note') this.noted(content)
     else if (kind === 'event') this.blocks.push({ kind: 'event', event: happened(content) })
   }
 
@@ -198,6 +201,11 @@ class Reading {
     }
     this.blocks.push({ kind: 'text', text })
     this.answered = textOf(content, 'stopReason') === 'end_turn'
+  }
+
+  private noted(content: Json): void {
+    this.answered = false
+    this.blocks.push({ kind: 'note', text: textOf(content, 'text') })
   }
 
   private called(content: Json): void {

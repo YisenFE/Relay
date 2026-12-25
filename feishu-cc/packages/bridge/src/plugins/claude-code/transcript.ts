@@ -182,6 +182,17 @@ function textUpdate(entry: TranscriptEntry, promptId: string, block: TranscriptE
   return update(entry, promptId, 'message_chunk', content)
 }
 
+/**
+ * The short note Claude writes between two calls on what it found and does next, which the API gives as a thinking block
+ * (`display: "updates"`) and the terminal shows as a line of its own, marked `· summary` (2.1.358, measured: every
+ * block with text of an entry that says `updates`, 899 of 899). Any other thinking stays in the session.
+ */
+function noteUpdates(entry: TranscriptEntry, promptId: string, block: TranscriptEntry): SessionUpdate[] {
+  const said = textOrEmpty(block['thinking']).trim()
+  if (entry['thinkingDisplay'] !== 'updates' || said === '') return []
+  return [update(entry, promptId, 'progress_note', { text: said, parentUuid: parentOf(entry) })]
+}
+
 function toolUpdate(entry: TranscriptEntry, promptId: string, block: TranscriptEntry): SessionUpdate {
   const content = {
     toolUseId: block['id'] ?? null,
@@ -218,12 +229,13 @@ function advisedUpdate(entry: TranscriptEntry, promptId: string, block: Transcri
 }
 
 /**
- * What an assistant entry's block shows: a text block a message_chunk; a tool_use block, or the advisor asked, a
- * tool_call; the advisor's answer a tool_call_update; else nothing.
+ * What an assistant entry's block shows: a text block a message_chunk; a note on the way a progress_note; a tool_use
+ * block, or the advisor asked, a tool_call; the advisor's answer a tool_call_update; else nothing.
  */
 function assistantBlock(entry: TranscriptEntry, promptId: string, block: Json): SessionUpdate[] {
   if (!isEntry(block)) return []
   if (block['type'] === 'text') return [textUpdate(entry, promptId, block)]
+  if (block['type'] === 'thinking') return noteUpdates(entry, promptId, block)
   if (block['type'] === 'advisor_tool_result') return [advisedUpdate(entry, promptId, block)]
   return isCall(block) ? [toolUpdate(entry, promptId, block)] : []
 }
@@ -314,7 +326,7 @@ function userUpdates(entry: TranscriptEntry, promptId: string, open: OpenCalls):
  * The neutral updates of one entry (spec §6.1 "M6 交出的那一层"), in the turn `promptId`: one per content block it
  * shows, which in Claude Code 2.1.353 is at most one, since each assistant entry holds exactly one block. None for
  * what M6 does not hand over (§7.4 item 2): an entry without `uuid`, a subagent's, an attachment, a note (`isMeta`), a
- * compaction summary, a thinking block, a system entry other than `compact_boundary` and `turn_duration`. `open`: the calls before it with
+ * compaction summary, a thinking block that is no note on the way, a system entry other than `compact_boundary` and `turn_duration`. `open`: the calls before it with
  * no result yet, one of which it may be the result of.
  */
 export function translate(entry: TranscriptEntry, promptId: string, open: OpenCalls = new Map()): SessionUpdate[] {

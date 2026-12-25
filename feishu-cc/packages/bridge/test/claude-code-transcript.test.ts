@@ -387,6 +387,23 @@ test('a user entry that opens no turn keeps its own promptId, and does not move 
   assert.equal(update?.promptId, secondSdkTurn())
 })
 
+test('a note Claude writes between two calls is handed over, by what the entry says of its thinking; other thinking is not', () => {
+  const thinking = (thinkingDisplay: string | undefined, said: string): TranscriptEntry => ({
+    type: 'assistant',
+    uuid: 'u1',
+    parentUuid: 'u0',
+    ...(thinkingDisplay === undefined ? {} : { thinkingDisplay }),
+    message: { content: [{ type: 'thinking', thinking: said }] },
+  })
+  assert.deepEqual(
+    translate(thinking('updates', '看过了，接下来实测。\n\n'), 'p').map(({ kind, content }) => [kind, content]),
+    [['progress_note', { text: '看过了，接下来实测。', parentUuid: 'u0', at: null }]],
+  )
+  assert.deepEqual(translate(thinking('updates', ''), 'p'), [], 'its own thinking, which comes empty')
+  assert.deepEqual(translate(thinking('omitted', 'The user wants'), 'p'), [], 'another model gives its thinking whole')
+  assert.deepEqual(translate(thinking(undefined, 'The user wants'), 'p'), [])
+})
+
 test('a field an entry or block lacks is handed over as null, an empty text as empty; a block that is no object shows nothing', () => {
   const at = { uuid: 'u1', promptId: 'p' }
   const assistant = (content: unknown[]): TranscriptEntry =>

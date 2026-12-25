@@ -39,7 +39,7 @@ function turnText(turn: Turn): string {
 }
 
 function blockText(block: Block): string {
-  if (block.kind === 'text') return block.text
+  if (block.kind === 'text' || block.kind === 'note') return block.text
   if (block.kind === 'tool') return section(block.call)
   if (block.kind === 'event') return `### ${block.event.text}`
   return block.kind === 'compact' ? '（已压缩前面的对话）' : ''
