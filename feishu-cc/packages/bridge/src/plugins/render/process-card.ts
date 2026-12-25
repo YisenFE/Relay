@@ -10,7 +10,7 @@ import { brief, card, type Element, markdown, note, plain } from '../../ui/card.
 import type { Card } from '../feishu/contract.ts'
 import { bytesOf, isTableRule, safeMarkdown, TABLES, tablesIn } from './text.ts'
 import { inputShown, outputOf } from './tools.ts'
-import { dot, type Ending, endingLine, happenedLine, headOf, RUNNING, workedFor } from './turn-card.ts'
+import { dot, type Ending, endingLine, happenedLine, headOf, runningLine, workedFor } from './turn-card.ts'
 import { type Block, isSeen, type Task, type ToolCall, type Turn } from './turn.ts'
 
 /** What a card of the process shows. */
@@ -27,6 +27,11 @@ export interface ProcessView {
   readonly followedBy: 'nothing' | 'process' | 'answer'
   readonly late: string | undefined
   readonly granularity: Granularity
+  /**
+   * The session whose turn may be interrupted from the card; undefined while Claude's words are typed onto it, since
+   * Feishu takes few presses on a card that is written without a pause (spec §8.7).
+   */
+  readonly stops?: string | undefined
   /** Without Markdown and details: for a card Feishu refused. */
   readonly bare: boolean
 }
@@ -52,10 +57,13 @@ export function isLong(text: string): boolean {
 }
 
 /** What a card takes: 25,000 bytes, less what stands around the lines; elements, of which Feishu takes 200; tables. */
-const ROOM = { bytes: 22_000, elements: 180, tables: TABLES }
+const ROOM = { bytes: 22_000, elements: 188, tables: TABLES }
 
-/** The elements of a line that opens, with what came of it under it; any other line is one. */
-const FOLD = 5
+/**
+ * The elements of a line that opens: itself, its title, its arrow and what it opens on, as Feishu counts them (48 such
+ * lines are taken, 58 are not); a call with a line of its own has what came of it under it too. Any other line is one.
+ */
+const FOLD = 4
 
 /** The longest title of a call, and the bytes that stand around one, the fold's own and what came of it among them. */
 const TITLE = 160
@@ -101,10 +109,15 @@ function after(left: Left, block: Block, detail: number): Left {
   const fold = isCounted(block) && !goesOn ? AROUND : 0
   const room = {
     bytes: bytes - bytesOfBlock(block, detail) - fold,
-    elements: goesOn ? elements : elements - (block.kind === 'tool' ? FOLD : 1),
+    elements: goesOn ? elements : elements - elementsOf(block),
     tables: block.kind === 'text' ? tables - tablesIn(block.text) : tables,
   }
   return { ...left, room, last: block }
+}
+
+function elementsOf(block: Block): number {
+  if (block.kind !== 'tool') return 1
+  return isCounted(block) ? FOLD : FOLD + 1
 }
 
 /** Whether all that is on the card fits. */
@@ -135,7 +148,7 @@ export function processCard(view: ProcessView): Card {
     const shown = lines.length === 0 ? [note(title)] : [panel('all', title, lines)]
     return card([...head, ...shown], { summary: title.slice(2) })
   }
-  const last = ending === undefined ? RUNNING : note(endingLine(turn, ending))
+  const last = ending === undefined ? runningLine(view.stops) : note(endingLine(turn, ending))
   return card([...head, ...lines, last], {
     summary: ending === undefined ? 'Claude 正在运行…' : endingLine(turn, ending),
   })

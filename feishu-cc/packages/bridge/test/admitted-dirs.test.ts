@@ -366,7 +366,7 @@ test('a directory let in again: the header card shows the session, with a button
   await until(() => w.shows(root).title === '已停止同步')
   await w.reload({ allowlist: [USER], dirs: ['/home/u/work'] })
   await until(() => w.shows(root).title === '名字-s1')
-  assert.deepEqual([...w.shows(root).buttons.keys()], ['重新接管'])
+  assert.deepEqual([...w.shows(root).buttons.keys()], ['完整记录', '重新接管'])
 })
 
 test('the line that its sync stopped, not sent as Feishu was away, does not come once the directory is let in again', async (t) => {

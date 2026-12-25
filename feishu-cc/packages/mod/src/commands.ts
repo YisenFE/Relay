@@ -22,6 +22,12 @@ export interface CommandsPorts {
   retryDelay(): number
 }
 
+/**
+ * How long a dialog has to stand open before it is the command's that runs: Claude Code says "dialog open" for a
+ * moment as it asks its hooks about a switch of the model, 0.3 s (measured, 2.1.358), and none ever shows.
+ */
+export const DIALOG_MS = 3000
+
 /** The slash command running in the session lane, and how to end its wait when it opens a dialog. */
 interface Running {
   readonly dialogOpened: () => void
@@ -38,6 +44,8 @@ export class Commands {
   /** A retry of the requests the bridge did not answer is waiting on the clock. */
   private retrying: boolean
   private slash: Running | undefined
+  /** Whether a dialog is open in the terminal. */
+  private isDialogOpen: boolean
   /**
    * The session Claude Code said it has none bound for: no command is taken there until a turn runs in it (it was not
    * mounted yet) or the process moves to another session. Measured only as the process exits.
@@ -48,6 +56,7 @@ export class Commands {
     this.draining = false
     this.drainAgain = false
     this.retrying = false
+    this.isDialogOpen = false
     this.ports = ports
   }
 
@@ -86,15 +95,25 @@ export class Commands {
   }
 
   /**
-   * What the session does now. Idle lets the session lane go on. A dialog opening while a slash command runs is that
-   * command's: it finishes in the terminal, so it is reported `dialog` and the lane is free for the next command, which
+   * What the session does now. Idle lets the session lane go on. A dialog that stays open while a slash command runs
+   * (DIALOG_MS) is that command's: it finishes in the terminal, so it is reported `dialog` and the lane is free for the next command, which
    * waits until the session is idle again (measured: `/resume` without arguments opens one, and its call returns only
    * when the person closes it, after which commands queued behind it run).
    */
   activityChanged(activity: Activity): void {
     if (activity.status === 'busy') this.unboundIn = undefined
-    if (activity.status === 'waiting' && activity.waitingFor === 'dialog open') this.slash?.dialogOpened()
+    this.isDialogOpen = activity.status === 'waiting' && activity.waitingFor === 'dialog open'
+    if (this.isDialogOpen) this.awaitDialog()
     if (activity.status === 'idle') this.pump()
+  }
+
+  /** Takes the dialog open now for the running command's, unless it closes or the command ends within DIALOG_MS. */
+  private awaitDialog(): void {
+    const { slash } = this
+    if (slash === undefined) return
+    this.ports.host.after(DIALOG_MS, () => {
+      if (this.isDialogOpen && this.slash === slash) slash.dialogOpened()
+    })
   }
 
   /**
@@ -253,7 +272,7 @@ export class Commands {
     }
   }
 
-  /** The command's output, or `dialog` as soon as it opens a dialog; its later end is not reported then. */
+  /** The command's output, or `dialog` once it opened a dialog that stays; its later end is not reported then. */
   private async runSlash(name: string, args: string): Promise<CommandResult> {
     const dialog = new Promise<CommandResult>((resolve) => {
       this.slash = {

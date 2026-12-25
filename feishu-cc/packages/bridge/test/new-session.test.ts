@@ -145,7 +145,7 @@ test('with the takeover plugin: the form’s card becomes the header card of the
   assert.deepEqual(main(), [card], 'no other card')
   const { text, buttons } = w.shows(card)
   assert.match(text, /^\*\*已接管/)
-  assert.deepEqual([...buttons.keys()], ['中断', '停止接管'])
+  assert.deepEqual([...buttons.keys()], ['中断', '完整记录', '停止接管'])
   assert.match(w.shows(await w.posted(2)).text, /\*\*第一句话\*\*\n修登录 先看测试/)
   assert.equal(w.side().posted.length, 2)
 })
@@ -164,9 +164,9 @@ test('the form’s card Feishu refuses to change: a new header card is sent, and
   assert.ok(typeof link === 'string' && link.endsWith(`open_thread_id=${topic.threadId}`))
 })
 
-test('"不发了" as the topic is being made: the card is still the header card in the end, and the message does not run', async (t) => {
+test('"取消发送" as the topic is being made: the card is still the header card in the end, and the message does not run', async (t) => {
   const { w, card, key, main } = await opening(t)
-  const discard = w.shows(card).buttons.get('不发了')
+  const discard = w.shows(card).buttons.get('取消发送')
   assert.ok(discard !== undefined)
   const release = fakeService.hold('reply')
   w.registers('s1')
@@ -236,8 +236,8 @@ test('a message of the main chat taken back as its session’s topic is being ma
   await w.turns(card, '新建会话')
   await w.presses(card, '开始', { dir: w.work, path: '', text: '帮我修' })
   await w.cardSays(card, '正在开新会话')
-  await until(() => w.shows(card).buttons.has('不发了'))
-  const discard = w.shows(card).buttons.get('不发了')
+  await until(() => w.shows(card).buttons.has('取消发送'))
+  const discard = w.shows(card).buttons.get('取消发送')
   assert.ok(discard !== undefined)
   await quiet()
   const [release, free] = [fakeService.hold('reply'), fakeService.hold('unreact')]
@@ -270,9 +270,9 @@ test('the mark Feishu is slow to put on a message of the main chat, whose sessio
   assert.equal(fakeService.side.reactions.size, 0)
 })
 
-test('"不发了" pressed on a card that has become the header: only a toast, the card stays', async (t) => {
+test('"取消发送" pressed on a card that has become the header: only a toast, the card stays', async (t) => {
   const { w, card, key } = await opening(t)
-  const discard = w.shows(card).buttons.get('不发了')
+  const discard = w.shows(card).buttons.get('取消发送')
   assert.ok(discard !== undefined)
   w.registers('s1')
   await until(() => w.row(key).state === 'sent')
@@ -344,13 +344,13 @@ test('a directory Claude Code does not trust: the card says what to do, and "重
   await until(() => w.row(`spawn:${card}`).state === 'sent')
 })
 
-test('"不发了" while the session opens: the card says it was cancelled, by the plugin that posted it alone', async (t) => {
+test('"取消发送" while the session opens: the card says it was cancelled, by the plugin that posted it alone', async (t) => {
   const w = await newWorld(t)
   await w.says('/new', null)
   const card = await w.posted(1)
   await w.presses(card, '开始', { dir: w.work, path: '', text: '你好' })
   await w.cardSays(card, '正在开新会话')
-  await w.presses(card, '不发了')
+  await w.presses(card, '取消发送')
   await until(() => w.row(`spawn:${card}`).noticeCard === card)
   assert.match(w.shows(card).text, /已取消，不会执行/)
 })

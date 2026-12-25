@@ -80,6 +80,8 @@ export class Link {
   private state: LinkState = 'unregistered'
   /** The takeover the bridge last gave; undefined while unknown, or while the session is another member's. */
   private shownTakeover: boolean | undefined
+  /** The link of the session's topic, as the bridge last gave it. */
+  private shownTopic: string | undefined
   /** Failed rounds in a row. */
   private failures: number
   /**
@@ -117,6 +119,11 @@ export class Link {
     return this.shownTakeover === true
   }
 
+  /** The link of the session's topic, when it is known to have one. */
+  get topicUrl(): string | undefined {
+    return this.shownTopic
+  }
+
   /** How long a retry of a failed request waits now: the loop's backoff. */
   retryDelay(): number {
     return backoffDelay(this.failures)
@@ -127,13 +134,13 @@ export class Link {
     return this.registrations.run(() => this.registerUntilSettled())
   }
 
-  /** A poll was answered `holder`, with the takeover: the link works. Whether the takeover changed. */
-  answered(takeover: boolean): boolean {
+  /** A poll was answered `holder`, with the takeover and the topic's link: the link works. Whether either changed. */
+  answered(takeover: boolean, topicUrl?: string): boolean {
     this.failures = 0
     this.registeredUnpolled = 0
     if (this.state === 'fresh') this.become('holding')
     this.ports.status.note('answered')
-    return this.takeoverIs(takeover)
+    return this.takeoverIs(takeover, topicUrl)
   }
 
   /**
@@ -230,13 +237,15 @@ export class Link {
     return true
   }
 
-  /** The bridge said whether the session is taken over; whether that changed what was known. */
-  private takeoverIs(takeover: boolean): boolean {
+  /** The bridge said whether the session is taken over, and where its topic is; whether that changed what was known. */
+  private takeoverIs(takeover: boolean, topicUrl: string | undefined): boolean {
     const changed = takeover !== this.shownTakeover
+    const moved = topicUrl !== this.shownTopic
     this.shownTakeover = takeover
-    this.ports.status.takeover(takeover)
+    this.shownTopic = topicUrl
+    this.ports.status.takeover(takeover, topicUrl)
     if (changed) this.ports.takeoverChanged(takeover)
-    return changed
+    return changed || moved
   }
 
   /** Whether a registration is still due: the mod may have been turned off, or replaced, while one was being made. */
@@ -285,7 +294,7 @@ export class Link {
     this.registeredUnpolled += 1
     this.ports.took(registration)
     this.ports.status.note('registered')
-    this.takeoverIs(answer.takeover)
+    this.takeoverIs(answer.takeover, answer.topicUrl)
   }
 
   private async registration(): Promise<Registration> {

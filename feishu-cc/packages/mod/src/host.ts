@@ -32,8 +32,11 @@ export interface Host {
   after(ms: number, fn: () => void): void
   /** The time, in ms since the epoch. */
   now(): number
-  /** Shows `text` under the prompt: whether the session is `takenOver`, or, with that left out, what went wrong. */
-  status(text: string, takenOver?: boolean): void
+  /**
+   * Shows `text` under the prompt: whether the session is `takenOver`, with the link of its topic, or, with both left
+   * out, what went wrong.
+   */
+  status(text: string, takenOver?: boolean, topicUrl?: string): void
   /** A line in Claude Code's debug log, for what went wrong where nobody sees it otherwise. */
   debug(text: string): void
   /** What the session is doing now, read fresh: whether a command may start is decided on it. */

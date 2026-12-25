@@ -171,3 +171,24 @@ test('a moment is said by its day: yesterday, today, tomorrow, the weekday withi
   )
   assert.equal(momentText(T + 8 * HOUR_MS, T), '明天 00:00')
 })
+
+test('/model and /effort sent alone are answered with what they take, a command each; not before the models are known, nor with an argument', async (t) => {
+  const w = await opened(t)
+  const choicesOf = async (text: string): Promise<string[] | undefined> => {
+    const came = await w.adapter('claude-code', { op: 'answer', sessionId: 's-1', text })
+    return (came as { readonly answer?: Answer }).answer?.choices?.map(({ command }) => command)
+  }
+  assert.equal(await choicesOf('/model'), undefined)
+  assert.deepEqual(await choicesOf('/effort'), [
+    '/effort auto',
+    '/effort low',
+    '/effort medium',
+    '/effort high',
+    '/effort xhigh',
+    '/effort max',
+  ])
+  await reports(w, { ...FIGURES, models: ['default', 'opus'] })
+  assert.deepEqual(await choicesOf('/Model'), ['/model default', '/model opus'])
+  assert.deepEqual((await answerTo(w, '/model'))?.slice(0, 2), ['切换模型', '现在：claude-opus-5-6[1m]'])
+  assert.equal(await choicesOf('/model opus'), undefined)
+})

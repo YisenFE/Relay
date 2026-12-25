@@ -3,7 +3,7 @@
 // is otherwise held in memory, by session, for up to POLL_HOLD_MS. Held polls are looked at again, in a transaction of
 // the core's, at the end of every transaction of the members (`Generation.change`): a registration, a leave, a `used`,
 // the check every 2 s; when the core says the commands the session may list changed (`agent.adapter`'s
-// `listableChanged`); and when a session's takeover changed (`takeover.changed`). Those that rule 4 now answers are
+// `listableChanged`); and when a session's takeover or topic changed (`takeover.changed`, `binding.changed`). Those that rule 4 now answers are
 // answered once that transaction committed. Past POLL_HOLD_MS a held poll is answered what it would be answered then;
 // on the release signal (the generation retired, or the bridge stopping), the same, worked out from this generation's
 // members in memory, outside any transaction, reporting nothing: never with an empty list of commands, which would have
@@ -14,9 +14,10 @@
 // been answered a poll or a registration for SILENT_MS. Time passing is seen by the check every 2 s.
 
 import { type Command, POLL_HOLD_MS, type PollRequest, pollRequest } from '@feishu-cc/mod/protocol'
-import { delivery, type EndpointRequest, type Holding, sessions, takeover } from '../../host/contract.ts'
+import { bindings, delivery, type EndpointRequest, type Holding, sessions, takeover } from '../../host/contract.ts'
+import { topicUrl } from '../../ui/card.ts'
 import { commandOf } from './commands.ts'
-import type { Generation } from './generation.ts'
+import type { ClaudeCodeCtx, Generation } from './generation.ts'
 import type { Members, Standing } from './members.ts'
 
 /** The path template of a poll (protocol `pollPath`). */
@@ -29,9 +30,19 @@ export const POLL_TEMPLATE = '/sessions/{id}/poll'
  */
 export const SILENT_MS = 10_000
 
+/** The holder's answer (`pollResponse`), which goes out as JSON. */
+type HolderAnswer = Readonly<{ kind: 'holder'; takeover: boolean; topicUrl?: string; commands: readonly Command[] }>
+
+/** What a holder shows of its session in the terminal: whether it is taken over, and the link of its topic. */
+export function shownOf(ctx: ClaudeCodeCtx, sessionId: string): Pick<HolderAnswer, 'takeover' | 'topicUrl'> {
+  const topic = ctx.use(bindings).get(sessionId)
+  const isTakenOver = ctx.use(takeover).get(sessionId)?.enabled === true
+  return { takeover: isTakenOver, ...(topic === undefined ? {} : { topicUrl: topicUrl(topic) }) }
+}
+
 /** A poll's answer as the protocol words it on the wire (`pollResponse`). */
 export type PollAnswer =
-  | { readonly kind: 'holder'; readonly takeover: boolean; readonly commands: readonly Command[] }
+  | HolderAnswer
   | { readonly kind: 'standby'; readonly takeover?: boolean; readonly holderPid?: number }
   | { readonly kind: 'register' }
   | { readonly kind: 'replaced' }
@@ -130,7 +141,7 @@ export class Polls {
     this.contacts.delete(instanceId)
   }
 
-  /** Looks at every held poll again, in a transaction of its own (`listableChanged`, `takeover.changed`). */
+  /** Looks at every held poll again, in a transaction of its own (`listableChanged`, `takeover.changed`, `binding.changed`). */
   recheck(): void {
     this.generation.change(() => undefined)
   }
@@ -194,31 +205,28 @@ export class Polls {
     }
   }
 
-  /** The holder's answer, when rule 4 gives it now: its role or takeover is not the bridge's, or a command is new. */
+  /** The holder's answer, when rule 4 gives it now: its role, takeover or topic is not the bridge's, or a command is new. */
   private holderIfReady(held: Held): PollAnswer | undefined {
     const { request } = held
     const answer = this.holder(held.sessionId)
-    if (held.due || request.role !== 'holder' || request.takeover !== answer.takeover) return answer
+    if (held.due || request.role !== 'holder') return answer
+    if (request.takeover !== answer.takeover || request.topicUrl !== answer.topicUrl) return answer
     return answer.commands.some((command) => !request.held.includes(command.id)) ? answer : undefined
   }
 
-  /** The holder's answer: the takeover, and the aborts queued, then the commands the core may list, in order. */
-  private holder(sessionId: string): PollAnswer & { readonly kind: 'holder' } {
+  /** The holder's answer: the takeover, the topic's link, and the aborts queued, then the commands the core may list, in order. */
+  private holder(sessionId: string): HolderAnswer {
     const { ctx } = this.generation.parts
     const listed = ctx.use(delivery).listable(sessionId).map(commandOf)
     const commands = [...this.generation.aborts.listable(sessionId), ...listed]
-    return { kind: 'holder', takeover: this.takenOver(sessionId), commands }
+    return { kind: 'holder', ...shownOf(ctx, sessionId), commands }
   }
 
   /** A standby's answer: the holder's pid and the takeover while there is a holder. */
   private standby(members: Judge, sessionId: string): PollAnswer {
     const holderPid = members.holderPid(sessionId)
     if (holderPid === undefined) return { kind: 'standby' }
-    return { kind: 'standby', holderPid, takeover: this.takenOver(sessionId) }
-  }
-
-  private takenOver(sessionId: string): boolean {
-    return this.generation.parts.ctx.use(takeover).get(sessionId)?.enabled === true
+    return { kind: 'standby', holderPid, takeover: shownOf(this.generation.parts.ctx, sessionId).takeover }
   }
 
   /** Its time is up: answered at the end of a transaction of its own. */

@@ -178,6 +178,10 @@ function mount(generation: Generation, followers: Followers, timer: LivenessTime
       followers.changed(sessionId, row)
       generation.polls.recheck()
     },
+    // The terminal links to the topic.
+    'binding.changed': () => {
+      generation.polls.recheck()
+    },
     dispose: () => {
       timer.stop()
       generation.stuck.stop()

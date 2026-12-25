@@ -98,7 +98,9 @@ function shownBy(messageId: string, card: Card): unknown {
 function topic(): string[] {
   return fakeService.side.posted.map(({ messageId, content }) => {
     if ('text' in content) return content.text
-    return 'file' in content ? `文件 ${content.file}` : readCard(shownBy(messageId, content.card))
+    // The button beside it has a test of its own.
+    const read = (card: unknown): string => readCard(card).replace('✻ Working…\n[中断]', '✻ Working…')
+    return 'file' in content ? `文件 ${content.file}` : read(shownBy(messageId, content.card))
   })
 }
 
@@ -187,6 +189,26 @@ test('"中断" on the header card ends the turn that runs, and says so when none
   })
   const late = await click('om_old', 'render.cancel', P1)
   assert.deepEqual(late, { toast: { type: 'warning', content: '这个回合已经结束' } }, 'the card of an earlier build')
+})
+
+test('the card of a turn that runs has "中断" beside "Working…", but not while Claude’s words are typed onto it, nor once it ended', async (t) => {
+  const held = await desk(t)
+  const { mod, until } = held
+  await running(held)
+  const labels = (): string[] =>
+    fakeService.side.posted.flatMap(({ messageId, content }) =>
+      'card' in content ? (readCard(shownBy(messageId, content.card)).match(/\[中断\]/g) ?? []) : [],
+    )
+  await until(() => labels().length === 1)
+  await mod({ kind: 'text', turnId: 't-1', text: '看完了，' })
+  await until(() => topic()[0]?.includes('看完了') === true)
+  assert.deepEqual(labels(), [], 'Feishu takes few presses on a card that is written without a pause')
+  await mod(
+    { kind: 'turn.complete', turnId: 't-1', reason: 'aborted' },
+    { kind: 'activity', activity: { status: 'idle' } },
+  )
+  await until(() => topic()[0]?.endsWith('⎿ Interrupted') === true)
+  assert.deepEqual(labels(), [])
 })
 
 test('"完整记录" sends the turn it names as a file, or with a session alone the whole session; "详情" of an earlier build does the same', async (t) => {
@@ -834,7 +856,7 @@ test('a session forgotten is shown no further, and its records go', async (t) =>
   assert.equal(fakeService.taken.length, calls)
 })
 
-test('beside the takeover plugin: a new session gets its topic at its first turn, the turn is drawn in it from its beginning, and "完整记录" on the opening note sends the session', async (t) => {
+test('beside the takeover plugin: a new session gets its topic at its first turn, the turn is drawn in it from its beginning, and "完整记录" on the header card sends the session', async (t) => {
   fakeService.reset()
   const root = join(scratch(t, ''), 'p')
   mkdirSync(root)
@@ -858,9 +880,9 @@ test('beside the takeover plugin: a new session gets its topic at its first turn
   }
   const cards = topic().filter((shown) => shown.includes('第一句话') && shown.includes('好的。'))
   assert.equal(cards.length, 1, topic().join('\n=====\n'))
-  const note = messageOf('[完整记录]')
-  assert.notEqual(note, messageOf('第一句话'), 'the opening note comes first')
-  await click(note, 'render.record', { sessionId: 's-1' })
+  assert.notEqual(messageOf('最近一次回答的开头'), messageOf('第一句话'), 'the opening note comes first')
+  const head = w.via().bindings.get('s-1')?.rootMessageId ?? ''
+  await click(head, 'render.record', { sessionId: 's-1' })
   for (let tries = 0; tries < 200 && !topic().some((shown) => shown.startsWith('文件')); tries += 1) await sleep(5)
   assert.match(String(topic().at(-1)), /^文件/)
 })

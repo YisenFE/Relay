@@ -341,6 +341,12 @@ declare module 'claude-code' {
     readonly immediate?: true
   }
 
+  /** A row of the settings menu; `options`, the values a choice takes. */
+  export interface ConfigRow {
+    readonly key: string
+    readonly options?: readonly string[]
+  }
+
   export interface FsEntry {
     readonly name: string
   }
@@ -392,6 +398,14 @@ declare module 'claude-code' {
     readonly command: {
       readonly run: (input: { readonly command: string; readonly args?: string }) => Promise<CommandRunResult>
       readonly register: (spec: CommandSpec) => Promise<{ readonly command: string }>
+    }
+    /** The settings menu's rows (`/config`). */
+    readonly config: {
+      readonly list: () => Promise<readonly ConfigRow[]>
+    }
+    /** This process's environment, which its hook commands inherit. */
+    readonly env: {
+      readonly set: (name: string, value: string | undefined) => Promise<unknown>
     }
     readonly turn: {
       readonly abort: (input: { readonly turnId: string }) => Promise<void>

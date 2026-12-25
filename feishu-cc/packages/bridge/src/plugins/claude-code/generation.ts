@@ -11,6 +11,7 @@
 import type { PluginCtx } from '@excitedjs/dreamux-kernel'
 import type { Figures } from '@feishu-cc/mod/protocol'
 import {
+  bindings,
   type Clock,
   delivery,
   type FactoryInput,
@@ -31,7 +32,7 @@ import { Stuck } from './stuck.ts'
 import { Unregistered } from './unregistered.ts'
 
 /** The core's services the plugin reaches. */
-export const DEPS = [transaction, sessions, delivery, takeover, sync, inbound] as const
+export const DEPS = [transaction, sessions, delivery, takeover, sync, inbound, bindings] as const
 
 /** The `ctx` the plugin's handlers reach the core through. */
 export type ClaudeCodeCtx = PluginCtx<readonly [], typeof DEPS, readonly []>

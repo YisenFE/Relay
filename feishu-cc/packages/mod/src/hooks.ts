@@ -106,6 +106,8 @@ async function start({ config, load }: Wiring, $: EngineInterface, cwd: string):
   if (instance === undefined) return undefined
   const { name, description, argumentHint } = FEISHU_COMMAND
   await $.command.register({ name, description, argumentHint, immediate: true })
+  // A load that ended as it switched the model left it set.
+  await $.env.set('FEISHU_CC_MODEL_SWITCH', undefined)
   return instance
 }
 
@@ -399,10 +401,40 @@ async function sessionIdOf($: EngineInterface): Promise<string | undefined> {
   }
 }
 
+/**
+ * Runs `/name args` sent from Feishu. Claude Code asks in the terminal whether to switch the model while the
+ * conversation is cached, where nobody sent from Feishu can answer: this switch the person asked for by name, so the
+ * mod's `PreModelSwitch` command (hooks/hooks.json) allows it, which it knows by FEISHU_CC_MODEL_SWITCH. One typed in
+ * the terminal is asked about as ever (measured, 2.1.358).
+ */
+async function ranFromFeishu($: EngineInterface, name: string, args: string): Promise<string | undefined> {
+  if (name !== 'model') return (await $.command.run({ command: name, args })).text
+  await $.env.set('FEISHU_CC_MODEL_SWITCH', '1')
+  try {
+    return (await $.command.run({ command: name, args })).text
+  } finally {
+    await $.env.set('FEISHU_CC_MODEL_SWITCH', undefined)
+  }
+}
+
+/** The names `/model` takes, as Claude Code's settings menu lists them; undefined when it cannot say. */
+async function modelsOf($: EngineInterface): Promise<readonly string[] | undefined> {
+  try {
+    return (await $.config.list()).find(({ key }) => key === 'model')?.options
+  } catch {
+    return undefined
+  }
+}
+
 /** What Claude Code counts of the session (`$.session.usage()`, which asks nobody); undefined when it cannot say. */
 async function measuredOf($: EngineInterface): Promise<Measured | undefined> {
   try {
-    const [usage, model, mode] = await Promise.all([$.session.usage(), $.session.model(), modeOf($)])
+    const [usage, model, mode, models] = await Promise.all([
+      $.session.usage(),
+      $.session.model(),
+      modeOf($),
+      modelsOf($),
+    ])
     const { window, tokens, percent } = usage.context
     return {
       model,
@@ -411,6 +443,7 @@ async function measuredOf($: EngineInterface): Promise<Measured | undefined> {
       rateLimits: usage.rateLimits,
       ...(usage.cost === undefined ? {} : { costUsd: usage.cost.usd }),
       startedAt: usage.startedAt,
+      ...(models === undefined ? {} : { models: [...models] }),
     }
   } catch (error) {
     $.ui.log(`feishu-cc: the session's figures cannot be read: ${messageOf(error)}`, { to: 'debug' })
@@ -442,9 +475,10 @@ export function hostOf($: EngineInterface): Host {
     },
     now: () => Date.now(),
     // Claude Code draws `$.ui.status` as a warning whatever it says: only what went wrong goes there.
-    status: (text, takenOver) => {
+    status: (text, takenOver, topicUrl) => {
       $.ui.status(takenOver === undefined ? text : undefined)
-      const mark = takenOver === undefined ? null : { text, takenOver }
+      const link = topicUrl === undefined ? {} : { topicUrl }
+      const mark = takenOver === undefined ? null : { text, takenOver, ...link }
       $.state.set(MARK, mark).catch((error: unknown) => {
         $.ui.log(`feishu-cc: the status line stays as it was: ${messageOf(error)}`, { to: 'debug' })
       })
@@ -457,7 +491,7 @@ export function hostOf($: EngineInterface): Host {
     transcriptPath: async () => (await $.session.info()).transcriptPath,
     measured: () => measuredOf($),
     submit: async (text) => submitOutcome(await $.prompt.submit({ text: promptText(text), asUser: true })),
-    runCommand: async (name, args) => (await $.command.run({ command: name, args })).text,
+    runCommand: (name, args) => ranFromFeishu($, name, args),
     abortTurn: (turnId) => $.turn.abort({ turnId }),
     kept: async () => (await $.state.get(KEPT)).value,
     keep: async (value) => {

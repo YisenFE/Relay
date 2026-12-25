@@ -18,12 +18,12 @@ import manifest from '../../../package.json' with { type: 'json' }
 import { feishu, feishuConnection, feishuRecalled } from '../feishu/contract.ts'
 import { answered } from './answer.ts'
 import { press } from './buttons.ts'
-import { ACTIONS } from './cards.ts'
+import { ACTIONS, CHOOSE } from './cards.ts'
+import { choose } from './choose.ts'
 import { unsupported } from './contract.ts'
 import { Notices } from './notices.ts'
 import { rewritten } from './rewrite.ts'
 import { ShownCards } from './shown.ts'
-import { stopped } from './stop.ts'
 
 /** The `inbound` plugin, versioned as the bridge is. */
 export function createInbound({ config, clock, current, log, store }: FactoryInput<'security'>) {
@@ -54,7 +54,7 @@ export function createInbound({ config, clock, current, log, store }: FactoryInp
         'inbound.veto': async (draft, context) => {
           const row = core.inbound.get(context.key)
           const why = row === undefined ? undefined : unsupported(row)
-          return why ?? (await stopped(draft, context, core)) ?? answered(draft, context, core)
+          return why ?? answered(draft, context, core)
         },
         'inbound.state': ({ key, sessionId }) => {
           notices.ask(key)
@@ -72,6 +72,7 @@ export function createInbound({ config, clock, current, log, store }: FactoryInp
         'card.action': {
           [ACTIONS.resend]: (action: CardAction) => press(parts, 'resend', action),
           [ACTIONS.discard]: (action: CardAction) => press(parts, 'discard', action),
+          [CHOOSE]: (action: CardAction) => choose({ log, clock, ...more, ...core }, action),
           [ACTIONS.takeover]: (action: CardAction) => press(parts, 'takeover', action),
         },
         taps: (tap) => [

@@ -23,7 +23,7 @@ test("the refusals are spec §7.5's words: /resume's, the dialog's, and the case
     RESUME_REFUSAL,
     '/resume 会让终端换到另一个会话，飞书里不支持。要继续那个会话，请到它的话题里发消息；要让这个终端切过去，请在电脑上操作',
   )
-  assert.equal(DIALOG_REFUSAL, '这个命令不带参数会在终端打开选择框，请带上参数再发，比如 /model sonnet')
+  assert.equal(DIALOG_REFUSAL, '还不知道这个会话能选哪些，请把要换成的一起发，比如 /model sonnet')
   assert.equal(caseRefusal('clear'), 'Claude Code 的命令区分大小写，请发 /clear')
 })
 
@@ -44,11 +44,13 @@ test('/resume is refused from Feishu with or without arguments, and /continue, i
   assert.deepEqual(RESUME_ALIASES, ['continue'], 'the aliases this test covers')
 })
 
-test('/model without arguments is refused, as it would open a dialog in the terminal; with arguments it goes, moving nothing', () => {
+test('/model or /effort without arguments is refused, as it would open a dialog in the terminal; with arguments it goes, moving nothing', () => {
   assert.deepEqual(classified('/model'), { refuse: DIALOG_REFUSAL })
   assert.deepEqual(classified('/model   '), { refuse: DIALOG_REFUSAL })
   assert.deepEqual(classified('/model sonnet'), { movesSession: false })
-  assert.deepEqual(DIALOG_WITHOUT_ARGUMENTS, ['model'], 'the list this test covers')
+  assert.deepEqual(classified('/effort'), { refuse: DIALOG_REFUSAL })
+  assert.deepEqual(classified('/effort high'), { movesSession: false })
+  assert.deepEqual(DIALOG_WITHOUT_ARGUMENTS, ['model', 'effort'], 'the list this test covers')
 })
 
 test('/clear, its aliases /reset and /new, and /branch move the session, with arguments or without', () => {

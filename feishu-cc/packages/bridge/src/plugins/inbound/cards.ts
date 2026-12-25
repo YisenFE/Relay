@@ -8,6 +8,7 @@ import {
   button,
   card,
   type Element,
+  listed,
   markdown,
   note,
   plain,
@@ -25,14 +26,20 @@ export const ACTIONS: Readonly<Record<Press, string>> = {
   takeover: 'inbound.takeover',
 }
 
+/** The action of a choice's button (`Answer.choices`), whose click carries the session and the command to send. */
+export const CHOOSE = 'inbound.choose'
+
 const LABELS: Readonly<Record<Press, string>> = { resend: '重新发送', discard: '不发了', takeover: '接管并发送' }
+
+/** How much of a message the card of its wait quotes: a line beside the button on a phone. */
+const GLANCED = 18
 
 /** How much of a message its card quotes. */
 const QUOTED = 60
 
 /** What `message` said, quoted; what it carried, when it said nothing. */
-export function quote({ text, attachments }: Pick<Inbound, 'text' | 'attachments'>): string {
-  const said = brief(text, QUOTED)
+export function quote({ text, attachments }: Pick<Inbound, 'text' | 'attachments'>, length = QUOTED): string {
+  const said = brief(text, length)
   if (said !== '') return `「${said}」`
   return attachments.length === 0 ? '「一条没有文字的消息」' : '「图片或文件」'
 }
@@ -57,9 +64,15 @@ export function noticeCard(message: Inbound): Card {
   })
 }
 
-/** The small card under a message that waits, `line` saying what for. */
+/**
+ * The small card under a message that waits: what for (`line`) and which message, and beside them the button that
+ * takes the message back.
+ */
 export function waitingCard(message: Inbound, line: string): Card {
-  return card([markdown(plain(line)), note(plain(quote(message))), ...buttons(message)], { summary: line })
+  const { key, attempt } = message
+  const said = `${plain(line)}\n<font color='grey'>${plain(quote(message, GLANCED))}</font>`
+  const cancel = button('取消发送', ACTIONS.discard, { key, attempt })
+  return card([listed({ ...markdown(said), text_size: 'notation' }, [cancel])], { summary: line })
 }
 
 /** How much of what a slash command printed its card shows, in characters. */
@@ -92,13 +105,24 @@ function printedCard(message: Inbound, text: string): Card {
   return card([note(plain(quote(message))), markdown(block)], { summary })
 }
 
-/** What a command answered without the terminal shows (answer.ts): a fact a line, and of when they are. */
-export function answerCard({ title, facts, note: when }: Answer): Card {
+/** What a command of `sessionId` answered without the terminal shows (answer.ts): a fact a line, its choices, a note. */
+export function answerCard({ title, facts, note: when, choices = [] }: Answer, sessionId: string): Card {
   const lines = facts.map(({ label, value }) => `**${plain(label)}**：${plain(value)}`)
-  return card([...(lines.length === 0 ? [] : [markdown(lines.join('\n'))]), note(plain(when))], {
+  const made = choices.map(({ label, command }) => button(label, CHOOSE, { sessionId, command }))
+  const elements = [
+    ...(lines.length === 0 ? [] : [markdown(lines.join('\n'))]),
+    ...(made.length === 0 ? [] : [side(...made)]),
+    note(plain(when)),
+  ]
+  return card(elements, {
     title,
     summary: `${title}：${facts[0]?.value ?? when}`,
   })
+}
+
+/** A choice once it was made: the command that was sent for it. */
+export function chosenCard(command: string): Card {
+  return card([note(`已选：${plain(command)}`)], { summary: command })
 }
 
 /** A line about `message` with nothing left to press but the way to the topic `topic`, when it is there. */

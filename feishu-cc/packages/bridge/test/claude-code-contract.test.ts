@@ -62,6 +62,7 @@ import type { Stated } from './fixtures/reached.ts'
 import { transcripts } from './fixtures/transcript-files.ts'
 import type { Via } from './fixtures/wired.ts'
 import { FakeClock, post, until } from './helpers.ts'
+import { TopicLinks } from './topic-link.ts'
 
 /**
  * Where a message's attempt stands, in the contract's neutral words: listed to the session's holder (queued, and not
@@ -448,10 +449,15 @@ const REAL: Side = { name: 'the real bridge', real: true, start: startReal }
 
 const SIDES: readonly Side[] = [REFERENCE, REAL]
 
+const linksOf = new WeakMap<Run, TopicLinks>()
+
+/** The answer to `body` sent to `path`, the topic's link left out (topic-link.ts). */
 async function call(run: Run, path: string, body: unknown): Promise<unknown> {
-  const answer = await run.request(path, JSON.stringify(body))
+  const links = linksOf.get(run) ?? new TopicLinks()
+  linksOf.set(run, links)
+  const answer = await run.request(path, JSON.stringify(links.asked(path, body)))
   assert.equal(answer.status, 200, answer.text)
-  return JSON.parse(answer.text)
+  return links.told(path, body, JSON.parse(answer.text))
 }
 
 interface Registering {
@@ -1131,14 +1137,15 @@ for (const side of SIDES) {
         await run.queue('s-1', slash('c-1', 'resume', '')),
         await run.queue('s-1', slash('c-2', 'resume', 's-9')),
         await run.queue('s-1', slash('c-3', 'model', ' ')),
+        await run.queue('s-1', slash('c-7', 'effort', '')),
         await run.queue('s-1', slash('c-4', 'model', 'opus')),
         await run.queue('s-1', slash('c-5', 'clear', '')),
         await run.queue('s-1', slash('c-6', 'branch', '')),
       ]
-      assert.deepEqual(queued, [false, false, false, true, true, true])
+      assert.deepEqual(queued, [false, false, false, false, true, true, true])
       assert.deepEqual(
-        ['c-1', 'c-2', 'c-3', 'c-4'].map((key) => run.state(run.attempt(key, 1))),
-        ['rejected', 'rejected', 'rejected', 'listed'],
+        ['c-1', 'c-2', 'c-3', 'c-7', 'c-4'].map((key) => run.state(run.attempt(key, 1))),
+        ['rejected', 'rejected', 'rejected', 'rejected', 'listed'],
       )
     })
 

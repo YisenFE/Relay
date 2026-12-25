@@ -48,11 +48,15 @@ export interface Topic {
   readonly threadId: string
 }
 
-/** A button that opens the topic in Feishu, by the link Feishu itself gives a message of a topic. */
-export function topicButton(text: string, { chatId, threadId }: Topic, style: ButtonStyle = 'default'): Element {
+/** The link that opens the topic in Feishu, as Feishu itself gives it for a message of a topic. */
+export function topicUrl({ chatId, threadId }: Topic): string {
   const query = new URLSearchParams({ open_chat_id: chatId, open_thread_id: threadId })
-  const url = `https://applink.feishu.cn/client/thread/open?${query.toString()}`
-  return { tag: 'button', type: style, text: { tag: 'plain_text', content: text }, behaviors: openUrl(url) }
+  return `https://applink.feishu.cn/client/thread/open?${query.toString()}`
+}
+
+/** A button that opens the topic in Feishu. */
+export function topicButton(text: string, topic: Topic, style: ButtonStyle = 'default'): Element {
+  return { tag: 'button', type: style, text: { tag: 'plain_text', content: text }, behaviors: openUrl(topicUrl(topic)) }
 }
 
 function openUrl(url: string): Element[] {

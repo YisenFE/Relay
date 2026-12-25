@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { failureText, markedLine, nextTrouble, STATUS, statusLine } from '../src/status.ts'
+import { failureText, markedLine, nextTrouble, STATUS, StatusLine, statusLine } from '../src/status.ts'
 
 test('a process the bridge cannot read, and a newest load shut out, each say so at once, over the takeover', () => {
   assert.equal(statusLine(nextTrouble(undefined, 'unverified'), true), STATUS.unverified)
@@ -23,4 +23,27 @@ test('/feishu answered by none of the bridge says what stood in the way', () => 
   assert.equal(failureText('unreachable', 'x'), STATUS.bridgeDown)
   assert.equal(failureText('refused', 'it broke'), `${STATUS.bridgeFaulty}：it broke`)
   assert.equal(failureText('incompatible', 'x'), STATUS.reinstall)
+})
+
+test('taken over, the mark opens the topic in Feishu and says so; an address that is not of the web is left out', () => {
+  const url = 'https://applink.feishu.cn/client/thread/open?open_chat_id=oc_1&open_thread_id=omt_1'
+  const drawn = markedLine({ text: '飞书已接管', takenOver: true, topicUrl: url }, null, 5)
+  assert.ok(drawn.includes(`\u001B]8;;${url}\u001B\\飞书已接管 · 打开话题 ↗\u001B]8;;\u001B\\`), JSON.stringify(drawn))
+  for (const bad of ['javascript:alert(1)', 'https://a\u001B\\b', 'https://a b'])
+    assert.ok(!markedLine({ text: '飞书已接管', takenOver: true, topicUrl: bad }, null, 5).includes('\u001B]8'), bad)
+  assert.equal(markedLine({ text: '飞书未接管', takenOver: false, topicUrl: url }, null, 5), '○ 飞书未接管')
+})
+
+test('the status line is drawn again when only the link of the topic changed; trouble shows without it', () => {
+  const drawn: unknown[] = []
+  const line = new StatusLine((...all) => drawn.push(all))
+  line.takeover(true)
+  line.takeover(true, 'https://a/1')
+  line.takeover(true, 'https://a/1')
+  line.takeover(false, 'https://a/1')
+  assert.deepEqual(drawn, [
+    [STATUS.takenOver, true, undefined],
+    [STATUS.takenOver, true, 'https://a/1'],
+    [STATUS.notTakenOver, false, undefined],
+  ])
 })

@@ -5,7 +5,7 @@
 declare module 'claude-code' {
   interface PluginState {
     'feishu-cc': {
-      mark: { text: string; takenOver: boolean } | null
+      mark: { text: string; takenOver: boolean; topicUrl?: string } | null
       kept: { sessionId: string; pid: number; usedAt: number; useSeq: number; loadSeq: number; observedAt?: number }
     }
   }

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HELLO_PATH, PROTOCOL_VERSION } from '@feishu-cc/mod/protocol'
 import manifest from '../package.json' with { type: 'json' }
-import { delivery, inbound, sessions, sync, takeover, transaction, type Store } from '../src/host/contract.ts'
+import { bindings, delivery, inbound, sessions, sync, takeover, transaction, type Store } from '../src/host/contract.ts'
 import { adapt } from '../src/plugins/claude-code/adapter.ts'
 import { type Generation, launchKey, MEMBERS_KEY } from '../src/plugins/claude-code/generation.ts'
 import { plugin } from '../src/plugins/claude-code/index.ts'
@@ -47,7 +47,7 @@ test("index.ts makes the plugin on its real ports, without activating it: named 
   assert.deepEqual(plugin.sections, ['claude'])
   assert.deepEqual([made.name, made.version], ['claude-code', manifest.version])
   assert.ok('deps' in made && 'setup' in made)
-  assert.deepEqual(made.deps, [transaction, sessions, delivery, takeover, sync, inbound])
+  assert.deepEqual(made.deps, [transaction, sessions, delivery, takeover, sync, inbound, bindings])
 })
 
 test('the plugin on its real ports reads real processes: the test process registers and holds; a pid with no process is unverified', async (t) => {
@@ -84,6 +84,7 @@ test('the host knows the plugin as the adapter of claude-code: its handlers hang
       ['local.endpoint', '/sessions/{id}/events', 'root'],
       ['local.endpoint', '/terminal-command', 'root'],
       ['takeover.changed', undefined, 'root'],
+      ['binding.changed', undefined, 'root'],
       ['session.registered', undefined, 'root'],
       ['session.state', undefined, 'root'],
     ].sort((a, b) => String(a).localeCompare(String(b))),

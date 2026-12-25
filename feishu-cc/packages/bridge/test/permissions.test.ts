@@ -93,7 +93,9 @@ test('a permission shows the tool, what it does and where; allowed in Feishu, th
   const card = await w.card(1)
   assert.equal(w.shows(card).title, '等你授权')
   assert.equal(w.shows(card).text, '**Bash**\nrm -r build\n目录：/work/project')
-  assert.equal((await w.presses(card, '允许')).card?.text, '**Bash**\nrm -r build\n目录：/work/project\n已在飞书允许')
+  const { card: allowed } = await w.presses(card, '允许')
+  assert.equal(allowed?.text, '**Bash**\nrm -r build\n目录：/work/project\n已在飞书允许')
+  assert.equal(allowed.title, '授权：已在飞书允许')
   assert.deepEqual(await hook.ended, [{ behavior: 'allow' }])
 })
 
@@ -107,7 +109,8 @@ test('refused in Feishu, with why or without, Claude is told; what a file is to 
   const first = w.hook(write)
   const card = await w.card(1)
   assert.match(w.shows(card).text, /\/work\/a.txt\n行+…\n（共 5000 个字符，全文请到终端里看）/)
-  await w.presses(card, '拒绝', { note: '先别写' })
+  const refused = await w.presses(card, '拒绝', { note: '先别写' })
+  assert.equal(refused.card?.title, '授权：已在飞书拒绝', 'why stands below')
   assert.deepEqual(await first.ended, [{ behavior: 'deny', message: '用户拒绝了这次操作：先别写' }])
   const second = w.hook({
     ...BASH,

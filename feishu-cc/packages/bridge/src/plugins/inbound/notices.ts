@@ -18,8 +18,8 @@ import {
 import type { Card, FeishuService } from '../feishu/contract.ts'
 import { ANSWERED } from './answer.ts'
 import { answerCard, lineCard, noticeCard, resultCard, waitingCard } from './cards.ts'
+import { CHOICE } from './choose.ts'
 import { became, ranSilently } from './command.ts'
-import { STOPPED } from './stop.ts'
 import { awaitsPick, sentOffline } from './contract.ts'
 import { type Shown, ShownCards, stands } from './shown.ts'
 import { personWait, WAITING, waits } from './words.ts'
@@ -237,15 +237,12 @@ export class Notices {
 
   /**
    * Tells the person that `row` did not run, or may not have. One the person took back themselves before it had a card
-   * is only recorded as told: they know. A "停" that interrupted a turn gets a mark: the turn shows the rest. A command
-   * answered without the terminal gets its answer.
+   * is only recorded as told: they know. A command answered without the terminal gets its answer.
    */
   private async notify(row: Inbound): Promise<void> {
     if (isVetoed(row, ANSWERED)) return this.answer(row)
     const { inbound, log } = this.parts
-    const hasStopped = isVetoed(row, STOPPED)
-    if (hasStopped) await this.mark(row.key, 'OK')
-    if (hasStopped || row.state === 'discarded') {
+    if (row.state === 'discarded') {
       inbound.setNotice(row, row.key)
       return
     }
@@ -267,7 +264,7 @@ export class Notices {
       inbound.setNotice(row, row.key)
       return
     }
-    const cardId = answer === undefined ? undefined : await this.post(row, answerCard(answer))
+    const cardId = answer === undefined ? undefined : await this.post(row, answerCard(answer, row.sessionId))
     if (cardId !== undefined) inbound.setNotice(row, cardId)
   }
 
@@ -341,11 +338,11 @@ export class Notices {
     return user === undefined ? undefined : (await feishu.send({ user }, { card })).messageId
   }
 
-  /** Marks the message `key`, as waiting unless `emoji` says else; null when Feishu does not take it, which the card makes up for. */
-  private async mark(key: string, emoji = MARK): Promise<string | null> {
-    if (key.startsWith('spawn:')) return null
+  /** Marks the message `key` as waiting; null when it is no message of Feishu's, or Feishu does not take it, which the card makes up for. */
+  private async mark(key: string): Promise<string | null> {
+    if (key.startsWith('spawn:') || key.startsWith(CHOICE)) return null
     try {
-      return await this.parts.feishu.react(key, emoji)
+      return await this.parts.feishu.react(key, MARK)
     } catch (error) {
       this.parts.log.write('info', 'notice.no-mark', { error, detail: { key } })
       return null

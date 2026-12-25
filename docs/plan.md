@@ -8,17 +8,18 @@
 
 新会话从这里开始。先后按「不定下来会卡住多少后面的事」排，一次聊一件。聊定的写进对应的文档，再从这里删掉。
 
-### 先动手：装上新版 feishu-cc
+### 先动手：再装一次 feishu-cc
 
-用户 2026-12-24 提的几条已经做好，还没装上：会话显示名字、列表翻页、直接跳进话题、新建会话的卡片原地变、圆点按状态上色。手头没有会话在跑的时候，在终端执行，不用带参数，开着的会话不用重开：
+2026-12-24 那一版已经装上了（12-25 零点 57 分）。12-25 又做完反馈文档第二波的第 10 到 18 条（要选样子的两条除外），做了什么在 `feishu-cc/docs/requirements.md` 第 7 节同日一段。装法不变：
 
 ```
 ~/Developer/personal/Relay-worktrees/installed/feishu-cc/packages/bridge/src/cli/feishu-cc.ts install
 ```
 
-- **装完试两件**，只有用户试得了：在电脑和手机上各点一次「去它的话题」，看能不能直接跳进去；从飞书新建一次会话，看填表的那张卡片会不会原地变成会话的卡片。
-- **出错**就把输出贴给会话。从旧位置换到新位置，开机启动项那一步没有真跑过。想先退回去，跑旧的那份：`~/Developer/personal/simples/feishu-cc/packages/bridge/src/cli/feishu-cc.ts install`。
-- **装没装上**，看 `ls -l ~/.local/bin/feishu-cc` 指到哪：指到 `Relay-worktrees/installed` 就是装上了。2026-12-25 零点看，还指着 `simples`。
+- **开着的会话会自己换上新插件**。这次改了桥接程序和插件之间的协议，换上之前，终端底下会提示版本不一致；一直提示就重开那个会话。
+- **只有用户试得了**：点终端底下的「飞书已接管 · 打开话题」，看能不能进那个话题。
+- **等用户选样子**：过程卡片上的黑点换哪种浅色，过程文字要不要小一号。效果图在他和机器人的单聊里，话题「效果图：黑点和过程文字」。选了才做。
+- **装没装上**，看 `ls -l ~/.local/bin/feishu-cc` 指到的那份在哪个提交：`git -C ~/Developer/personal/Relay-worktrees/installed log -1`。
 
 ### 1. 「叫号机」在试用（2026-12-25 到 2027-01-01）
 
@@ -70,7 +71,7 @@
 
 用户把问题记在一份飞书文档里，链接和读法在项目记忆 `feishu-cc-feedback-doc`。2026-12-25 零点读过，里面的都做完了，随新版一起装上。
 
-**还没改的一个**（用户 2026-12-25 碰到）：在飞书里发 `/model`，feishu-cc 回「请带上参数再发，比如 /model sonnet」；照着发，终端弹出「Switch model?」确认框，之后飞书里发什么都不执行，只能到电脑上关。Claude Code 2.1.358 在对话已有缓存时换模型就会问这一句，从程序里关不掉（`feishu-cc/docs/spec.md` §7.5）。建议：飞书里带参数的 `/model` 也拦下来，说明要到电脑上换；提示语 `DIALOG_REFUSAL`（`feishu-cc/packages/bridge/src/plugins/claude-code/classify.ts`）不再拿它举例。
+**已改**（用户 2026-12-25 碰到）：在飞书里发带参数的 `/model`，终端会再弹「Switch model?」确认框，之后飞书里发什么都不执行。现在飞书发来的不再问，不带参数的在飞书里出按钮选；做法在 `feishu-cc/docs/spec.md` §7.5。这里原来的建议是「也拦下来」，后来找到了 Claude Code 官方的钩子 `PreModelSwitch`，不用拦。
 
 还没在真的环境里试过的，汇总在 `feishu-cc/docs/research/m8-m11-acceptance.md` 最后一节。动手试之前先看它末尾那条：用户装着的那份在跑的时候，不要用同一个飞书应用再起一个。
 

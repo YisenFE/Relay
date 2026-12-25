@@ -1,7 +1,9 @@
 // The slash commands that only show something of the session, `/status`, `/usage`, `/cost` and `/context`, answered in
 // Feishu (the `answer` op, spec §7.5): in the terminal each opens a screen that nobody in Feishu can read or close. What
 // Claude Code counts is what the mod last reported (`figures`, protocol.ts), kept in the plugin's store, so that a
-// session whose terminal is closed still answers; the rest is what the core knows now.
+// session whose terminal is closed still answers; the rest is what the core knows now. So are `/model` and `/effort`
+// sent without what to change to, which open a choice in the terminal: here each choice is a button that sends the
+// command whole.
 
 import type { Figures } from '@feishu-cc/mod/protocol'
 import {
@@ -33,6 +35,14 @@ interface Page {
   readonly facts: (known: Known) => readonly Fact[]
 }
 
+/** A command that takes one of a few words. */
+interface Choice {
+  readonly title: string
+  /** The words it takes; none while that is not known. */
+  readonly words: (figures: Figures | undefined) => readonly string[]
+  readonly facts: (figures: Figures | undefined) => readonly Fact[]
+}
+
 const USAGE: Page = { title: '用量', facts: usageFacts }
 
 /** The commands answered here, by their names in lower case. */
@@ -42,6 +52,23 @@ const PAGES: ReadonlyMap<string, Page> = new Map([
   ['cost', USAGE],
   ['context', { title: '上下文', facts: contextFacts }],
 ])
+
+/** The commands that open a choice in the terminal when they are sent alone (DIALOG_WITHOUT_ARGUMENTS). */
+const CHOICES: ReadonlyMap<string, Choice> = new Map<string, Choice>([
+  [
+    'model',
+    {
+      title: '切换模型',
+      words: modelsOf,
+      facts: modelNow,
+    },
+  ],
+  // Of `/effort`'s own usage (2.1.358).
+  ['effort', { title: '思考强度', words: () => ['auto', 'low', 'medium', 'high', 'xhigh', 'max'], facts: () => [] }],
+])
+
+/** Claude Code saves either as the person's default, wherever it is sent from. */
+const SAVED = '点一个就切换，也会成为以后新会话的默认，和在终端里选一样'
 
 /** Claude Code's permission modes, in words; another is shown as it calls it. */
 const MODES: ReadonlyMap<string, string> = new Map([
@@ -60,16 +87,34 @@ const LIMITS: ReadonlyMap<string, string> = new Map([
   ['spend_limit', '消费上限'],
 ])
 
-/** Answers one of PAGES, in any case and with no arguments; `true`, no answer, for any other command. */
+/** Answers one of PAGES or CHOICES, in any case and with no arguments; `true`, no answer, for any other command. */
 export function answer(generation: Generation, { sessionId, text }: AnswerRequest): AdapterAnswer {
   const { name, args } = slashCommand(text)
-  const page = args === '' ? PAGES.get(name.toLowerCase()) : undefined
+  if (args !== '') return true
+  const command = name.toLowerCase()
+  const choice = CHOICES.get(command)
+  if (choice !== undefined) return choiceOf(command, choice, generation.figures(sessionId))
+  const page = PAGES.get(command)
   const { ctx, clock } = generation.parts
   const session = ctx.use(sessions).get(sessionId)
   if (page === undefined || session === undefined) return true
   const takenOver = ctx.use(takeover).get(sessionId)?.enabled === true
   const known = { session, takenOver, figures: generation.figures(sessionId), now: clock.now() }
   return { answer: { title: page.title, facts: page.facts(known), note: noteOf(known) } }
+}
+
+function modelsOf(figures: Figures | undefined): readonly string[] {
+  return figures?.models ?? []
+}
+
+function modelNow(figures: Figures | undefined): readonly Fact[] {
+  return figures === undefined ? [] : [{ label: '现在', value: figures.model }]
+}
+
+/** `choice` to make in Feishu; no answer while its words are not known, and then the command is refused (classify.ts). */
+function choiceOf(command: string, { title, words, facts }: Choice, figures: Figures | undefined): AdapterAnswer {
+  const choices = words(figures).map((word) => ({ label: word, command: `/${command} ${word}` }))
+  return choices.length === 0 || { answer: { title, facts: facts(figures), note: SAVED, choices } }
 }
 
 /** Of when the figures are, or that there are none yet. */

@@ -28,6 +28,7 @@ import { reached, type Stated } from './fixtures/reached.ts'
 import { transcripts } from './fixtures/transcript-files.ts'
 import type { Via } from './fixtures/wired.ts'
 import { APP_ID, Exits, FakeClock, fakeEvents, logLines, polled, post, scratch, standIn, stopAtEnd } from './helpers.ts'
+import { TopicLinks } from './topic-link.ts'
 
 /** The plugin root of the `claude-code` fixture and `reach`. */
 export const ROOT = fileURLToPath(new URL('fixtures/claude-code-plugins/', import.meta.url))
@@ -165,11 +166,12 @@ export function world(t: TestContext, settings: Settings = {}, roots: readonly s
     const reply = await post(socket, path, MOD_TOKEN, 'POST', JSON.stringify(body))
     return { status: reply.status, body: JSON.parse(reply.body) as unknown }
   }
-  /** POSTs `body` to `path` as the mod does, and gives the answer's body once it is a 200. */
+  const links = new TopicLinks()
+  /** POSTs `body` to `path` as the mod does, and gives the answer's body, the topic's link left out, once it is a 200. */
   const call = async (path: string, body: unknown): Promise<unknown> => {
-    const answer = await request(path, body)
+    const answer = await request(path, links.asked(path, body))
     assert.equal(answer.status, 200, JSON.stringify(answer.body))
-    return answer.body
+    return links.told(path, body, answer.body)
   }
   return {
     clock,
@@ -292,6 +294,7 @@ export function world(t: TestContext, settings: Settings = {}, roots: readonly s
       } finally {
         db.close()
       }
+      links.bound(sessionId, 'oc_chat', `omt_${sessionId}`)
       return `omt_${sessionId}`
     },
     /** A message from SENDER in the topic `threadId`, created now, over a long connection up for a minute. */

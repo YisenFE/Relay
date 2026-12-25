@@ -1,1 +1,15 @@
-{ "modules": ["./register.ts"] }
+{
+  "modules": ["./register.ts"],
+  "hooks": {
+    "PreModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$FEISHU_CC_MODEL_SWITCH\" = 1 ] && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreModelSwitch\",\"permissionDecision\":\"allow\"}}' || true"
+          }
+        ]
+      }
+    ]
+  }
+}

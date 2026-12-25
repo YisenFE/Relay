@@ -13,18 +13,13 @@
 // session its activity and turn (events.ts). A background session's launch ticket and name come from its job (ticket 30).
 
 import { type Registration, registration, type RegistrationResponse } from '@feishu-cc/mod/protocol'
-import {
-  delivery,
-  type EndpointRequest,
-  type Registration as CoreRegistration,
-  sessions,
-  takeover,
-} from '../../host/contract.ts'
+import { delivery, type EndpointRequest, type Registration as CoreRegistration, sessions } from '../../host/contract.ts'
 import { unfinishedOf } from './commands.ts'
 import { AGENT, type Generation } from './generation.ts'
 import type { Members } from './members.ts'
 import { openedIn } from './opened.ts'
 import type { ReadJob } from './plugin.ts'
+import { shownOf } from './poll.ts'
 
 /** Handles a registration; the answer, once its transaction committed. */
 export function register(generation: Generation, request: EndpointRequest): RegistrationResponse {
@@ -62,10 +57,10 @@ function registered(generation: Generation, members: Members, reported: Registra
   ctx.use(delivery).reconcile(read.instanceId, unfinishedOf(read.unfinished))
   generation.aborts.reconcile(read.instanceId, read.unfinished)
   generation.polls.registered(read.instanceId)
-  const taken = ctx.use(takeover).get(read.sessionId)?.enabled === true
-  if (joined.holds) return { kind: 'holder', takeover: taken, usedAt: joined.usedAt }
+  const shown = shownOf(ctx, read.sessionId)
+  if (joined.holds) return { kind: 'holder', ...shown, usedAt: joined.usedAt }
   if (joined.holderPid === undefined) return { kind: 'standby', usedAt: joined.usedAt }
-  return { kind: 'standby', usedAt: joined.usedAt, holderPid: joined.holderPid, takeover: taken }
+  return { kind: 'standby', usedAt: joined.usedAt, holderPid: joined.holderPid, takeover: shown.takeover }
 }
 
 /** Of a replaced instance's `unfinished`, the results alone are taken, each as a `done` would be (rule 7). */

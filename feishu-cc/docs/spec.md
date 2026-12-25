@@ -468,7 +468,7 @@ feishu-cc/
 - **建话题的端口接到宿主钩子 `topic.create`**（票 12；实现票 18）：核心的建话题端口（`packages/bridge/src/core/core.ts` 的 `CorePorts.threads`）在 `Bridge.goOn` 里接到这个钩子（`src/host/topics.ts` 的 `topicPort`），在 `root` 上调它、等结果，和 `agent.adapter` 同一种写法；回答它的插件收到会话 ID，返回 `Thread`（`chatId`、`rootMessageId`、`threadId`），核心照上面“`bindings.ensure`”一条绑下。没有插件回答（没人挂；挂了的返回 `undefined`；回答的插件被配置关掉）时以“没有插件能建话题”（`NO_TOPIC_MAKER`）失败，取代 `NO_THREADS`；回答的插件抛错时以内核包过的错误失败（`HANDLER`，插件的原错误在 `cause`）：`first` 钩子的错误交回调用方、不进 `onError`，所以故障边界不计数，插件照旧 `active`。两种失败都走核心已有的路：`bindings.ensure` 不写绑定、以这个错误拒绝；开会话路径上那句话转 `failed`，原因 `topic-failed`，`text` 是这个错误的原话，没人回答时是“没有插件能建话题”，插件抛错时是内核那句 `<插件> failed in topic.create @ root: <原话>`，和 `spawn-failed` 取内核那句一样（“票 37 的实现”的“回答”“第二步”）。会话带启动凭据登记、话题建好之后，那句话照“第二步”转 `sent` [已测试]（`packages/bridge/test/wiring.test.ts`，从“启动桥接程序”入口，夹具 `test/fixtures/wiring-plugins/maker` 按测试说的回答 `topic.create`：给话题、返回 `undefined`、抛错、挂住到测试放行；假的适配插件 `adapter` 对新开回凭据 `job-<会话名>`：上面“`bindings.ensure`”一条列的五个测试，和 “a form’s session registers with its launch ticket: its topic is made through topic.create once it arrived, and the first message is sent”、“no plugin answers topic.create for a form’s session: its first message fails, topic-failed, 没有插件能建话题; taken over, with no topic”、“the plugin that answers topic.create throws for a form’s session: its first message fails, topic-failed, with the kernel’s words for it”）。实现时定的（2026-12-16，票 18）[设计]：`CorePorts.threads` 改成必给，桥接程序之外只有测试建核心，各自给假端口，不再有“没给端口”这种情形，类型检查就挡住忘了接的桥接程序；端口的实现放在宿主（`src/host/topics.ts`），和事件出口、作用域端口（`src/host/core-events.ts`）一样，是宿主交给核心的东西。换代、停用由内核管：每次调用取那一刻挂着的处理函数，不在跑的插件什么都不挂，就是没人回答（内核规格 §8.4 G1、§8.5）；调用途中回答的插件被换代或关掉，内核排空期过后以 `ABORTED` 中止，端口原样以它失败 [文档]（内核规格 §8.4 G2、§8.5；没构造，故障边界的停用也没单独测）。不选“宿主装的 `core` 插件在 `optional` 里声明 `feishu` 服务、用到时现调”：那要宿主代码依赖一个插件的契约。回答它的是管话题头长相的插件，不是 `feishu` 插件：M7 由 `takeover` 回答，M5 由验收用的夹具插件回答（§8.4、§5.6）。建话题失败时核心照旧不当场重试（见“票 37 的实现”的“第二步”）。
 
 **M6 的改动**（决策票在 `docs/tickets/m6-claude-code/issues/`；没写原型，都是 [设计]，判断标 [推断]）：
-- **`delivery.cancel(sessionId, promptId): Promise<Cancelled>`**（票 05）：“中断”，在话题头卡片上，或在话题里说“停”（§10.2）。`Cancelled` 取 `sent`、`ended`、`refused`（带 `Reason`）、`unreachable`（带原因文字）。放 `delivery`：它本来就有面向按钮的动作，而这个动作要动队列；`sessions` 的写动作只给适配插件。§6.2 草图里的 `key` 不要：重复点击由 `inbound.click` 挡掉 10 秒内的，再按一次也无害（适配插件同一个回合只发一个中断，§7.5）。票 19 实现在 `packages/bridge/src/core/cancel.ts`，`Delivery.cancel` 转调；`Cancelled` 是 `{ outcome: 'refused', reason: Reason }`、`{ outcome: 'unreachable', reason: 文字 }`，另两种只有 `outcome`（票 19 定）[已测试]（`packages/bridge/test/core-cancel.test.ts`）。
+- **`delivery.cancel(sessionId, promptId): Promise<Cancelled>`**（票 05）：“中断”，在话题头卡片和正在跑的过程卡片上（§10.2）。`Cancelled` 取 `sent`、`ended`、`refused`（带 `Reason`）、`unreachable`（带原因文字）。放 `delivery`：它本来就有面向按钮的动作，而这个动作要动队列；`sessions` 的写动作只给适配插件。§6.2 草图里的 `key` 不要：重复点击由 `inbound.click` 挡掉 10 秒内的，再按一次也无害（适配插件同一个回合只发一个中断，§7.5）。票 19 实现在 `packages/bridge/src/core/cancel.ts`，`Delivery.cancel` 转调；`Cancelled` 是 `{ outcome: 'refused', reason: Reason }`、`{ outcome: 'unreachable', reason: 文字 }`，另两种只有 `outcome`（票 19 定）[已测试]（`packages/bridge/test/core-cancel.test.ts`）。
   - 事务里（同步），依次：会话没登记 → `ended`；`takenBack(facts)`（`packages/bridge/src/core/decide.ts`）不为空 → `refused`，带它的原因，中断和送话一样只进绑定、接管着的会话（§17 第 1 条）；`sessions.state` 为空（重启后、`detached`，没人报过活动）→ `unreachable`；`prompt_id` 不等于卡片的 `promptId` → `ended`；会话所属 agent 不在运行的适配插件里、`reported` 为 0（适配插件还没报上这个会话）、`holding` 不是 `answering`（交接中、终端没有响应）→ `unreachable`。以上都不撤回任何话。交接不清空活动（协议规则 1 只说交接中活动当作未知，§4.4“行序”），所以交接中要看 `holding`，不能靠 `state` 为空；这几种适配插件的 `cancel` 都会回 `{ failed }`，在事务里判出来就不必先撤回再发现发不出 [设计]（2026-12-18 设计评审）。都过了：`withdrawAll(…, 'rejected', { code: 'interrupted' })`，并在内存里记下“这个会话的这个回合是核心中断的”（`Parts.cancelled`，同 `Parts.resumes` 的做法），提交。票 19 定的两处 [设计]：`holding` 为空（还没人报过持有者答不答，比如会话刚 `detached` 又 `attached`）也算不是 `answering`，回 `unreachable`；`Parts.cancelled` 在事务提交之后、调钩子之前写，事务回滚就不记。[已测试]（`packages/bridge/test/core-cancel.test.ts` 的 “cancel not accepted, <情形>: …” 一组，每种不接受一条，另有两条测先后：“没接管又交接中：先判接管”“回合对不上又交接中：先判回合”；“cancel accepted: sent; what nobody confirmed is rejected "interrupted" and committed before the adapter is asked …” 测撤回在问适配插件之前已提交）。
   - 提交之后（异步）：经 `agent.adapter` 发 `{ op: 'cancel', sessionId, promptId }`，同 `src/core/spawn.ts` 调钩子的做法。回 `true` → `sent`；回 `{ ended: true }`（适配插件那里这个会话的当前回合已不是这个 `promptId`：核心提交之后回合恰好自己结束，或下一回合已开始）→ `ended`；回 `{ failed }`、没有处理函数、抛错 → `unreachable`，带原因。回 `{ ticket }`（答非所问）也是 `unreachable`，原因写出它回了什么（票 19 定）。问钩子用 `spawn.ts` 导出的 `ask`；`AdapterAnswer` 多了 `{ ended: true }` 之后，`resume` 收到 `true`、`{ failed }` 以外的回答时原因文字写出回答本身，`newSession` 收到 `{ ended: true }` 同“没给启动凭据”（票 19 定）[已测试]（`packages/bridge/test/core-cancel.test.ts` 的 “cancel accepted, and the adapter answers …” 三条和 “cancel accepted for a session whose agent no adapter answers …”；`core-spawn.test.ts` 的 “the spawn service starts a session through the adapter …”“a launch no adapter answers, whose adapter throws, or that gives no ticket …”）。
   - **提交之后才变的**（2026-12-18 复看后改，设计评审那一版写成“唯一的例外”）：事务里都判过了、话已撤回，到钩子调用之前情况变了。排着的话都已撤回，回答按变成什么分两类。一类是回合恰好自己结束（或下一回合已开始）：适配插件回 `{ ended: true }`，核心回 `ended`，和需求 §7 2026-12-18 第五项“回合恰好在按下之前自己结束了，排着的话照样撤回”同一回事。另一类是终端恰在此刻连不上：交接开始、判出没有响应、持有者的进程退出、适配插件换代或被停用（处理函数不在、新一代还没注册好持有者），适配插件回 `{ failed }` 或钩子没人接，核心回 `unreachable`，排着的话已撤回、回合没被中断。“撤回了却没中断”的就是后一类，窗口是一次提交到一次钩子调用之间 [推断]（§7.5 的表、§20 第 28 条）。核心一侧两类的回答 [已测试]（“cancel accepted, and the turn ended before the adapter got it ({ ended: true }) …”和上一条列的几条）。
@@ -559,9 +559,9 @@ feishu-cc/
 
 - 表里“同一会话前一条还没结果”“会话正忙”两行写的“排队”，在全部列出的做法下这两行的话是 `sent`（已交给持有者、等它空闲时确认），不是 `queued`。
 - `rejected`、`failed` 都附“重新发送”，点了按当时的状态重新路由；适配插件拒绝的斜杠命令（`rejected`，原因 `agent-refused`）除外，重发注定被拒（§11.4）；归类时适配插件不在（`agent-absent`）不是拒绝，照附。
-- **会话正忙时的小卡片**：每句排队的话下面回一张，“排队中，前面还有 N 条”，带“不发了”。轮到它执行时卡片改成“已发送”；点“不发了” → `discarded`，卡片改成“已取消”。这样能看出哪句还没发出去，也能取消。会话不忙时发的话直接执行，没有这张卡片。
+- **会话正忙时的小卡片**：每句排队的话下面回一张小卡片：左边写在等什么（“排队中，前面还有 N 条”）和是哪句话，右边一个小按钮“取消发送”（2026-12-25 从“不发了”改名，用户没认出它就是取消）。轮到它执行时卡片改成“已发送”；点“取消发送” → `discarded`，卡片改成“已取消”。这样能看出哪句还没发出去，也能取消。会话不忙时发的话直接执行，没有这张卡片。
   - 实现（M7，`packages/bridge/src/plugins/inbound/notices.ts` 的 `Notices.settle`）[已测试]（`packages/bridge/test/inbound.test.ts`，真核心加假飞书）：小卡片由核心那一行此刻的样子算出来，事件只负责叫它再算一遍，所以漏一个事件、重启、断线都补得回来。文案：“排队中，等当前回合结束”“排队中，前面还有 N 条”、会话在等用户时说在等什么、后台续接时“正在后台续接会话…”；数变了就改那张卡片。会话空闲时交出去的话先等 3 秒（`GRACE_MS`），还没执行才出卡片。被中断的回合退回的话，提示就写在这张卡片上，不另发。
-- **撤回即取消** [已测试]（M7，`inbound.test.ts` 的 “recalling a waiting message cancels it, …”；真撤回还没在真飞书上走过）：撤回一条还没开始执行的话（排着的、还在路由的、等选会话的），等于点“不发了”；已经开始执行的，回一句“这句话已经发出，撤回不影响执行”。另在排队的那句话上加一个表情作标记。两样要的东西测试应用都有了，M5 实测通过 [已测试，2026-12-16]（§8.0，`docs/research/feishu-recall-and-reaction.md`），所以照 2026-12-06 的决定在 M7 做（需求 §7 同日“会话正忙时排着的话怎么看出来”一段）：撤回事件在主界面和话题里约 0.3 秒到达，只带 `message_id` 和 `chat_id`、不带话题 ID，`withdraw` 本来就按消息的键找，用不着话题 ID（§4.3“票 34 的实现”）；表情用 `OneSecond`（“稍等”），官方表情里没有沙漏。M7 之前只有小卡片。
+- **撤回即取消** [已测试]（M7，`inbound.test.ts` 的 “recalling a waiting message cancels it, …”；真撤回还没在真飞书上走过）：撤回一条还没开始执行的话（排着的、还在路由的、等选会话的），等于点“取消发送”；已经开始执行的，回一句“这句话已经发出，撤回不影响执行”。另在排队的那句话上加一个表情作标记。两样要的东西测试应用都有了，M5 实测通过 [已测试，2026-12-16]（§8.0，`docs/research/feishu-recall-and-reaction.md`），所以照 2026-12-06 的决定在 M7 做（需求 §7 同日“会话正忙时排着的话怎么看出来”一段）：撤回事件在主界面和话题里约 0.3 秒到达，只带 `message_id` 和 `chat_id`、不带话题 ID，`withdraw` 本来就按消息的键找，用不着话题 ID（§4.3“票 34 的实现”）；表情用 `OneSecond`（“稍等”），官方表情里没有沙漏。M7 之前只有小卡片。
 - “终端没有响应”怎么知道：每个终端里的 mod 一直挂着一个长轮询，桥接程序答了它就立刻再来。进程还在（桥接程序按进程号和启动时刻自己查）而下一个轮询没来，就是没有响应；“没来”定成 10 秒，见下面“M6 加的行”。进程不在了是另一回事，走后台续接。会话正忙或在等人操作时轮询照常在来，不算。30 秒只决定等着的话怎么处置，会话交给谁不看超时（§7.2）。
 
 **判断在核心** [设计]：“排不排队”决定一句话送不送进 bypass 会话，属于送达约束（需求 §10 理由第 1 条），写成核心里的一个判断函数，按上表一行一行地测。
@@ -577,7 +577,7 @@ feishu-cc/
   - `queued` 的话等的事落定了（会话 attached、新开的会话登记上来并建好话题、适配插件报上了会话的情况、前面那条飞书发的 `/clear` 或 `/branch` 落定），重新判断，能交给持有者的转为 `sent`。
 - **适配插件不在或还没报上会话时**：这个会话所属 agent 的适配插件没在运行（被故障边界停用、启动失败），或还没报上这个会话的情况（桥接程序刚启动，随注册而来的状态已清空、`liveness` 只是上次所知，§4.2；适配插件刚恢复），给这个会话的话排队（`queued`），报上来后按当时的情况判；30 秒还没报上来 → `failed`，原因写明，附“重新发送”。已经是 `sent`、还没人确认的同样处理：从这一刻起计 30 秒，到点撤回（规则 8）→ `failed`。宿主在插件状态变化时（停用、启动失败、恢复）告诉核心，这是宿主内部的调用，不是服务动作。报上的情况属于报它的适配插件：适配插件停了（或被另一个替换）才过时，它在 `setup()` 里查过成员报的（协议规则 17）从它运行起就算数，不必等 mod 连上来再报（票 54，§4.3“票 36 的实现”的“没报上”）。这一条不是上表里用户逐条定过的行，是按表前面那条总规则（等程序自己会做完、而且有上限的事）推出的。M4 做。
 - **M4 做的行**：机制，以及事实已经在核心手里的那些行（含上面“事实变化时”的各条和“适配插件不在或还没报上会话时”）：没接管、没有绑定（下面 `queued` 一行的检查）、电脑离线时发的、会话没有进程开着而在续接、新建会话和监听群开会话的第一句话、会话在等人操作（到来时）、开着它的终端都没在用 feishu-cc、回合被中断、前一条还没结果、会话正忙、单聊主界面等选择。
-- **以后加的行**：事实要等 M6、M7 才有的行，到时再加，核心多认一种事实，判断函数多一行。M6 的几行已定，见下面“M6 加的行”；M7 加“跟不跟”卡片一行。小卡片和“不发了”的样子是 M7 `inbound` 插件的事。
+- **以后加的行**：事实要等 M6、M7 才有的行，到时再加，核心多认一种事实，判断函数多一行。M6 的几行已定，见下面“M6 加的行”；M7 加“跟不跟”卡片一行。小卡片和“取消发送”的样子是 M7 `inbound` 插件的事。
 
 **M6 加的行**（M6 票 07、08、09；没写原型，都是 [设计]，判断标 [推断]）：交接中、终端没有响应、终端还没执行完上一条、排在飞书发的 `/clear` 或 `/branch` 后面，四行的处置照上表，这里写核心怎么知道。判断函数只多三条：“终端还没执行完上一条”不加判断行（下面那一条）。2026-12-18 设计评审后改了几处，各条里写明。
 - **持有者答不答**：一个动作 `sessions.setHolding(sessionId, holding)`，取 `answering`、`handover`、`silent`，写进 `sessions.holding`（§4.2），值变了才报。适配插件在注册被接受时报 `answering`，选中的成员变了、它还没注册时报 `handover`，持有者 10 秒没有轮询时报 `silent`。判断的事实多 `holding` 和 `holding_since`；`waiting_for` 加 `handover`、`silent`，各 30 秒 → `failed`（`handover` 从各句开始等算，`silent` 从判定时刻算，见下）。不扩 `liveness`：它说的是“有没有进程开着”，§9.6 的遗忘、续接都按它分支，交接中、没有响应的会话仍有合格成员。两种是“持有者答不答”的互斥取值，所以一个动作，不分两个。和“没报上”同一规矩：`setup()` 里报的推到宿主说它在运行时再处置（票 54）；重启后存着的持有者都是“选中、未注册”，所以适配插件在 `setup()` 里对它们报 `handover`，不报的话这几秒里到来的话是 `sent` 却不会列出，持有者一直不回来就永远挂着；重启前判过没有响应、还在等 `silent` 的话，这时照下一条改等 `handover`，持有者回来报 `answering` 时一起重新判断（2026-12-18 复看后补）。票 17 的实现 [已测试]（`packages/bridge/test/core-holding.test.ts`）：判断的事实 `holding` 取 `{ value, since }`（没人报过为空），另加 `now`（注入时钟此刻），`queued` 的去向可带 `since`，`silent` 一行用它把 `waiting_since` 定为判定时刻（`src/core/decide.ts`）。推到宿主说适配插件在运行时（`Core.adapterChanged`）的处置，是对这个 agent 所有 `holding` 不为空的会话照“值变了”再做一遍：`handover` 从那一刻起算，`silent` 仍从 `holding_since` 起算，`answering` 照常重判；所以适配插件停了又起来（故障边界重试）时，交接中的话从再起来那一刻重算 30 秒，没有响应的不重算（“the adapter stops and runs again while its holder is judged not answering: …”）[设计]（票 17 定：不另记哪些是 `setup()` 里报的，代价是重试时交接的 30 秒多算一次）。`setHolding` 不看 `liveness`，照写 [设计]（票 17 定：适配插件只对 `attached` 的报）。适配插件一侧什么时候报哪一个（M6 票 26）见 §7.2“持有者没有响应”。
@@ -611,7 +611,7 @@ feishu-cc/
 | `failed` | 没能交给会话，确定没有执行：续接失败或超时、会话已被遗忘、新开会话失败或建话题失败、终端判定没有响应之后 30 秒还没恢复、过了这 30 秒才到来（`not-answering`）、交接或换会话 30 秒没完成、排在还没归类完的斜杠命令、还在下载附件的话后面 90 秒（`classify`）、排在不知道执行了没有的换会话命令后面 30 秒（`move-unknown`）、换会话的终端进入的对话已有自己的话题（`moved-to-bound`，§9.7 第 3 步）、适配插件不在或没报上会话满 30 秒、mod 跑不了这条命令（`unsupported`）；或桥接程序自己的文字命令出错（处理函数抛错，§4.3“票 38 的实现”） | 点“重新发送” → 尝试号加一，重新路由 |
 | `unknown` | 执行到一半断了（确认它的实例没了，还没回报），或 Claude Code 执行时抛错（回报过 `failed`，结果和错误文字记在 `result`），不知道执行了没有 | 还没回报的：同一尝试的结果迟到了 → 和 `submitting` 一行同一套映射（迟到的 `dialog` → `delivered`，没有别的后果；`sessionLeft` → 在原来的位置重新排队），不同的只有 `failed`：记下结果，仍是 `unknown`，成为终局；确认它的实例重新注册、清单里没有它 → 在原来的位置重新排队（协议规则 7：“unknown ones included”）；确认过它的同一个实例为它再问 `start` → 回 `void`，在原来的位置重新排队，`again` 给新尝试（参考桥接程序 `packages/mod/e2e/bridge.ts` 的 `ReferenceBridge.voided` 对 `unknown` 且是同一个实例时也重排；规则 5 括号里的 “unknown” 取这个解读）。回报过 `failed` 的是终局：对账和重问 `start` 都不碰它，mod 收到回报的确认后就把它从自己账上去掉（`packages/mod/src/commands.ts` 的 `Commands.report`），下次注册的清单里必然没有它，要是照清单重排它，就会再执行一次。两种都可以：点“重新发送” → 尝试号加一，重新路由；点“不发了” → `discarded` |
 | `rejected` | 不允许送达：会话没接管、被插件否决、拦截钩子出错超时或被中止、适配插件拒绝的斜杠命令（`agent-refused`）、归类时适配插件不在（`agent-absent`）或出错、超时、被中止（`intercept-failed`），或“排不排队”里要人先做点什么的各种情况 | 点“接管并发送”（只在因没接管被拒时有）→ 打开接管（已经在别处接管的不动），重新路由；`agent-refused` 不附按钮，重发注定被拒（§11.4）；其余原因（含 `agent-absent`）点“重新发送” → 尝试号加一，重新路由 |
-| `discarded` | 不执行：电脑离线时发的、选择器过期的、点了“不发了”的 | 终态 |
+| `discarded` | 不执行：电脑离线时发的、选择器过期的、点了“取消发送”的 | 终态 |
 | `handled` | 桥接程序自己的文字命令，已执行 | 终态 |
 
 **要点**：
@@ -1020,7 +1020,7 @@ interface AgentAdapter {
 
 ### 7.1 mod（`packages/mod`）
 
-- **协议在哪里**：mod 和桥接程序之间的每条消息、两边都要遵守的每条规则，只写在 `packages/mod/src/protocol.ts`（协议版本 5：2026-12-24 加了事件 `figures`；版本 4 是 M8 加的规则 19 的两条路径，去掉了没用上的 `answer` 命令），桥接程序以 `@feishu-cc/mod/protocol` 导入。本节和 §7.2 只讲大意和理由，细节以那里的“规则 N”为准；两处说法不一致时以协议为准，并改这里。mod 一侧已知的局限见 `packages/mod/docs/limits.md`。M6 不改任何消息，协议那时仍是版本 3：M6 带来的协议改动都是常量和规则的写法（规则 4、8、9、17、18，导出 mod 的退避上限、换会话的名单），mod 收发的内容不变（M6 票 11）[设计]。什么时候升版本：读者的形状变了就升，即加、删、改字段，加命令、加结果、加路径；老的一方照原样做会出错也升（比如 `loadSeq` 换了基准）；只改桥接程序的义务、加常量、改写法，不升。读者会放过多出来的字段（`packages/mod/src/reader.ts` 的 `readObject`），加一个可选字段在技术上兼容，仍按“形状变了就升”办，省得一条条去判。M6 里真要改消息，就在那张实现票里一起升到 4，同时改 mod 的测试、参考桥接程序、两边的契约用例并跑一遍端到端，不做兼容层：M7 的 `feishu-cc install` 之前没有任何地方正式装着 mod [推断]。这条规矩写进 `PROTOCOL_VERSION` 的注释（`docs/plan.md` M6 的协议改动）。
+- **协议在哪里**：mod 和桥接程序之间的每条消息、两边都要遵守的每条规则，只写在 `packages/mod/src/protocol.ts`（协议版本 6：2026-12-25 给持有者的回答和轮询加了话题链接 `topicUrl`，`figures` 加了 `/model` 认的名字 `models`；版本 5：2026-12-24 加了事件 `figures`；版本 4 是 M8 加的规则 19 的两条路径，去掉了没用上的 `answer` 命令），桥接程序以 `@feishu-cc/mod/protocol` 导入。本节和 §7.2 只讲大意和理由，细节以那里的“规则 N”为准；两处说法不一致时以协议为准，并改这里。mod 一侧已知的局限见 `packages/mod/docs/limits.md`。M6 不改任何消息，协议那时仍是版本 3：M6 带来的协议改动都是常量和规则的写法（规则 4、8、9、17、18，导出 mod 的退避上限、换会话的名单），mod 收发的内容不变（M6 票 11）[设计]。什么时候升版本：读者的形状变了就升，即加、删、改字段，加命令、加结果、加路径；老的一方照原样做会出错也升（比如 `loadSeq` 换了基准）；只改桥接程序的义务、加常量、改写法，不升。读者会放过多出来的字段（`packages/mod/src/reader.ts` 的 `readObject`），加一个可选字段在技术上兼容，仍按“形状变了就升”办，省得一条条去判。M6 里真要改消息，就在那张实现票里一起升到 4，同时改 mod 的测试、参考桥接程序、两边的契约用例并跑一遍端到端，不做兼容层：M7 的 `feishu-cc install` 之前没有任何地方正式装着 mod [推断]。这条规矩写进 `PROTOCOL_VERSION` 的注释（`docs/plan.md` M6 的协议改动）。
 - **装在哪里**：`feishu-cc install` 把 mod 的文件复制进每个配置目录的 `skills/feishu-cc/`（清单是 `packages/mod/src/install.ts` 的 `MOD_FILES`），另生成 `hooks/install-config.ts`：socket 路径、令牌、所装的配置目录。mod 运行时不读任何文件。仓库里那份 `install-config.ts` 写的是“没安装”。
 - **只在交互式终端会话里工作**：`session.start` 的 `surface` 为 `terminal` 且 `isInteractive` 为真才启用。后台会话也是这样；`claude -p` 是 `surface: null`、`isInteractive: false` [已测试]（V6）。VS Code 和桌面版里不启用。
 - **不依赖被守卫跳过的钩子**：公司守卫会跳过 mod 的 `classic.SessionStart`、`classic.PermissionRequest`、`session.compact` 三个钩子 [已测试]，mod 不用它们。
@@ -1074,7 +1074,7 @@ interface AgentAdapter {
 
 | 显示 | 什么时候 |
 |---|---|
-| `● 飞书已接管`（绿） / `○ 飞书未接管`（暗灰） | 持有会话，按桥接程序回的接管状态 |
+| `● 飞书已接管`（绿） / `○ 飞书未接管`（暗灰） | 持有会话，按桥接程序回的接管状态。接管着、又有话题时，写成 `● 飞书已接管 · 打开话题 ↗`，整段是超链接（终端的 OSC 8），点了打开飞书里的那个话题；链接由桥接程序随注册和轮询的回答给（`topicUrl`），话题一建好、一换就给 [已测试]（2026-12-25，`packages/mod/test/status.test.ts`、`packages/bridge/test/claude-code-poll.test.ts`；真终端里点没点开过见需求 §7 同日） |
 | `飞书：这个会话已由另一个 Claude Code 进程连接` | 待命：另一个成员持有会话 |
 | `飞书：桥接程序未运行` | 连续两次连不上，约在第一次失败后 1 秒 |
 | `飞书：桥接程序异常` | 连续三次回答不合协议，约在第一次后 3 秒 |
@@ -1159,7 +1159,7 @@ interface AgentAdapter {
 6. **确认它的实例没了**：进程退出、被更新的一次加载取代、mod 被关掉。命令记 `unknown`：不再发，也不按新尝试重发，告诉飞书里的人可能执行了也可能没有，转录里能看到（规则 6）；例外见第 7 条。必须这样做 [已测试]（V19）：mod 重载要等回合结束，挂起中的提交照样进会话，旧实例却来不及回报；进程被结束时，挂起中的提交则不会进会话。两种情况当场分不清。之后它的 `done` 到了，以 `done` 为准。
 7. **对账**：每次注册都带 `unfinished`，列出这个实例确认过、还没回报的命令：确认中（`start` 发出去了，回答没回来）、执行中、已完成（带结果）。桥接程序记为这个实例确认过、还没回报、清单里却没有的命令，`unknown` 的也算（回报过 `failed` 的不算，§4.4 `unknown` 一行），说明它没开始执行，按新尝试重新排队（规则 7：“unknown ones included”）。新实例不知道旧实例的事。
 8. **桥接程序重启后**：存下来的持有者只算“选中”，等它重新注册才知道会话状态和它手上的命令，mod 在会话端点可用后 5 秒内就会注册；在那之前不列命令（规则 18）。然后按第 7 条对账。
-9. **撤回**：消息最新一次尝试还没人确认时，桥接程序可以收回它，它就哪儿也不执行：人在飞书点了“不发了”或撤回了这条消息、等过了上限、回合被中断（这时会话里排着的全部收回）。已经确认的不收回，只告诉人这句话已经发出（规则 8）。
+9. **撤回**：消息最新一次尝试还没人确认时，桥接程序可以收回它，它就哪儿也不执行：人在飞书点了“取消发送”或撤回了这条消息、等过了上限、回合被中断（这时会话里排着的全部收回）。已经确认的不收回，只告诉人这句话已经发出（规则 8）。
 10. **卡住的命令**：mod 分不清命令只是慢，还是 Claude Code 永远不返回；桥接程序从外面看。从回 `execute` 起，轮询的 `running` 里一直有它，就是终端还没执行完。`submit` 超过一分钟、斜杠命令超过五分钟（M6 票 08 定），告诉飞书里的人：适配插件调 `delivery.stuck`，核心广播 `inbound.stuck`（§4.4“M6 加的行”）。这期间会话的话像回合进行中一样等着，30 秒上限不适用，人可以撤回（规则 15）。适配插件一侧怎么计时见 §4.4“M6 加的行”的“终端还没执行完上一条”（票 27）[已测试]。
 实现（M6 票 26）[已测试]，第 3、5、6、7 条的适配插件一侧：`start`（`src/plugins/claude-code/start.ts`）在一个事务里判“该问的人”：路径里的会话的持有者的最新实例、会话不在交接中，即 `Members.holderOf(会话) === 实例`（交接中持有者空着），交给 `delivery.confirm`；路径里的会话就当命令排在的会话，mod 只对列给它的会话问 [设计]（票 26 定：核心按命令 ID 判，不另查命令在哪个会话）。`done`（`done.ts`）在一个事务里 `delivery.report`，一律回 `{}`。注册（`register.ts`）在原来那串之后对这个实例调 `delivery.reconcile(实例, unfinished)`；被取代的实例的注册只把 `finished` 的结果逐条 `report`。`commands.ts` 把协议的结果翻成核心的：`aborted`、`stale` 只有中断会回报，核心不收，不交给它。以 `abort:` 开头的命令 ID 是适配插件自己的（§7.5，票 28）：`done`、`unfinished` 先按前缀分流（`commands.ts` 的 `isAbort`），现在 `done` 只回 `{}`、`unfinished` 里跳过，不论带什么结果都不交给 `delivery`；`start` 现在不分流，核心对读不出的 ID 本来就回不带 `again` 的 `void`，和 `abort` 除了被确认的那一次以外得到的回答相同，票 28 在 `start` 开头加分流 [设计]（票 26 定：现在加分流的话那一支和不加看不出差别）。测试（`packages/bridge/test/claude-code-commands.test.ts`）：“start: the newest instance of the registered holder is answered execute; a standby, an instance replaced, the same attempt asked again, void with the attempt queued again in its place”、“start while the session is handed over: void for the old holder and for the member chosen and not registered, the message waiting for the handover; executed once the member chosen registered”、“done: answered 200 every time, from whoever sends it; the first result is taken, one sent again or late changes nothing; one for an instance gone is the truth”、“a registration reconciles what its instance confirmed: one it does not list is queued again as a new attempt, one running stays, a finished one is taken as reported”、“a replaced instance’s registration: only its finished results are taken; what it confirmed and does not list stays unknown”、“an abort’s id is the adapter’s own: its done and an unfinished naming it, whatever the result, are acknowledged and never reach the core; a message’s abort result is not reported either”；进程结束、离开时的 `lost` 见票 40、25 的测试（上面“多久查一次”“事务”）。
 11. **按转录对账**：删掉了（2026-12-21 M6 评审后）。`unknown` 就是如实的状态，提示里给“重新发送”，由人看过再定；迟到的 `done` 照常把它改成 `delivered` [已测试]（`claude-code-contract.test.ts` 的 “what a replaced load confirmed stays unknown, though the transcript shows the mod submitted it, until its result comes”）。原来的做法拿正文去对转录里 mod 提交的条目，要为同正文的几句话、重发、重启逐一设防，机制远多于省下的那一次点击。
@@ -1254,9 +1254,12 @@ mod 的回合事件只当打字机显示用（`text` 翻成 `committed: false` �
   - 没接管的话题里发，和别的话一样回“没有接管”。带参数的（`/context all`）仍送进终端。
 - **会在终端弹出选择框的斜杠命令**（用户 2026-12-06 决定两道都做）：
   - 事实：mod 用 `$.command.run` 执行不带参数的 `/resume` 时，终端弹出选择框，会话状态变成 `waiting`（`dialog open`），这次调用要到有人在终端按 Esc 或选完才返回；没有接口能从程序里关掉它；之后送进来的命令都排在它后面 [已测试]。
-  - 第一道，桥接程序拒绝：`claude-code` 适配插件带一份“不带参数就会弹框”的命令名单，命中时不送进会话，在话题里回“这个命令不带参数会在终端打开选择框，请带上参数再发，比如 `/model sonnet`”。`/resume` 已按上一条整个拒绝，不在这份名单里；名单是 `protocol.ts` 的 `DIALOG_WITHOUT_ARGUMENTS`，现在只有 `model`，内容在 M7 逐个实测后填 [设计]。
+  - 第一道，桥接程序拒绝：`claude-code` 适配插件带一份“不带参数就会弹框”的命令名单，命中时不送进会话。`/resume` 已按上一条整个拒绝，不在这份名单里；名单是 `protocol.ts` 的 `DIALOG_WITHOUT_ARGUMENTS`，现在是 `model` 和 `effort`。
+    - **在飞书里选**（2026-12-25）[已测试]（`claude-code-answer.test.ts`、`inbound.test.ts`）：不带参数的 `/model`、`/effort` 回一张卡片，能选的各一个按钮，点了就把整条命令（`/model opus`）当作这个人在话题里说的一句话送进会话，照样排队、执行、回结果（`inbound/choose.ts`，消息键 `choice:<卡片消息 ID>`，所以一张卡片只能选一次）。能选的模型取自 Claude Code 设置菜单（`$.config.list()` 的 `model` 一行），随 `figures` 报上来；还没报过时照旧拒绝，请人把要换成的一起发。
+    - **带参数的 `/model` 也会弹框**，2026-12-25 用户撞上：对话还在提示缓存里时，Claude Code 先问“Switch model?”。mod 的 `hooks/hooks.json` 带一条 `PreModelSwitch` 命令钩子，回 `allow` 就不问；只在环境变量 `FEISHU_CC_MODEL_SWITCH` 是 `1` 时回，mod 只在执行飞书发来的 `/model` 时设它，执行完清掉，所以在终端里手打的照旧会问。[已测试]（2.1.358，一次性会话：没有钩子时卡在框上 12 秒没动，有钩子 0.3 秒换好，变量没设时框还在）。等钩子的那一会儿，会话会报 0.3 秒 `dialog open`，所以选择框要连开 3 秒才算这条命令弹的（`packages/mod/src/commands.ts` 的 `DIALOG_MS`）。
+    - 两条命令都会改掉以后新会话的默认，和在终端里选一样；卡片上写明。
   - 第二道，mod 兜底：没在名单里但实际弹了框的，mod 回报 `dialog`。桥接程序在话题里回“这个命令在终端打开了选择框，需要到电脑上操作”，这条命令记为已送达，之后不会再有回报。选择框关掉之前，之后新来的话不排队，每句直接回“终端上开着一个选择框，这句话没有执行；到电脑上关掉它后再重新发送”（§4.4“排不排队”）；此前已经交给持有者的话不受影响，不撤回，选择框关掉、会话空闲后照常执行（§4.4“事实变化时”，用户 2026-12-09 定）。选择框开没开着只看持有者的活动事件（`waiting`），回报 `dialog` 本身不开始等待（协议规则 6）[设计]。
-- **中断**：话题头卡片上的“中断”按钮、话题里说的“停”（§10.2） → 核心的 `delivery.cancel(sessionId, promptId)`（判过、撤回排着的话，§4.3“M6 的改动”）→ 经 `agent.adapter` 发 `{ op: 'cancel', … }` → 适配插件排上 mod 的 `abort`。按下的那一刻会话在跑哪个回合就中断哪个；适配插件按它记着的对应关系（§7.4 第 5 条）在命令里带上对应的 `turnId`；mod 只在它仍是当前主回合时中断，所以不会误打断刚开始的下一回合。没有回合在跑时，回提示“现在没有正在运行的回合”。
+- **中断**：话题头卡片和正在跑的过程卡片上的“中断”按钮（§10.2） → 核心的 `delivery.cancel(sessionId, promptId)`（判过、撤回排着的话，§4.3“M6 的改动”）→ 经 `agent.adapter` 发 `{ op: 'cancel', … }` → 适配插件排上 mod 的 `abort`。按下的那一刻会话在跑哪个回合就中断哪个；适配插件按它记着的对应关系（§7.4 第 5 条）在命令里带上对应的 `turnId`；mod 只在它仍是当前主回合时中断，所以不会误打断刚开始的下一回合。没有回合在跑时，回提示“现在没有正在运行的回合”。
   - **适配插件里的 `abort`**（M6 票 05）[设计]；实现 [已测试]（M6 票 28，见本条末尾“票 28 的实现”）：
     - ID 是 `abort:<randomUUID>`：跨会话唯一（规则 8），重启之后也不会撞上；不含 `~`，核心的 `parseCommandId`（`packages/bridge/src/core/inbound-rows.ts`）永远认不成入站命令。适配插件在 `start`、`done`、`unfinished` 的处理里先按前缀分流，`abort:` 开头的自己处理，从不交给 `delivery`。
     - `op: 'cancel'` 的处理函数在内存里按会话查：会话正在交接、没有已注册的持有者（进程退出了，或新一代还没等到注册）、持有者被判没有响应 → `{ failed }`；否则当前回合的 `promptId` 不是请求里的（没有当前回合，或已是下一回合）→ `{ ended: true }`，核心据此回 `ended`（2026-12-18 复看后分开：设计评审那一版这种也回 `{ failed }`，按的人会看到“终端连不上”）。否则记一条 `{ id, sessionId, turnId, holder, at, confirmed: false }`，重查这个会话挂着的轮询，回 `true`。同一个 `turnId` 已有一条没了结的 → 不另记，照样回 `true`；那条列满 30 秒没人确认的不算，换成新的一条，所以同一回合里可以再按。
@@ -1301,6 +1304,7 @@ mod 的回合事件只当打字机显示用（`text` 翻成 `committed: false` �
 - 出现的场合：不在 bypass 的会话里写文件、跑命令；bypass 会话里命中 ask 规则的操作也照样弹框 [已测试]。
 - 飞书一侧 [已测试]（假的飞书，`packages/bridge/test/permissions.test.ts`）：审批钩子（见下）把请求交给桥接程序后一直等。话题里发授权卡片：工具名、命令或文件和改动的内容（Claude Code 自带的几个工具；别的工具把整个输入原样列出，免得漏看参数；`Bash` 的 `description`、`timeout` 不列；每个字段最多 1500 字，别的工具整个输入最多 1500 字，超出的请到终端看）、工作目录，子代理发起的写上子代理类型；按钮“允许”“拒绝”，拒绝时可附一句说明。没有“始终允许”。
 - 飞书先答：钩子输出 allow，终端的框关掉、操作照常执行，界面显示 `Allowed by PermissionRequest hook`；输出 deny 加说明，框关掉、操作不执行，Claude 看到 `Error: <说明>` 并照着停下 [已测试]。框弹出 150 秒、600 秒后再答都生效 [已测试]。
+- 答完的卡片，标题写明结果：`授权：已在飞书允许`、`授权：已在终端拒绝或取消`、`计划：已提修改意见`，长卡片不用拉到底看（2026-12-25，`questions/cards.ts` 的 `closedCard`）[已测试]（`permissions.test.ts`）。
 - 终端先答：允许时钩子收不到任何通知，会一直挂到自己超时；拒绝时 Claude Code 给钩子发 SIGTERM，约 1.5 秒后强制结束 [已测试]。桥接程序这样改卡片、让钩子不输出就退出（`src/plugins/questions/permissions.ts` 的 `Permissions`）[已测试]（假的会话状态；真的状态先后顺序没测）：
   - 钩子收到 SIGTERM，报一声 `settled` 再退出：标“已在终端拒绝或取消”；那时会话还在等（钩子自己超时了），标“已失效，请在终端处理”；
   - 会话不再等、回合也结束了：标“已在终端拒绝或取消”；
@@ -1498,7 +1502,7 @@ M5 票 02 定。
 - **从表单开的会话** [已测试]（2026-12-24；`packages/bridge/test/new-session.test.ts`，假飞书）：不另发话题头卡片，表单那张卡片原地改成话题头卡片，话题开在它下面（`src/plugins/takeover/topics.ts` 的 `Topics.header`）。条件是第一句话还停在“会话已到、待建话题”、等着新会话；已经失败、或点过“不发了”的，那张卡片留着说明，另发一张。
   - 接管说明里带上第一句话的开头 300 字：表单没了，别处看不到它。
   - 话题在哪个单聊，从回复的回答里取（`Replied.chatId`，飞书的 `chat_id`；真飞书的回答里有 [已测试]）。
-  - 绑定写下之前，那句话的提示还可能盖到这张卡片上（比如这时点了“不发了”），所以绑定写下后再画一次话题头；之后 `inbound` 见它是话题头（`bindings.byRoot`）就不碰了。被盖掉的提示要是还作数（比如建话题时正好满 2 分钟，“没有执行”），`inbound` 听到 `binding.changed`、或者下次启动时，在话题里重新说一遍，带“重新发送” [已测试]（`new-session.test.ts`）。
+  - 绑定写下之前，那句话的提示还可能盖到这张卡片上（比如这时点了“取消发送”），所以绑定写下后再画一次话题头；之后 `inbound` 见它是话题头（`bindings.byRoot`）就不碰了。被盖掉的提示要是还作数（比如建话题时正好满 2 分钟，“没有执行”），`inbound` 听到 `binding.changed`、或者下次启动时，在话题里重新说一遍，带“重新发送” [已测试]（`new-session.test.ts`）。
   - 飞书不收这次修改的（长期失败），另发一张话题头卡片，表单那张写“新会话开好了，回复在它的话题里”，带“去它的话题”。
   - 两步之间崩溃：重启后在同一张卡片上接着做，接管说明用固定的 `uuid`（`topic-<卡片消息 ID>`），飞书一小时内不会发第二条 [已测试]（真飞书上同一个 `uuid` 连回两次，第二次给的是第一条）。正常停止时建话题超过 5 秒没做完的，算没建成：卡片写明、附“重新发送”，重启后会话另有一张话题头卡片。
 - **直接进话题的链接**（2026-12-24）：`https://applink.feishu.cn/client/thread/open?open_chat_id=…&open_thread_id=…`，和飞书自己在消息的 `message_app_link` 里给的同一种 [已测试]（读了一条话题消息的 `message_app_link`）；卡片按钮用 `open_url` 打开它（`src/ui/card.ts` 的 `topicButton`）。在网页版里只到“正在打开飞书”的中转页 [已测试]；在桌面客户端和手机的飞书里，点聊天消息里的这种链接，直接进那个话题 [已测试]（2026-12-25，用户点了一条真的）；从卡片按钮点还没试。
@@ -1575,7 +1579,7 @@ M5 票 06、10 定。
   - 内核拒绝了这次调用（`STALE` 之类，比如这一刻插件正在换代）：错误提示“没处理成，请再点一次”，记一行 warn 的 `card.refused`。原来是抛错、开发包回 `code: 500`，指望用户再点一次；票 34 在测试应用上看到，处理函数抛错（回 500）和没有处理函数（开发包回一个字符串）时，网页上那个按钮一直转圈，卡片上别的按钮都变灰，看了 45 秒以上，刷新页面才恢复，没有提示、没有错误码 [已测试，2026-12-17]，用户根本点不了第二次。卡片回调又不补推，抛错换不来什么，所以改成回提示（2026-12-17 票 34 定）[已测试]（见下面“实现”的“被拒”）。只有内核拒绝才这样答：入口背后核心自己抛错（内核把它包成 `HANDLER` 的错），或者插件自己的代码出错，再点一次也没用，核心还可能已经把这次点击记下、10 秒内再点只得到空应答，所以和处理函数出错一样答“出错了，详情记在日志里”，记一行 error 的 `card.failed`（2026-12-17 M5 收尾复查第 7 条后改：原来什么异常都回“没处理成，请再点一次”、记成 `card.refused`）[已测试]（见下面“实现”的“被拒”）。
 - **来不及时** [已测试]（M5 票 31，见下面“实现”）：到 3 秒处理函数还没返回，先回一个 `info` 提示“处理中…”，处理函数后来的返回值丢掉、记日志。要在处理慢时改卡片，由处理函数自己调 `feishu.patch`。不用回调里的“延时更新”凭证：它 30 分钟内有效、最多用两次，要另写一条路径，只为照顾不守规矩的处理函数，不值得。
 - **流式卡片**：流式模式开着时，收到回调后无法立即更新卡片，会报错 200810 [文档]（`docs/research/feishu-open-platform.md` 第 2.3 节）。`feishu` 插件知道哪些卡片正在流式中，因为句柄是它发的（§8.8）；点击来自这样的卡片时，应答里只留提示、去掉新卡片，规则只在这一处。所以回合卡片上的按钮只回提示，卡片的变化走流式更新。插件记着的“流式中”的卡片，在它最后一次开启流式（建好时，或句柄重新打开时）10 分钟后自动忘掉，和飞书自动关流式的时限一样 [文档]（同上），测试应用上也是从最后一次开启算 10 分钟，中间的文本写入不续期 [已测试，2026-12-17]（§8.8“`stream` 的句柄”，M5 票 34）；`close` 时立即忘掉。这样调用方没有 `close`（回合卡住、出错）时，飞书关了流式之后，点击照常换卡片（2026-12-16 M5 设计评审第 11 条）[已测试]（M5 票 31：`packages/bridge/test/feishu-clicks.test.ts` 里流式的三个测试，见下面“实现”的“流式中的卡片只回提示”）。登记的实现（M5 票 28）[已测试]：登记是 `src/plugins/feishu/stream.ts` 的 `Streaming`，每一代插件在 `start()` 里建一份，`stream` 动作和这一代的收件口共用；按卡片所在消息的 ID 记，因为卡片回调带的是消息 ID（`open_message_id`）；收件口经 `IntakeParts.streaming(messageId)` 同步地问（`src/plugins/feishu/plugin.ts`）。过期按插件的时钟算，最后一次开启后刚满 10 分钟就不算流式中；`close` 关流式的那次调用飞书收下时忘掉，被拒时不忘（`packages/bridge/test/feishu-stream.test.ts` 的 “the record of the cards that stream, by message: …”、“a close Feishu refuses rejects, and the card stays on the record; …”；经收件口：`feishu-plugin.test.ts` 的 “a generation's intake asks the record its stream keeps (IntakeParts.streaming): …”）。什么时候算开启，偏向多算 [设计]：多算的代价是那段时间里的点击只回提示，少算的代价是应答里的新卡片撞 200810。所以 `stream` 交回句柄时记上，从那条消息发出算起，比飞书晚（飞书从建卡片实体时算）；整卡写成时也记上，因为整卡带着 `streaming_mode: true`（§8.8“`stream` 的句柄”）：测试应用上它确实算重新开启，流式模式已被飞书关掉的卡片，整卡更新之后紧接着流式更新文本，不再回“流式模式已关闭”[已测试，2026-12-17]（M5 票 34，`docs/research/m5-acceptance.md` 第 4 节）。
-- **正在流式写入时点按钮**（M5 票 34 看到的，`docs/research/m5-acceptance.md` 第 4 节）[已测试，2026-12-17]：句柄一行接一行写（每次约 0.2 秒）的那几秒里点这张卡片上的按钮，网页上弹出红色的 “Something went wrong. Please try again later code: 100000”，回调根本没发到桥接程序；两次都是这样。写完 2.5 秒后再点，回调照常到。写入本身都回 `code` 0。所以 M7 的回合卡片一边流式输出、一边放按钮（比如“中断”）的话，输出不停时按钮点不动，飞书只给这句英文提示；插件管不到，M7 设计回合卡片时要考虑：按钮放在不流式更新的另一张卡片上，或者写得慢一些、留出空档 [设计]（`docs/plan.md` M7 第 2 条）。
+- **正在流式写入时点按钮**（M5 票 34 看到的，`docs/research/m5-acceptance.md` 第 4 节）[已测试，2026-12-17]：句柄一行接一行写（每次约 0.2 秒）的那几秒里点这张卡片上的按钮，网页上弹出红色的 “Something went wrong. Please try again later code: 100000”，回调根本没发到桥接程序；两次都是这样。写完 2.5 秒后再点，回调照常到。写入本身都回 `code` 0。所以 M7 的回合卡片一边流式输出、一边放按钮（比如“中断”）的话，输出不停时按钮点不动，飞书只给这句英文提示；插件管不到，M7 设计回合卡片时要考虑：按钮放在不流式更新的另一张卡片上，或者写得慢一些、留出空档 [设计]（`docs/plan.md` M7 第 2 条）。写得慢也不保险 [已测试，2026-12-25，网页，各点 3 次]：每 0.4 秒写一次，点了 3 次失败 2 次；每 1 秒写一次，失败 1 次。所以回合卡片只在没有逐字写的时候放“中断”（§10.2）。
 - **入口检查**：操作人不在白名单里的点击一律拒绝；同一张卡片、同一个按钮值 10 秒内的重复点击只处理第一次（§4.4）。回调里有 `operator.open_id`、`action.value`、`context.open_message_id` [已测试]；双击产生的两次回调事件 ID 不同，所以不用事件 ID 去重 [推断]。
 - **菜单点击**（M11 才订阅菜单事件，M5 用模拟事件测）：按事件 ID 去重（§4.4 入口第 2 步）。先把事件 ID 记进插件存储，再在第一次 `await` 之前交给 `inbound.menu`；见过的直接应答。宁可丢一次，不做两次：交的时候被内核拒绝的，重推来时已经记过、被当成见过，这次点击就丢了，用户再点一下；反过来先交再记的话，处理慢的会被飞书重推，处理两次（2026-12-16 M5 设计评审第 12 条）[已测试]（M5 票 31，见下面“实现”）。
 - **实现**（M5 票 31）：在 `src/plugins/feishu/clicks.ts`。插件自己的收件口（§8.1“处理函数”）把卡片回调交给 `clickCard`，把事件类型 `MENU_EVENT`（`application.bot.menu_v6`）的事件交给 `clickMenu`。没另注的 [已测试]（`packages/bridge/test/feishu-clicks.test.ts`，下面列）：
@@ -1668,7 +1672,7 @@ M5 票 03、04 定。
 
 **效果**：
 1. 确保有话题（§8.4）。
-2. 在话题里发一条接管说明：会话名、工作目录、最近一次回答的开头（和空闲提醒一样去掉 Markdown 记号，§12.2），加“完整记录”按钮，点了把整段转录转成 Markdown 文件发过来。
+2. 在话题里回一条，话题就开了：飞书要有一条回复才有话题。只写话题头卡片上没有的：最近一次回答的开头（和空闲提醒一样去掉 Markdown 记号，§12.2），从表单开的会话写第一句话；都没有就一行灰字“在这个话题里发消息，就是对它说话”。“完整记录”在话题头卡片上，点了把整段转录转成 Markdown 文件发过来（2026-12-25 改，`takeover/cards.ts` 的 `openingCard`）。
 3. 同步进度设为当前转录末尾，从此开始实时同步。
 
 **实现**（`packages/bridge/src/plugins/takeover/`）[已测试]（`packages/bridge/test/takeover.test.ts`）：
@@ -1776,9 +1780,9 @@ M7 实现；没另注的 [已测试]：`packages/bridge/test/render-card.test.ts
 
 **和终端故意不同的**：不显示逐秒的计时和 token 数；结尾的动词固定用 Worked，终端每次随机换；`Update`、`Write` 的改动收在那一行里，终端直接摊开，增删的行没有红绿底色。
 
-**“中断”** 没有单独的卡片（用户：“单独一个卡片显示中断，好难看啊”）。两处能中断：话题最上面那张卡片的“中断”按钮（接管时一直在，没有回合在跑就提示“现在没有正在运行的回合”）；在话题里说“停”（§11.1）。两处都走 `delivery.cancel`，提示见 §7.5 的表。流式卡片上的按钮在写入时点不动（§8.7），所以没有放在回合自己的卡片上。
+**“中断”** 没有单独的卡片（用户：“单独一个卡片显示中断，好难看啊”）。两处能中断，都走 `delivery.cancel`，提示见 §7.5 的表：正在跑的过程卡片末行，`✻ Working…` 右边（终端在那里写 esc to interrupt）；话题最上面那张卡片，接管时一直在，没有回合在跑就提示“现在没有正在运行的回合”。Claude 正在逐字写的时候，过程卡片上没有这个按钮：连续写入的卡片，飞书多半收不到点击（§8.7），那时用最上面那张的。2026-12-25 去掉了在话题里说“停”就中断的做法（用户：“发停表示停止有点太hack了呀，我接受不了”）：“停”现在是一句普通的话。
 
-**“完整记录”** 只在话题开头那张卡片上，发整个会话的 `.md` 文件；点了先弹“正在整理，马上发到话题里”。以前版本发出的卡片还留着“详情”“完整记录”，两个都发那个回合的记录；留着的“中断”照样能按。
+**“完整记录”** 在话题最上面那张卡片上（2026-12-25 从它下面那条挪上来），发整个会话的 `.md` 文件；点了先弹“正在整理，马上发到话题里”。以前版本发出的卡片还留着“详情”“完整记录”，两个都发那个回合的记录；留着的“中断”照样能按。
 
 **回合结束**：`turn.completed` 来自 mod，最后一段文字来自转录，谁先到不一定。看到 `stopReason` 为 `end_turn` 的文字就结束，否则等 1.5 秒；结束前再经 `sessions.history` 读一遍这个回合。回答本身就是一条新消息，手机会响，所以不再另发“已回复”；`reminder.reply_notice` 开着时，出错、被模型拒绝各发一条短消息，因为改一张卡片不响。没等到 `turn.completed` 的（桥接程序当时没在），按会话状态收尾。
 
@@ -1789,6 +1793,8 @@ M7 实现；没另注的 [已测试]：`packages/bridge/test/render-card.test.ts
 **已知的小毛病**：长段话打到一半桥接程序重启、紧接着按 Esc，前半段会丢；3 秒没动静先发了卡片的回合，回答写在同一张上，答完时手机不再响一次；从飞书新建会话时，建话题的半路上桥接程序崩溃、停了 2 分钟以上才起来，会另建一张头卡片，旧的那个话题留着没人用；接管说明发失败的，单聊里会留下一张没有话题的头卡片。还有几条少见的：桥接程序在飞书应答一条通知之前停掉，重启后可能再发一次（可以给它固定的 `uuid`，没做）；通知发到话题失败的，等重新连上或重启才补；回合进行中在终端里打的话（转录里是 `queued_command`），飞书里不显示；回答刚写完、回合还没结束时来了后台任务的结果，那段回答会留在过程卡片里。
 
 最后一条没见过 [已测试，2026-12-24]：数了本机 588 份近期转录，共约 3,280 条后台任务的通知；为这件事查了 909 条，没有一条是在回合还没结束时跟在 `end_turn` 的回答后面来的。同一批里还有：约 300 条通知没有 `<status>`（Monitor 的事件），一条记录里从不放几条通知，自动起的标题没有变过第二次（35 份），回答之后、下一句话之前压缩过 91 次。
+
+**过程里的短说明** [已测试]（2026-12-25，`claude-code-transcript.test.ts`、`render-card.test.ts`）：Claude 在两次工具调用之间写的一两句话，终端单独显示成一行。转录里它不是正文，是带字的 `thinking` 块，所在条目的 `thinkingDisplay` 是 `updates`（官方叫 [progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates)）；适配插件把它交成 `progress_note`，过程里各占一行，不当回答。以前丢掉了它，前后两段调用就并成一段来数：终端 `Ran 3`、说明、`Ran 1`，飞书显示 `Ran 4`。`thinkingDisplay` 是别的值时，那是思考的内容，终端不显示，也不交。用用户的一个真会话重放，和他的终端截图逐行一致。
 
 **显示粒度**：`display.granularity`（需求 §1.2.5）：`summary`（默认）如上；`text_only` 的过程只有 Claude 说的话，没有工具和计划；`verbose` 点开后给得更多（每次调用最多 4,000 字节，默认 1,200）。`display.fold_tools_after` 还能写，不再起作用：过程自己会收起。
 
@@ -1821,7 +1827,7 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 ### 10.4 频率与体积（需求 §4）
 
 - **流式刷新** [已测试]：开着的卡片按 `display.stream_interval` 合并刷新，默认 0.4 秒，每次给整张卡片；只有文字在变时，句柄只写那一段（§8.8）。人点开的折叠，卡片接着写时不会合上 [已测试，真飞书网页，20 多秒]。
-- **续卡** [已测试]：回答满 24,000 字节或 3 个表格就续到下一张，前一张写“未完，接下一条”，后一张写“接上一条”。文字尽量在空行处断，代码块断开时两边各自补上围栏。过程满 22,000 字节、约 120 个组件或 3 个表格（`fullAt`）也续到下一张，前一张收成 `✻ Earlier steps`；同一张上的调用越多，每次点开给的输入输出越少，但至少留 300 字节，还在跑的调用也先留着，留不出就续到下一张。断在哪里记在插件存储里，不重算。流式开满 10 分钟被飞书关掉时，句柄自己重新打开（§8.8）。
+- **续卡** [已测试]：回答满 24,000 字节或 3 个表格就续到下一张，前一张写“未完，接下一条”，后一张写“接上一条”。文字尽量在空行处断，代码块断开时两边各自补上围栏。过程满 22,000 字节、188 个组件或 3 个表格（`fullAt`）也续到下一张，前一张收成 `✻ Earlier steps`。组件数照飞书的数法：能点开的一行算 4 个，单独一行的调用算 5 个，飞书一张最多 200 个 [已测试，2026-12-25，真飞书：48 个能点开的行收，58 个不收]。先让的是点开后的输入输出：同一张上的调用越多，每次给得越少，少到 300 字节还放不下，就只有最近的几次能点开看到，前面的只剩那一行（`detailsOf`），所以一般长的回合都在一张上，和终端一样是连着的（2026-12-25 改；以前每次调用至少留 300 字节，29 次调用就拆成两张）。断在哪里记在插件存储里，不重算。流式开满 10 分钟被飞书关掉时，句柄自己重新打开（§8.8）。
 - **飞书不收的卡片**（长期失败、超限）[已测试]：去掉 Markdown 和点开的内容再发一次；还不收，就只写一句“这一段飞书不收，内容请看终端”和回合现在怎样，免得一直停在 `✻ Working…`；连这个都不收才放下，记日志。暂时失败 15 秒后再试，连上时马上试。
 - **为什么不用飞书的思维链消息**（`message_cot`）[已测试，2026-12-24]：它的标题是飞书自带的，一组工具只能写成“已调用 3 次工具”，收尾是英文的 Completed，写不成终端的样子；网页版 18 条里有 1 条漏了最后一次刷新。时长没有文档：每分钟写一次写满 50 分钟，和停 45 分钟，都还能写；更久的没测。实现过的代码在提交 9f882df。
 
@@ -1838,7 +1844,7 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 
 路由由核心做，规则只写在 §4.4“路由（消息）”一处，这里不再另写 [设计]。`inbound` 插件订阅 `inbound.state`，做飞书里看得到的那部分：话题里的提示和排队小卡片（§11.4）；单聊主界面里的文字命令和会话选择器归 `main-chat`（§15.3）；群消息只交给监听群插件（§14），绝不直接送进会话。
 
-**“停”** [已测试]（`src/plugins/inbound/stop.ts`，`inbound.test.ts`）：会话在跑回合时，在话题里只说“停”“停下”“停止”“中断”“stop”，就中断那个回合，等于点“中断”；这句话不送进会话，也不回卡片，只在它上面加一个 OK 的表情。没中断成的说明原因。没有回合在跑、或终端已经关了时，它是一句普通的话：可能正是在回答 Claude 的问题。桥接程序刚启动、终端还没重新连上，不知道有没有回合在跑时，不送进会话，请人过 10 秒再说一次。中断会把排着的话全部退回，发起中断的这一句不算在内（`src/core/routing.ts` 的 `settleAs`：被插件挡下的话保留插件给的原因）。
+**“停”**：2026-12-25 去掉（§10.2“中断”），是一句普通的话，照样送进会话或排队。
 
 ### 11.2 发送人
 
@@ -1859,7 +1865,7 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 
 | 状态 | 飞书里看到 |
 |---|---|
-| `queued`、`sent` | 一般不额外提示。会话忙时，每句排队的话下面有一张带“不发了”的小卡片（§4.4“排不排队”）；后台续接时话题里显示“正在后台续接会话…” |
+| `queued`、`sent` | 一般不额外提示。会话忙时，每句排队的话下面有一张带“取消发送”的小卡片（§4.4“排不排队”）；后台续接时话题里显示“正在后台续接会话…” |
 | `submitting`、`delivered` | 普通的话不额外提示，过程或回答会出现。斜杠命令执行后在话题里说一句（M7，`packages/bridge/src/plugins/inbound/cards.ts` 的 `resultCard`）：打印了文字的给出文字（最多 3000 字）；Claude Code 没把文字交给 mod 的（`/effort`、`/model`），从转录里读它打印了什么（`inbound/command.ts` 的 `became`，隔 0.5 秒读一次、最多三次，早于这句话的不算），仍没有才说“已执行”；它开了回合的（技能类命令，比如 `/code-review`）不说，有回合自己的显示，打开了界面的（`dialog`）说明只能到电脑上关掉、之前发的话不会执行；话题已经跟到新对话的（`/clear`）不说。`/status` 这几条不送进终端，直接回答（§7.5“只看不做的命令”） |
 | `dropped` | 提示原因，附“重新发送” |
 | `failed` | 提示原因，比如续接失败，附“重新发送” |
@@ -2038,7 +2044,7 @@ watch:
   1. 表单卡片：选目录，选项是 `new_session.dirs`，加上会话用过的目录（按最近活跃，已经不在的不列），一共最多 20 个，不进飞书的目录不列、填了也不收（§17 第 7 条）；另有一个输入框填别的路径（`/` 或 `~/` 开头），填了就以它为准；写第一句话。
   2. 提交时查目录在不在、话写了没有，有错就把填过的表单换回来，说明哪里错。
   3. 经 `inbound.claimSpawn` 登记，核心按 §4.4 的开会话路径开会话、建话题、打开接管、送第一句话（需求 §1.2.2）。
-- **提交之后这张卡片归 `inbound`**：“正在开新会话，开好就发送”（带“不发了”）；会话开好后它原地变成话题头卡片，话题开在它下面（§8.4）；没开成就写原因、附“重新发送”，目录没被信任时原因就是适配插件的那句（§7.8）。提交的应答只弹提示、不换卡片：换的话，应答可能盖住先到的失败提示。
+- **提交之后这张卡片归 `inbound`**：“正在开新会话，开好就发送”（带“取消发送”）；会话开好后它原地变成话题头卡片，话题开在它下面（§8.4）；没开成就写原因、附“重新发送”，目录没被信任时原因就是适配插件的那句（§7.8）。提交的应答只弹提示、不换卡片：换的话，应答可能盖住先到的失败提示。
 - **实现**（`packages/bridge/src/plugins/new-session/`）[已测试]（`packages/bridge/test/new-session.test.ts`，假飞书、假适配插件；真飞书上 2026-12-23 试过填表、开会话、建话题，见 `docs/research/m8-m11-acceptance.md` 的 N2；提交后表单原地变成头卡片是 2026-12-24 改的，还没在真飞书上试）：
   - 飞书的输入框最多 1000 字 [文档]。选择器或 `/new` 带来的话更长时，表单只引用它，原样发送，不能在表单里改。
   - 选择器那句话带的图片、文件跟着进新会话；它没有文字时，第一句话可以不写。

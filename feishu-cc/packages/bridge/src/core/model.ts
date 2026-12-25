@@ -568,6 +568,8 @@ export interface Answer {
   readonly title: string
   readonly facts: readonly { readonly label: string; readonly value: string }[]
   readonly note: string
+  /** What the command takes, when it was sent without: a button each, which sends `command`. */
+  readonly choices?: readonly { readonly label: string; readonly command: string }[]
 }
 
 /**

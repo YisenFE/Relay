@@ -56,7 +56,7 @@ export function headerCard(session: Session, takeover: Takeover | undefined): Ca
   const elements = [
     markdown(`**${state}** · ${terminalText(session, enabled)}`),
     note(`目录：${plain(session.cwd)}\n会话 ID：${plain(sessionId)}`),
-    row(...(enabled ? [button('中断', CANCEL, { sessionId })] : []), toggle),
+    row(...(enabled ? [button('中断', CANCEL, { sessionId })] : []), button('完整记录', RECORD, { sessionId }), toggle),
   ]
   return card(elements, {
     title: nameOf(session),
@@ -77,25 +77,19 @@ function toneOf(session: Session, enabled: boolean): Tone {
 }
 
 /**
- * The first reply under the header card, which opens the topic: what was taken over, and where it had got to; for a
- * session a form opened, `first`, the words it begins with, which stand nowhere else once the form's card is the header.
+ * The first reply under the header card, without which Feishu opens no topic: only what the header does not say. That
+ * is where the session had got to; for one a form opened, `first`, the words it begins with, which stand nowhere else
+ * once the form's card is the header; and a line for one with neither.
  */
 export function openingCard(session: Session, answer: string | undefined, first = ''): Card {
-  const { sessionId, cwd } = session
   const start = excerpt(answer ?? '', ANSWER_LENGTH)
   const latest: Element[] = start === '' ? [] : [markdown(`**最近一次回答的开头**\n${plain(start)}`)]
   const words = brief(first, ANSWER_LENGTH)
   const begun: Element[] = words === '' ? [] : [markdown(`**第一句话**\n${plain(words)}`)]
-  const elements = [
-    markdown(
-      `已接管 **${plain(nameOf(session))}**。在这个话题里发消息就是对它说话，它干活时发“停”就中断；电脑上的终端照常能用。`,
-    ),
-    note(`目录：${plain(cwd)}`),
-    ...begun,
-    ...latest,
-    row(button('完整记录', RECORD, { sessionId })),
-  ]
-  return card(elements, { summary: `已接管：${nameOf(session)}` })
+  const said = [...begun, ...latest]
+  return card(said.length === 0 ? [note('在这个话题里发消息，就是对它说话')] : said, {
+    summary: `已接管：${nameOf(session)}`,
+  })
 }
 
 /** The latest thing the assistant said in `history`; undefined when it said nothing. */

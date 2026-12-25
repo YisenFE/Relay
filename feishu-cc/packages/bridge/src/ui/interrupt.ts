@@ -1,6 +1,5 @@
 // Interrupting the turn a session runs, as a person asks for it in Feishu (spec §10.2): "中断" on the topic's header
-// card, which the `render` plugin answers, and "停" said in the topic, which the `inbound` plugin does; and what came of
-// it, in words.
+// card and on the card of the turn, which the `render` plugin answers; and what came of it, in words.
 
 import type { Cancelled, DeliveryService, Session } from '../host/contract.ts'
 

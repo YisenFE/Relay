@@ -164,6 +164,29 @@ test('released, a held poll is answered what it would be answered at 25 s: the h
   assert.deepEqual(await poll(w, pollOf('i-1', { held: [id] })), { kind: 'register' }, 'the new generation: chosen')
 })
 
+test('the holder is told the link of its session’s topic: with its registration, and at once as the session gets a topic; told of it, its poll is held', async (t) => {
+  const w = world(t)
+  await w.start()
+  await w.register(registrationOf('i-1', 101, T))
+  const held = w.request(pollPath('s-1'), pollOf('i-1', { takeover: false }))
+  await holding(w, 1)
+  await w.register(registrationOf('i-2', 102, T, { sessionId: 's-2' }))
+  const threadId = w.bind('s-2')
+  w.via().bindings.rebind(threadId, 's-1')
+  const topicUrl = `https://applink.feishu.cn/client/thread/open?open_chat_id=oc_chat&open_thread_id=${threadId}`
+  assert.deepEqual((await held).body, { kind: 'holder', takeover: false, topicUrl, commands: [] })
+  const next = w.request(pollPath('s-1'), pollOf('i-1', { takeover: false, topicUrl }))
+  await holding(w, 1)
+  assert.deepEqual((await w.request('/sessions', registrationOf('i-1', 101, T))).body, {
+    kind: 'holder',
+    takeover: false,
+    topicUrl,
+    usedAt: T,
+  })
+  w.clock.advance(POLL_HOLD_MS)
+  await next
+})
+
 test('a held poll whose answer cannot be worked out when its time is up is answered with an error, and held no more', async (t) => {
   const w = world(t)
   await w.start()

@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BridgeClient, type Transport } from '../src/client.ts'
+import { DIALOG_MS } from '../src/commands.ts'
 import { Instance } from '../src/instance.ts'
 import { BACKOFF_CAP_MS, SESSIONS_PATH } from '../src/protocol.ts'
 import { FakeBridge, FakeClock, FakeHost, IDENTITY, referenceBridge, settle, started } from './fakes.ts'
 
-test('a dialog opened by a slash command is reported at once, and the next command waits for the session to be idle', async () => {
+test('a dialog a slash command opened is reported once it stays open, and the next command waits for the session to be idle', async () => {
   const { clock, host, bridge, instance } = await started()
   let close: (text: string | undefined) => void = () => undefined
   host.runCommand = (name) => {
@@ -19,7 +20,9 @@ test('a dialog opened by a slash command is reported at once, and the next comma
     })
   }
   bridge.send({ kind: 'slash', id: 'c-1', name: 'resume', args: '' }, { kind: 'submit', id: 'c-2', text: 'after it' })
-  await clock.advance(0)
+  await clock.advance(DIALOG_MS - 1)
+  assert.equal(bridge.of('done').length, 0)
+  await clock.advance(1)
   assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'dialog' })
   assert.deepEqual(host.submitted, [], 'a dialog is open: not idle')
   assert.deepEqual(bridge.of('poll').at(-1)?.body.held, ['c-2'])
@@ -49,7 +52,7 @@ test('a slash command that opened a dialog and then failed is not reported again
     })
   }
   bridge.send({ kind: 'slash', id: 'c-1', name: 'model', args: '' })
-  await clock.advance(0)
+  await clock.advance(DIALOG_MS)
   fail(new Error('the dialog was dismissed'))
   await clock.advance(0)
   assert.deepEqual(
@@ -57,6 +60,25 @@ test('a slash command that opened a dialog and then failed is not reported again
     ['dialog'],
   )
   assert.ok(host.debugLines.some((line) => line.includes('the dialog was dismissed')))
+})
+
+test('a dialog open for a moment as a slash command runs is not its own: what the command came to is reported', async () => {
+  const { clock, host, bridge, instance } = await started()
+  let end: (text: string | undefined) => void = () => undefined
+  host.runCommand = () => {
+    instance.activityChanged({ status: 'waiting', waitingFor: 'dialog open' })
+    return new Promise((resolve) => {
+      end = resolve
+    })
+  }
+  bridge.send({ kind: 'slash', id: 'c-1', name: 'model', args: 'opus' })
+  await clock.advance(300)
+  instance.activityChanged({ status: 'idle' })
+  await clock.advance(DIALOG_MS)
+  assert.equal(bridge.of('done').length, 0, 'it still runs')
+  end('Set model to Opus 5.6')
+  await clock.advance(0)
+  assert.deepEqual(bridge.of('done')[0]?.body.result, { outcome: 'ran', text: 'Set model to Opus 5.6' })
 })
 
 test('a dialog that opens while no slash command runs changes nothing for the commands', async () => {

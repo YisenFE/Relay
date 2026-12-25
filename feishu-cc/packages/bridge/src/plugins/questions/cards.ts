@@ -48,10 +48,15 @@ export function openCard(questionId: string, asked: Asked, more?: string): Card 
   return card(openElements(questionId, asked, more), { title: titleOf(asked), tone: 'orange', summary })
 }
 
-/** What a question's card becomes once `text` came of it: no button is left. */
+/**
+ * What a question's card becomes once `text` came of it: no button is left, and the title says the outcome, which the
+ * bottom of a long card has too.
+ */
 export function closedCard(asked: Asked, text: string): Card {
   const said = markdown(plain(text))
-  return card([...keptOf(asked), said], { title: CLOSED_TITLES[asked.kind], tone: 'grey', summary: brief(text, 60) })
+  const [outcome = ''] = text.split(/[，：\n]/, 1)
+  const title = `${CLOSED_TITLES[asked.kind]}：${outcome}`
+  return card([...keptOf(asked), said], { title, tone: 'grey', summary: brief(text, 60) })
 }
 
 /** What a closed card still shows of the question, beside what came of it. */

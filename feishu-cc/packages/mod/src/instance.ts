@@ -72,8 +72,8 @@ export class Instance {
     this.client = client
     this.identity = identity
     this.session = new SessionTracker(sessionId)
-    this.status = new StatusLine((text, takenOver) => {
-      host.status(text, takenOver)
+    this.status = new StatusLine((text, takenOver, topicUrl) => {
+      host.status(text, takenOver, topicUrl)
     })
     this.outbox = new Outbox({
       after: (ms, fn) => {
@@ -323,6 +323,7 @@ export class Instance {
       instanceId: this.identity.instanceId,
       role,
       takeover: this.link.takeover,
+      ...(this.link.topicUrl === undefined ? {} : { topicUrl: this.link.topicUrl }),
       held: role === 'holder' ? this.commands.held() : [],
       running: this.commands.running(),
     })
@@ -342,7 +343,7 @@ export class Instance {
         this.link.standingBy()
         return role === 'standby' && this.link.live ? 'nothing' : 'new'
       case 'holder':
-        return this.held(answer.takeover, answer.commands, poll)
+        return this.held(answer, poll)
     }
   }
 
@@ -351,15 +352,14 @@ export class Instance {
    * registration it takes, protocol rule 1): the instance registers, as for `register`.
    */
   private held(
-    takeover: boolean,
-    commands: Extract<PollResponse, { kind: 'holder' }>['commands'],
+    { takeover, topicUrl, commands }: Extract<PollResponse, { kind: 'holder' }>,
     poll: number,
   ): 'new' | 'nothing' {
     if (!this.link.holds) {
       this.link.forgotten()
       return 'new'
     }
-    const changed = this.link.answered(takeover)
+    const changed = this.link.answered(takeover, topicUrl)
     const added = this.commands.offer(this.sessionId, commands, poll)
     this.commands.pump()
     return changed || added ? 'new' : 'nothing'

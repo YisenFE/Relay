@@ -219,14 +219,14 @@ test('while the session is busy each message gets a mark and a small card with h
   await until(() => w.side().reactions.size === 1)
 })
 
-test('"不发了" on a waiting card cancels the message: the card says so, the mark goes, and no notice is posted, nor after a restart', async (t) => {
+test('"取消发送" on a waiting card cancels the message: the card says so, the mark goes, and no notice is posted, nor after a restart', async (t) => {
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
   const key = await w.says('算了吧', topic)
   const waiting = await w.posted(1)
   await until(() => w.side().reactions.size === 1)
-  const { card } = await w.presses(waiting, '不发了')
+  const { card } = await w.presses(waiting, '取消发送')
   assert.match(card?.text ?? '', /已取消，不会执行/)
   assert.equal(w.row(key).state, 'discarded')
   await until(() => w.side().reactions.size === 0 && w.row(key).noticeCard !== null)
@@ -338,29 +338,6 @@ test('an interrupted turn takes the waiting messages back: each card becomes the
   assert.equal(w.side().posted.length, 1)
 })
 
-test('"停" in a topic interrupts the turn that runs and gets a mark, no card; it goes nowhere else, and with nothing running it is a message like any other', async (t) => {
-  const w = await chatWorld(t)
-  const topic = await w.session('s1')
-  w.does('s1', 'busy')
-  w.via().sessions.setHolding('s1', 'answering')
-  const cancelled: AdapterRequest[] = []
-  wired.answer = (request) => {
-    if (request.op === 'cancel') cancelled.push(request)
-    return undefined
-  }
-  const key = await w.says(' 停！', topic)
-  await until(() => w.side().reactions.size === 1)
-  assert.deepEqual([...w.side().reactions.values()], [{ messageId: key, emoji: 'OK' }])
-  assert.equal(w.row(key).state, 'rejected')
-  assert.deepEqual(cancelled, [{ op: 'cancel', sessionId: 's1', promptId: 'p-1' }])
-  await quiet()
-  assert.equal(w.side().posted.length, 0)
-  await w.says('停一下再继续', topic)
-  assert.equal(w.side().posted.length, 1, 'a sentence is a message, which waits')
-  w.does('s1', 'idle')
-  assert.equal(w.row(await w.says('停', topic)).state, 'sent')
-})
-
 /** The fake adapter answers `/status` itself; `wired.answer` as the world set it does the rest. */
 function answersStatus(): void {
   const before = wired.answer
@@ -401,6 +378,35 @@ test('a command the agent answers itself is one card in the topic, busy or not, 
   )
 })
 
+test('a command answered with its choices has a button for each: one pressed goes to the session as the command whole, once, and the card says which', async (t) => {
+  const w = await chatWorld(t)
+  const topic = await w.session('s1')
+  const before = wired.answer
+  const choices = ['opus', 'sonnet'].map((label) => ({ label, command: `/model ${label}` }))
+  wired.answer = (request) =>
+    request.op === 'answer' && request.text === '/model'
+      ? { answer: { title: '切换模型', facts: [], note: '点一个就切换', choices } }
+      : before(request)
+  await w.says('/model', topic)
+  const cardId = await w.posted(1)
+  assert.deepEqual([...w.shows(cardId).buttons.keys()], ['opus', 'sonnet'])
+  const { card } = await w.presses(cardId, 'opus')
+  assert.equal(card?.text, '已选：/model opus')
+  await until(() => w.via().delivery.listable('s1').length === 1)
+  await w.presses(cardId, 'sonnet')
+  await quiet()
+  const sent = w.via().delivery.listable('s1')
+  assert.deepEqual(
+    sent.map(({ kind, text }) => [kind, text]),
+    [['slash', '/model opus']],
+  )
+  assert.equal(w.side().reactions.size, 0, 'it is no message of Feishu’s to mark')
+  w.via().takeover.set('s1', false, 'test')
+  w.clock.advance(11_000)
+  const late = await w.presses(cardId, 'sonnet')
+  assert.match(JSON.stringify(late), /没有接管/)
+})
+
 test('an answer Feishu did not take comes once the connection is back; not when its directory was taken out of security.dirs meanwhile', async (t) => {
   for (const dirs of [['/'], []]) {
     const w = await chatWorld(t)
@@ -416,16 +422,6 @@ test('an answer Feishu did not take comes once the connection is back; not when 
     await until(() => w.row(key).noticeCard !== null)
     assert.equal(w.side().posted.length, dirs.length)
   }
-})
-
-test('"停" said before it is known what the terminal does is not sent on: it says to try again; with the terminal gone it is a message like any other', async (t) => {
-  const w = await chatWorld(t)
-  const topic = await w.session('s1')
-  const key = await w.says('停', topic)
-  assert.match(w.shows(await w.posted(1)).text, /还不知道它在跑哪个回合，没能中断/)
-  assert.equal(w.row(key).state, 'rejected')
-  w.via().sessions.setLiveness('s1', 'detached')
-  assert.notEqual(w.row(await w.says('停', topic)).state, 'rejected')
 })
 
 test('what the same command printed before is not taken for what it prints now', async (t) => {
@@ -445,21 +441,6 @@ test('what the same command printed before is not taken for what it prints now',
     await w.walk(500)
   }
   assert.match(w.shows(await w.posted(1)).text, /已执行。/)
-})
-
-test('"停" that could not interrupt says why', async (t) => {
-  const w = await chatWorld(t)
-  const topic = await w.session('s1')
-  w.does('s1', 'busy')
-  w.via().sessions.setHolding('s1', 'answering')
-  for (const [n, answer, why] of [
-    [1, { ended: true }, /这个回合已经结束/],
-    [2, { failed: 'gone' }, /终端现在连不上，没能中断/],
-  ] as const) {
-    wired.answer = ({ op }) => (op === 'cancel' ? answer : undefined)
-    await w.says('中断', topic)
-    assert.match(w.shows(await w.posted(n)).text, why)
-  }
 })
 
 test('a message whose terminal went away as it ran: unknown, with "重新发送" and "不发了"; its result coming late closes the notice', async (t) => {

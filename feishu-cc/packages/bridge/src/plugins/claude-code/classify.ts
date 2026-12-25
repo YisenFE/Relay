@@ -17,8 +17,11 @@ import type { Generation } from './generation.ts'
 export const RESUME_REFUSAL =
   '/resume 会让终端换到另一个会话，飞书里不支持。要继续那个会话，请到它的话题里发消息；要让这个终端切过去，请在电脑上操作'
 
-/** Why a command that opens a dialog without arguments is refused (spec §7.5, the first line against dialogs). */
-export const DIALOG_REFUSAL = '这个命令不带参数会在终端打开选择框，请带上参数再发，比如 /model sonnet'
+/**
+ * Why a command that opens a dialog without arguments is refused, when it was not answered with its choices (answer.ts):
+ * the mod has not reported them yet (spec §7.5, the first line against dialogs).
+ */
+export const DIALOG_REFUSAL = '还不知道这个会话能选哪些，请把要换成的一起发，比如 /model sonnet'
 
 /** Why a known command in the wrong case is refused, naming `name` as Claude Code knows it (spec §7.5). */
 export function caseRefusal(name: string): string {

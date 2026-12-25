@@ -86,17 +86,28 @@ export function statusLine(trouble: Trouble | undefined, takeover: boolean | und
 export interface Mark {
   readonly text: string
   readonly takenOver: boolean
+  /** Opens the session's topic in Feishu. */
+  readonly topicUrl?: string
 }
 
 /** Green, not dim as the rest of that line is; and back to what the line was. */
 const GREEN = ['\u001B[22;32m', '\u001B[39;2m'] as const
 
+/** `text` as a link a terminal opens (OSC 8); as it is without an address, or with one that is not of the web. */
+function linked(text: string, url: string | undefined): string {
+  // Nothing in an address may end the sequence it stands in.
+  if (url === undefined || !/^https:\/\/[\x21-\x7E]+$/.test(url)) return text
+  return `\u001B]8;;${url}\u001B\\${text}\u001B]8;;\u001B\\`
+}
+
 /**
  * The person's own status line with the mark: on a row of its own above it, or, where `maxRows` leaves none for that,
- * at the head of its first. Taken over is a green dot, so that one look tells it from an empty grey one.
+ * at the head of its first. Taken over is a green dot, so that one look tells it from an empty grey one; its words
+ * open the session's topic, and say so.
  */
 export function markedLine(mark: Mark, own: string | null, maxRows: number): string {
-  const drawn = mark.takenOver ? `${GREEN[0]}● ${mark.text}${GREEN[1]}` : `○ ${mark.text}`
+  const words = mark.topicUrl === undefined ? mark.text : linked(`${mark.text} · 打开话题 ↗`, mark.topicUrl)
+  const drawn = mark.takenOver ? `${GREEN[0]}● ${words}${GREEN[1]}` : `○ ${mark.text}`
   if (own === null || own === '') return drawn
   return own.split('\n').length < maxRows ? `${drawn}\n${own}` : `${drawn} │ ${own}`
 }
@@ -133,12 +144,13 @@ export function failureText(kind: BridgeErrorKind, message: string): string {
  * only when the line changes. It only shows: whether the session is taken over is the link's to know (link.ts).
  */
 export class StatusLine {
-  private readonly draw: (text: string, takenOver?: boolean) => void
+  private readonly draw: (text: string, takenOver?: boolean, topicUrl?: string) => void
   private trouble: Trouble | undefined
   private shownTakeover: boolean | undefined
+  private topicUrl: string | undefined
   private shown: string | undefined
 
-  constructor(draw: (text: string, takenOver?: boolean) => void) {
+  constructor(draw: (text: string, takenOver?: boolean, topicUrl?: string) => void) {
     this.draw = draw
   }
 
@@ -147,16 +159,20 @@ export class StatusLine {
     this.show()
   }
 
-  /** The takeover to show once nothing stands in the way. */
-  takeover(takeover: boolean): void {
+  /** The takeover, and the link of the topic, to show once nothing stands in the way. */
+  takeover(takeover: boolean, topicUrl?: string): void {
     this.shownTakeover = takeover
+    this.topicUrl = takeover ? topicUrl : undefined
     this.show()
   }
 
   private show(): void {
     const line = statusLine(this.trouble, this.shownTakeover)
-    if (line === undefined || line === this.shown) return
-    this.shown = line
-    this.draw(line, troubleLine(this.trouble) === undefined ? this.shownTakeover : undefined)
+    const isWell = troubleLine(this.trouble) === undefined
+    const topicUrl = isWell ? this.topicUrl : undefined
+    const now = `${line ?? ''} ${topicUrl ?? ''}`
+    if (line === undefined || now === this.shown) return
+    this.shown = now
+    this.draw(line, isWell ? this.shownTakeover : undefined, topicUrl)
   }
 }

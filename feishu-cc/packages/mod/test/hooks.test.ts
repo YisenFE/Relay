@@ -3,8 +3,11 @@
 // them. The requests reach the test bridge through `$.http.fetch`, as they reach the real one over the socket.
 
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type {
+  ConfigRow,
   CommandRunHook,
   EngineInterface,
   HookStream,
@@ -159,6 +162,11 @@ class FakeEngine {
   /** What `ps -o etime=` prints for the process. */
   etime = ''
 
+  /** What `/config` lists; undefined: it cannot say. */
+  config: readonly ConfigRow[] | undefined = []
+  /** Each write of the environment, and each command run between them. */
+  readonly envWrites: unknown[] = []
+
   /** What `$.session.usage()` answers; undefined: it throws. */
   usage: SessionUsage | undefined
 
@@ -197,12 +205,24 @@ class FakeEngine {
     command: {
       run: (input) => {
         this.ran.push(input)
-        return Promise.resolve({ text: 'ran' })
+        this.envWrites.push(input.command)
+        return input.command === 'model' && input.args === 'nope'
+          ? Promise.reject(new Error('no such model'))
+          : Promise.resolve({ text: 'ran' })
       },
       register: (spec) => {
         if (this.failRegister !== undefined) return Promise.reject(this.failRegister)
         this.commands.push(spec)
         return Promise.resolve({ command: spec.name })
+      },
+    },
+    config: {
+      list: () => (this.config === undefined ? Promise.reject(new Error('no menu')) : Promise.resolve(this.config)),
+    },
+    env: {
+      set: (name, value) => {
+        this.envWrites.push([name, value])
+        return Promise.resolve({})
       },
     },
     turn: {
@@ -660,6 +680,7 @@ test('the host built from $ submits, runs and aborts through it, and reads the s
     'no text begins with /',
   )
   assert.equal(await host.runCommand('cost', ''), 'ran')
+  assert.deepEqual(engine.envWrites, ['cost'], 'only a switch of the model says that Feishu asked for it')
   assert.deepEqual(engine.ran, [{ command: 'cost', args: '' }])
   await host.abortTurn('t-1')
   assert.deepEqual(engine.aborted, [{ turnId: 't-1' }])
@@ -914,4 +935,41 @@ test('a plan approved in the terminal is told with the mode it went on in; a dia
   await assert.rejects(failed.answer, /aborted/)
   await clock.advance(0)
   assert.deepEqual(bridge.of('settled').at(-1)?.body.outcome, { kind: 'cancelled' })
+})
+
+test('a switch of the model sent from Feishu says so while it runs, and no longer, even when it fails', async () => {
+  const engine = new FakeEngine()
+  const host = hostOf(engine.$)
+  await host.runCommand('model', 'opus')
+  const during = [['FEISHU_CC_MODEL_SWITCH', '1'], 'model', ['FEISHU_CC_MODEL_SWITCH', undefined]]
+  assert.deepEqual(engine.envWrites, during)
+  await assert.rejects(host.runCommand('model', 'nope'), /no such model/)
+  assert.deepEqual(engine.envWrites, [...during, ...during])
+})
+
+test('the command of hooks.json allows a switch of the model only while Feishu asked for it', () => {
+  const file = readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8')
+  const { hooks } = JSON.parse(file) as { hooks: { PreModelSwitch: [{ hooks: [{ command: string }] }] } }
+  const [{ command }] = hooks.PreModelSwitch[0].hooks
+  const said = (value: string | undefined): string =>
+    execFileSync('/bin/sh', ['-c', command], {
+      env: value === undefined ? {} : { FEISHU_CC_MODEL_SWITCH: value },
+      encoding: 'utf8',
+    }).trim()
+  assert.deepEqual(JSON.parse(said('1')), {
+    hookSpecificOutput: { hookEventName: 'PreModelSwitch', permissionDecision: 'allow' },
+  })
+  assert.equal(said(undefined), '', 'one typed in the terminal is asked about')
+  assert.equal(said(''), '')
+})
+
+test('the figures name the models of the settings menu, and go without them when it cannot say', async () => {
+  const engine = new FakeEngine()
+  engine.usage = { context: { window: 200_000 }, rateLimits: [], startedAt: 1 }
+  engine.config = [{ key: 'theme' }, { key: 'model', options: ['default', 'opus'] }]
+  assert.deepEqual((await hostOf(engine.$).measured())?.models, ['default', 'opus'])
+  engine.config = undefined
+  const without = await hostOf(engine.$).measured()
+  assert.equal(without?.model, 'claude-opus-5-6')
+  assert.equal(without.models, undefined)
 })

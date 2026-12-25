@@ -3,7 +3,7 @@
 // after a restart and the tests all go through `pageOf`; posts.ts says where one starts and ends. What Claude did before
 // it is on a card laid out as the terminal has it (process-card.ts).
 
-import { brief, card, type Element, markdown, note, plain } from '../../ui/card.ts'
+import { brief, button, card, type Element, listed, markdown, note, plain } from '../../ui/card.ts'
 import { lasted } from '../../ui/time.ts'
 import type { Card } from '../feishu/contract.ts'
 import { headline, shownText } from './text.ts'
@@ -115,7 +115,12 @@ export function sourceName(source: string | undefined): string {
 }
 
 /** What stands under a turn that runs. */
-export const RUNNING = note('✻ Working…')
+const RUNNING = note('✻ Working…')
+
+/** The same with what ends the turn, as the terminal has its "esc to interrupt" there. */
+export function runningLine(sessionId: string | undefined): Element {
+  return sessionId === undefined ? RUNNING : listed(RUNNING, [button('中断', 'render.cancel', { sessionId })])
+}
 
 function lastOf({ closes, opens, turn, ending }: View): Element[] {
   if (!closes) return []
@@ -163,6 +168,6 @@ export function runningCard(): Card {
 export function cutOffCard(shown: Card): Card {
   const { elements } = shown['body'] as { readonly elements: readonly Element[] }
   const text = `⎿ ${ENDINGS.released}`
-  const runs = JSON.stringify(elements.at(-1)) === JSON.stringify(RUNNING)
+  const runs = JSON.stringify(elements.at(-1)).includes(JSON.stringify(RUNNING))
   return card(runs ? [...elements.slice(0, -1), note(text)] : elements, { summary: text })
 }

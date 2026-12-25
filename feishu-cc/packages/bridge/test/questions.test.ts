@@ -181,7 +181,7 @@ test('a plan is on its card, approved there; what to change goes back to Claude'
   assert.equal((await w.presses(unread, '提修改意见', { note: ' ' })).toast, '请先写要改什么')
   const revised = await w.presses(unread, '提修改意见', { note: '先写测试' })
   assert.match(revised.card?.text ?? '', /已提修改意见：先写测试/)
-  assert.equal(revised.card?.title, '计划')
+  assert.equal(revised.card?.title, '计划：已提修改意见')
   assert.deepEqual(await second, { kind: 'revise', text: '先写测试' })
   void w.asks('p3', PLAN)
   const third = await w.posted(3)

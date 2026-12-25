@@ -64,7 +64,7 @@
 //     holds the session: nothing timed counts for that (17). A message that waited past it is withdrawn (8). Policy, by
 //     default: when the holder's process ends, or it leaves the session, or its mod is turned off, the eligible member
 //     used last holds next; turning the mod back on compares by the `usedAt` the member had. Answer a registration
-//     `holder` (with the takeover and the member's `usedAt`) when the registering member is the one chosen; `standby`
+//     `holder` (with the takeover, the link of the topic and the member's `usedAt`) when the registering member is the one chosen; `standby`
 //     (with its `usedAt`, and the holder's pid and the takeover while there is a holder) when another is; `replaced`
 //     when its instance is not the process's newest (16). Answer the same registration sent again the same way: it
 //     changes nothing more (2).
@@ -102,13 +102,13 @@
 //     counts for the holder too. Say in the answer whether a `used` event of the request was adopted (`used`, with the
 //     adopted `useSeq` and `usedAt`); the mod registers a use that was not.
 //  4. Polls. POST /sessions/{id}/poll comes from every member's newest instance, holder or not, with the role it
-//     believes it has. Answer `holder` (the takeover and the commands not yet confirmed, in the order their messages
-//     came, 14) to the holder, `standby` (the
+//     believes it has. Answer `holder` (the takeover, the link of the topic, and the commands not yet confirmed, in the
+//     order their messages came, 14) to the holder, `standby` (the
 //     holder's pid and the takeover while there is a holder) to the other members, `register` to the member chosen and
 //     not yet registered (1) and to an instance the bridge does not know on the session (it restarted without its
 //     store, or the process left the session), and `replaced` to an instance that is not its process's newest (16).
-//     Answer at once when the role differs from the one the poll believes, when the holder's `takeover` is not what the
-//     bridge holds, or when one of the holder's commands is not in `held`; otherwise hold the poll for up to
+//     Answer at once when the role differs from the one the poll believes, when the holder's `takeover` or `topicUrl` is not
+//     what the bridge holds, or when one of the holder's commands is not in `held`; otherwise hold the poll for up to
 //     POLL_HOLD_MS, answering as soon as one of those changes. `running` lists the commands the instance runs now,
 //     whatever its role (15). Its results come beside the polls, never in their way, so a poll is never late because a
 //     `done` is slow. Two delays of the mod's own show only to a bridge that answers wrongly: a poll answered at once
@@ -305,7 +305,7 @@ export { parse, ProtocolError } from './reader.ts'
  * added, or the wording of a rule. A reader lets extra fields pass (`readObject` in reader.ts), so an optional field
  * added is compatible in fact; it still raises the version, so that no change has to be judged one by one.
  */
-export const PROTOCOL_VERSION = 5
+export const PROTOCOL_VERSION = 6
 
 /** Every request carries the install token as `authorization: Bearer <token>`; a wrong one answers 401. */
 export const AUTHORIZATION = 'authorization'
@@ -324,10 +324,11 @@ export const BACKOFF_CAP_MS = 5000
 export const POLL_HOLD_MS = 25_000
 
 /**
- * Slash commands known to open a dialog when sent without arguments, which the bridge refuses from Feishu (rule 9).
- * The bridge may grow the list as more are found; one not on it that opens a dialog is reported `dialog` (6).
+ * Slash commands known to open a dialog when sent without arguments, which the bridge never sends from Feishu (rule 9):
+ * it lets the person choose there. The bridge may grow the list as more are found; one not on it that opens a dialog is
+ * reported `dialog` (6).
  */
-export const DIALOG_WITHOUT_ARGUMENTS: readonly string[] = ['model']
+export const DIALOG_WITHOUT_ARGUMENTS: readonly string[] = ['model', 'effort']
 
 /**
  * The other names Claude Code takes `/resume` by (measured: 2.1.353 resolves `continue` to `resume`). The end-to-end run
@@ -530,12 +531,13 @@ export const registration = object({
 export type Registration = Read<typeof registration>
 
 /**
- * `holder`: this instance holds the session, and whether it is taken over. `standby`: another member holds it, in the
+ * `holder`: this instance holds the session, whether it is taken over, and the link that opens its topic in Feishu once
+ * it has one. `standby`: another member holds it, in the
  * process `holderPid`, or nobody does yet. `replaced`: a newer load of the mod in this process is the one the bridge
  * counts (rule 16). `usedAt`: the member's, as the bridge keeps it (rule 2).
  */
 export const registrationResponse = union('kind', {
-  holder: { takeover: flag, usedAt: integer },
+  holder: { takeover: flag, topicUrl: optional(text), usedAt: integer },
   standby: { usedAt: integer, takeover: optional(flag), holderPid: optional(integer) },
   replaced: {},
   unverified: {},
@@ -581,7 +583,7 @@ const delivered: Reader<Delivered> = readCommand
 
 /**
  * `POST /sessions/{id}/poll`, from every member's newest instance. `role`: what it believes it is. `takeover`: whether
- * it shows the session as taken over. `held`: the commands it has and has not seen confirmed (a submit kept while the
+ * it shows the session as taken over. `topicUrl`: the topic's link, as it was given it. `held`: the commands it has and has not seen confirmed (a submit kept while the
  * session is busy, one whose start is out). `running`: the commands it confirmed that have not returned in the terminal
  * yet (rule 15). Rule 4 says when to answer.
  */
@@ -589,19 +591,20 @@ export const pollRequest = object({
   instanceId: name,
   role: literal('holder', 'standby'),
   takeover: flag,
+  topicUrl: optional(text),
   held: list(name),
   running: list(name),
 })
 export type PollRequest = Read<typeof pollRequest>
 
 /**
- * `holder`: this instance holds the session; whether it is taken over, and every command of it not yet confirmed.
+ * `holder`: this instance holds the session; whether it is taken over, the link of its topic, and every command of it not yet confirmed.
  * `standby`: another member holds it, in the process `holderPid`, or nobody does yet (rule 1). `register`: register now,
  * with the session's state: the instance was chosen to hold it, or the bridge does not know it on the session.
  * `replaced`: a newer load of the mod in this process is the one the bridge counts (rule 16).
  */
 export const pollResponse = union('kind', {
-  holder: { takeover: flag, commands: list(delivered) },
+  holder: { takeover: flag, topicUrl: optional(text), commands: list(delivered) },
   standby: { takeover: optional(flag), holderPid: optional(integer) },
   register: {},
   replaced: {},
@@ -641,7 +644,7 @@ export const ack = object({})
  * answer was given over, and what part of the model's window they are; only the window before the first answer.
  * `rateLimits`: each window of the account the latest answer reported (`five_hour`, `seven_day`, ...), none off a
  * subscription; `resetsAt` is ISO 8601. `costUsd`: an estimate at API prices, not a bill. `startedAt`: when the session
- * was first launched, or last cleared.
+ * was first launched, or last cleared. `models`: the names `/model` takes, as Claude Code's own menu lists them.
  */
 export const figures = object({
   at: integer,
@@ -652,6 +655,7 @@ export const figures = object({
   rateLimits: list(object({ kind: text, percentUsed: number, resetsAt: optional(text) })),
   costUsd: optional(number),
   startedAt: number,
+  models: optional(list(text)),
 })
 export type Figures = Read<typeof figures>
 
