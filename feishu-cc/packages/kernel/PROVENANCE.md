@@ -4,6 +4,10 @@ This package is the L0 plugin kernel of dreamux-next, the user's private reposit
 dreamux-next is no longer synced. Every change made to the imported code is listed below with its reason, so that
 `git diff 094a0c5 -- packages/kernel` reads against this file.
 
+Since 2026-12-24 feishu-cc lives in the Relay repository, whose history begins with the import. The commits named here,
+094a0c5 and 011b58d among them, are in the user's local repository simples: run the `git` commands of this file there,
+up to its commit a5394e2, which the import equals.
+
 ## Source
 
 - Repository: https://github.com/YisenFE/dreamux-next (private, read only).

@@ -17,7 +17,8 @@ feishu-cc lets one person take over the Claude Code sessions on their own machin
 
 ## Working rules
 
-- Commit locally. Pushing waits for the user's word.
+- Commit locally. Pushing waits for the user's word, and the first push of this directory for a word of its own (`docs/requirements.md` §7, “搬进 Relay”).
+- The user's installed feishu-cc runs from the worktree `~/Developer/personal/Relay-worktrees/installed`. Never edit there; move it forward only to deliver (`CONTRIBUTING.md`, “Where the code is, and where it runs from”).
 - Features come first. `npm run check` (the fast check) passes before every commit, and a milestone is done when it passes and the milestone's real scenarios pass against the real Claude Code and Feishu. Mutation testing (`check:changed`, `check:full`, `baselines` for mutants) waits until the features are stable; do not run it, tune it or add tests only for a mutant. The user, 2026-12-21: “我们之前花了大部分时间做变异测试等，现在我们要以功能交付为目标，功能交付我使用后大概率会有bad case和需求功能改动，优化，所以花费大量时间在变异测试等上是不合理的，等我们功能稳定后再做这件事情是比较合理的” (`docs/requirements.md` §7; it replaces the 2026-12-17 choice).
 - Report what was measured. Say plainly what was not tested, and whether testing it needs the user's help.
 - The repository is private and may be opened later: code carries no internal domains, local paths, app IDs or secrets. The docs need no scrubbing.
