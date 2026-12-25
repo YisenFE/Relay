@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lineUp, SET_ASIDE_MS, SHELL_GRACE_MS, stopOf, type Marks, type Stop } from '../src/queue.ts'
+import { lineUp, SET_ASIDE_MS, SHELL_GRACE_MS, spots, stopOf, type Marks, type Stop } from '../src/queue.ts'
 import type { Session, Status } from '../src/sessions.ts'
 import type { Tail } from '../src/transcript.ts'
 
@@ -53,4 +53,12 @@ test('a dialog opened after the answer is a stop of its own, called again though
   assert.deepEqual(ids(lineUp([answered], marks, NOW).waiting), [])
   const dialog = stopOf({ ...session('a', 'waiting'), waitingFor: 'dialog open' }, tail('1', NOW - 5 * MIN)) as Stop
   assert.deepEqual(ids(lineUp([dialog], marks, NOW).waiting), ['a'])
+})
+
+test('the arrow keys reach the title of the set-aside group, and what is under it once it is open', () => {
+  const line = lineUp([stop('a', 40), stop('b', 5), stop('c', 900), stop('d', 300)], none, NOW)
+  const names = (open: boolean): string[] => spots(line, open).map(spot => (spot === 'aside' ? spot : spot.session.id))
+  assert.deepEqual(names(false), ['a', 'b', 'aside'])
+  assert.deepEqual(names(true), ['a', 'b', 'aside', 'd', 'c'])
+  assert.deepEqual(spots(lineUp([stop('a', 40)], none, NOW), true).length, 1)
 })

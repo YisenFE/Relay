@@ -4,7 +4,7 @@ import { statSync } from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import { askForBrief, plainBrief, type Brief } from './brief.ts'
 import { goTo } from './ghostty.ts'
-import { lineUp, stopOf, type Line, type Stop } from './queue.ts'
+import { lineUp, spots, stopOf, type Line, type Spot, type Stop } from './queue.ts'
 import { draw, type Click, type Frame } from './screen.ts'
 import { configDirs, openSessions, type Session } from './sessions.ts'
 import { Store } from './store.ts'
@@ -21,6 +21,7 @@ const later = new Map<string, { stopId: string; order: number }>()
 const briefs = new Map<string, Brief | 'reading' | 'failed'>()
 const files = new Map<string, { path: string; size: number; status: string; tail: Tail }>()
 let line: Line = { waiting: [], stillRunning: [], setAside: [] }
+/** A session ID, or 'aside' for the title of the group that is set aside. */
 let picked: string | undefined
 let input = ''
 let recall = false
@@ -37,7 +38,7 @@ function look(): void {
     return stop ? [stop] : []
   })
   line = lineUp(stops, { done: store.done, later }, Date.now())
-  if (picked !== undefined && !everyone().some(stop => stop.session.id === picked)) picked = undefined
+  if (picked !== undefined && !spots(line, true).some(spot => idOf(spot) === picked)) picked = undefined
   readAhead()
   paint()
 }
@@ -58,10 +59,11 @@ function tailOf(session: Session): Tail | undefined {
 }
 
 const everyone = (): Stop[] => [...line.waiting, ...line.stillRunning, ...line.setAside]
-const shown = (): Stop | undefined => everyone().find(stop => stop.session.id === picked) ?? line.waiting[0]
+const idOf = (spot: Spot): string => (spot === 'aside' ? spot : spot.session.id)
+const shown = (): Spot | undefined => spots(line, true).find(spot => idOf(spot) === picked) ?? line.waiting[0]
 
 function readAhead(): void {
-  const next = [shown(), ...line.waiting.slice(0, BRIEFS_AHEAD)].filter(stop => stop !== undefined)
+  const next = [shown(), ...line.waiting.slice(0, BRIEFS_AHEAD)].filter(spot => spot !== undefined && spot !== 'aside')
   for (const stop of next) {
     const key = stop.id
     if (briefs.has(key) || Date.now() - stop.since < SETTLE_MS) continue
@@ -77,12 +79,13 @@ function readAhead(): void {
 }
 
 function paint(): void {
-  const stop = shown()
+  const spot = shown()
+  const stop = spot === 'aside' ? undefined : spot
   const brief = stop && briefs.get(stop.id)
   frame = draw(
     {
       line,
-      shown: stop,
+      shown: spot,
       brief: typeof brief === 'object' ? brief : undefined,
       briefState: typeof brief === 'object' ? 'ready' : (brief ?? 'reading'),
       firstPrompt: recall && stop ? firstPromptOf(stop) : '',
@@ -117,7 +120,7 @@ function say(text: string): void {
 }
 
 function act(click: Click): void {
-  if (click.do === 'aside') asideOpen = !asideOpen
+  if (click.do === 'aside') fold(!asideOpen)
   const stop = everyone().find(s => s.session.id === click.id)
   if (stop === undefined) return paint()
   const { session } = stop
@@ -159,27 +162,44 @@ async function go(stop: Stop, words: string): Promise<void> {
 }
 
 function move(step: number): void {
-  const all = asideOpen ? everyone() : [...line.waiting, ...line.stillRunning]
-  const at = all.findIndex(stop => stop === shown())
-  picked = all[Math.min(all.length - 1, Math.max(0, at + step))]?.session.id
+  const all = spots(line, asideOpen)
+  const now = shown()
+  const next = all[Math.min(all.length - 1, Math.max(0, all.findIndex(spot => spot === now) + step))]
+  picked = next && idOf(next)
   recall = false
   readAhead()
   paint()
 }
 
+function fold(open: boolean): void {
+  asideOpen = open
+  // Closed over the session being looked at, the title is what is left to stand on.
+  if (!open && line.setAside.some(stop => stop.session.id === picked)) picked = 'aside'
+}
+
+/** The arrow left works on the title and on every session under it, the arrow right only on the title. */
+function sideways(open: boolean): void {
+  if (picked === 'aside' || (!open && line.setAside.some(stop => stop.session.id === picked))) fold(open)
+}
+
 const decoder = new StringDecoder('utf8')
-const KEYS = /\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[200~([\s\S]*?)\x1b\[201~|\x1b\[([ABIO])|\x1b\[[\d;?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x1f\x7f]|[^\x00-\x1f\x7f]+/g
+const KEYS = /\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[200~([\s\S]*?)\x1b\[201~|\x1b\[([ABCDIO])|\x1b\[[\d;?]*[ -/]*[@-~]|\x1b[^[]?|[\x00-\x1f\x7f]|[^\x00-\x1f\x7f]+/g
 
 function typed(data: string): void {
   for (const [key, button, x, y, press, pasted, arrow] of data.matchAll(KEYS)) {
-    const id = shown()?.session.id ?? ''
+    const spot = shown()
+    const id = spot ? idOf(spot) : ''
     if (button !== undefined) {
       const hit = frame.clicks.find(c => c.row === Number(y) - 1 && c.from < Number(x) && c.to >= Number(x) - 1)
       if (button === '0' && press === 'M' && hit) act(hit.click)
-    } else if (pasted !== undefined) input += pasted.replace(/\s+/g, ' ')
+    } else if (key === '\x03') return quit()
     else if (arrow === 'A' || arrow === 'B') move(arrow === 'A' ? -1 : 1)
+    else if (arrow === 'C' || arrow === 'D') sideways(arrow === 'C')
     else if (arrow === 'I') store.log('shown', { waiting: line.waiting.length })
-    else if (key === '\x03') return quit()
+    else if (spot === 'aside') {
+      // No session here to type to.
+      if (key === '\r') act({ do: 'aside', id: '' })
+    } else if (pasted !== undefined) input += pasted.replace(/\s+/g, ' ')
     else if (key === '\r') act(input.trim() === '' ? { do: 'go', id } : { do: 'answer', id, text: input.trim() })
     else if (key === '\t') act({ do: 'recall', id })
     else if (key === '\x0e') act({ do: 'later', id })

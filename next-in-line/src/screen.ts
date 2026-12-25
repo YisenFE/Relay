@@ -1,13 +1,13 @@
 // Draws the window. Pure: state in, lines and click areas out.
 import type { Brief } from './brief.ts'
-import type { Line, Stop } from './queue.ts'
+import type { Line, Spot, Stop } from './queue.ts'
 
 export type Click = { do: 'go' | 'later' | 'done' | 'recall' | 'aside'; id: string } | { do: 'answer'; id: string; text: string }
 
 export interface View {
   readonly line: Line
-  /** The stop the card shows: the first in line unless the user moved to another. */
-  readonly shown: Stop | undefined
+  /** What the card shows: the first in line unless the user moved to another. */
+  readonly shown: Spot | undefined
   readonly brief: Brief | undefined
   readonly briefState: 'ready' | 'reading' | 'failed'
   readonly firstPrompt: string
@@ -54,15 +54,22 @@ export function draw(view: View, columns: number, rows: number): Frame {
   }
 
   const { shown } = view
+  const inner = cardWidth - 4
+  const card = (...parts: Part[]): void => place(row++, 0, cardWidth, ['  ', ...parts], CARD)
   let row = 0
-  if (shown === undefined) {
+  if (shown === 'aside') {
+    card('')
+    card({ text: `放了两小时以上 ${view.line.setAside.length} 个`, style: BOLD })
+    card('这些不再叫你，展开能看。')
+    card('')
+    card({ text: view.asideOpen ? ' ← 收起 ' : ' → 展开 ', style: KEY, click: { do: 'aside', id: '' } })
+    card('')
+  } else if (shown === undefined) {
     place(row++, 0, columns, [''], '')
     place(row++, 2, columns - 2, [{ text: '没有会话在等你', style: BOLD }], '')
     place(row++, 2, columns - 2, [{ text: '下一个停下来的会出现在这里。', style: DIM }], '')
   } else {
     const id = shown.session.id
-    const inner = cardWidth - 4
-    const card = (...parts: Part[]): void => place(row++, 0, cardWidth, ['  ', ...parts], CARD)
     const field = (label: string, text: string, most: number, style = ''): void => {
       const wrapped = wrap(text, inner - 8)
       const kept = wrapped.slice(0, most)
@@ -102,32 +109,42 @@ export function draw(view: View, columns: number, rows: number): Frame {
   }
 
   const list: Part[][] = []
-  const section = (title: string, stops: readonly Stop[], click?: Click): void => {
+  let standing = 0
+  const section = (title: Part, stops: readonly Stop[]): void => {
     if (stops.length === 0) return
     if (list.length > 0) list.push([''])
-    list.push([click ? { text: title, style: DIM, click } : { text: title, style: DIM }])
+    list.push([title])
   }
   const entry = (stop: Stop, width: number): Part[] => {
     const time = ago(view.now - stop.since)
     const name = cut(stop.session.name, width - widthOf(time) - 5)
     const on = stop === shown
-    return [{ text: on ? '▸ ' : '  ' }, { text: pad(name, width - widthOf(time) - 4), style: on ? BOLD : '', click: { do: 'go', id: stop.session.id } }, { text: time, style: DIM }]
+    if (on) standing = list.length
+    return [{ text: on ? '❯ ' : '  ' }, { text: pad(name, width - widthOf(time) - 4), style: on ? BOLD : '', click: { do: 'go', id: stop.session.id } }, { text: time, style: DIM }]
   }
   const listWidth = wide ? columns - cardWidth - 4 : columns - 2
   const { waiting, stillRunning, setAside } = view.line
-  section(`在等你 ${waiting.length} 个`, waiting)
+  section({ text: `在等你 ${waiting.length} 个`, style: DIM }, waiting)
   waiting.forEach(stop => list.push(entry(stop, listWidth)))
-  section(`停了，后台还有命令在跑 ${stillRunning.length} 个`, stillRunning)
+  section({ text: `停了，后台还有命令在跑 ${stillRunning.length} 个`, style: DIM }, stillRunning)
   stillRunning.forEach(stop => list.push(entry(stop, listWidth)))
-  section(`${view.asideOpen ? '▾' : '▸'} 放了两小时以上 ${setAside.length} 个`, setAside, { do: 'aside', id: '' })
+  const onAside = shown === 'aside'
+  section({ text: `${onAside ? '❯' : ' '} ${view.asideOpen ? '▾' : '▸'} 放了两小时以上 ${setAside.length} 个`, style: onAside ? BOLD : DIM, click: { do: 'aside', id: '' } }, setAside)
+  if (onAside) standing = list.length - 1
   if (view.asideOpen) setAside.forEach(stop => list.push(entry(stop, listWidth)))
 
   const top = wide && shown !== undefined ? 1 : row + 1
   const bottom = rows - 1
-  list.slice(0, Math.max(0, bottom - top)).forEach((parts, i) => place(top + i, wide && shown !== undefined ? cardWidth + 3 : 2, listWidth, parts, ''))
+  // A list longer than the window follows the arrow keys; an open group shows as much of itself as fits.
+  const room = Math.max(0, bottom - top)
+  const inSight = onAside ? list.length - 1 : standing
+  const first = Math.max(0, Math.min(standing, inSight - room + 1))
+  list.slice(first, first + room).forEach((parts, i) => place(top + i, wide && shown !== undefined ? cardWidth + 3 : 2, listWidth, parts, ''))
   for (let i = 0; i < bottom; i++) lines[i] ??= ''
   lines.length = bottom
-  place(bottom, 2, columns - 2, [{ text: view.notice || '↑↓ 换一个看   ctrl+c 退出', style: view.notice ? BOLD : DIM }], '')
+  const inGroup = onAside || (shown !== undefined && setAside.includes(shown))
+  const fold = !inGroup ? '' : view.asideOpen ? '← 收起   ' : '→ 展开   '
+  place(bottom, 2, columns - 2, [{ text: view.notice || `↑↓ 换一个看   ${fold}ctrl+c 退出`, style: view.notice ? BOLD : DIM }], '')
   return { lines, clicks: clicks.filter(c => c.row < rows), cursor: cursor !== undefined && cursor.row < bottom ? cursor : undefined }
 }
 

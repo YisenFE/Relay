@@ -19,8 +19,8 @@ const view = (more: Partial<View> = {}): View => {
 test('no line is wider than the window and there are never too many, at any size', () => {
   for (const columns of [40, 80, 103, 104, 200]) {
     for (const rows of [8, 14, 24, 60]) {
-      for (const recall of [false, true]) {
-        const { lines, clicks, cursor } = draw(view({ recall, input: '审计那张表单独留九十天，别的都是七天'.repeat(4) }), columns, rows)
+      for (const [recall, onAside] of [[false, false], [true, false], [false, true]] as const) {
+        const { lines, clicks, cursor } = draw(view({ recall, ...(onAside ? { shown: 'aside' } : {}), input: '审计那张表单独留九十天，别的都是七天'.repeat(4) }), columns, rows)
         assert.equal(lines.length, rows)
         for (const line of lines) assert.ok(widthOf(plain(line)) <= columns, `${columns}x${rows}: ${widthOf(plain(line))}`)
         for (const c of clicks) assert.ok(c.row < rows && c.from <= c.to && c.to < columns)
@@ -42,6 +42,29 @@ test('a click lands on the very words it is drawn under', () => {
   const others = clicks.filter(c => c.click.do === 'go' && c.click.id === 'b')
   assert.equal(others.length, 1)
   assert.match(under(others[0]!.row, others[0]!.from, others[0]!.to), /^会话 b/)
+})
+
+test('standing on the title of the set-aside group, the last line says which arrow opens or closes it', () => {
+  const last = (more: Partial<View>): string => plain(draw(view(more), 160, 30).lines.at(-1) as string)
+  assert.match(last({ shown: 'aside', asideOpen: false }), /→ 展开/)
+  assert.match(last({ shown: 'aside' }), /← 收起/)
+  const { line } = view()
+  assert.match(last({ line, shown: line.setAside[0] }), /← 收起/)
+  assert.doesNotMatch(last({}), /展开|收起/)
+})
+
+test('what the arrows stand on is in sight, however long the list and small the window', () => {
+  const setAside = Array.from({ length: 30 }, (_, i) => stop(`s${i}`, 900 + i))
+  const line = { ...view().line, setAside }
+  for (const [columns, rows] of [[160, 12], [60, 24]] as const) {
+    for (const shown of ['aside', ...setAside] as const) {
+      const marked = draw(view({ line, shown }), columns, rows).lines.map(plain).filter(text => text.includes('❯'))
+      assert.equal(marked.length, 1)
+      assert.ok(marked[0]?.includes(shown === 'aside' ? '放了两小时以上 30 个' : `会话 ${shown.id} `))
+    }
+  }
+  const opened = draw(view({ line, shown: 'aside' }), 160, 12).lines.map(plain).join('\n')
+  assert.match(opened, /会话 s0 /)
 })
 
 test('the options of a question it is held up on are shown and cannot be clicked', () => {

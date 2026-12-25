@@ -28,6 +28,14 @@ export interface Line {
   readonly setAside: readonly Stop[]
 }
 
+/** What the arrow keys can stand on: a session, or the title of the group that is set aside. */
+export type Spot = Stop | 'aside'
+
+export function spots(line: Line, asideOpen: boolean): Spot[] {
+  const aside: Spot[] = line.setAside.length === 0 ? [] : asideOpen ? ['aside', ...line.setAside] : ['aside']
+  return [...line.waiting, ...line.stillRunning, ...aside]
+}
+
 export function stopOf(session: Session, tail: Tail): Stop | undefined {
   if (session.status === 'busy') return undefined
   if (tail.said === '' && tail.told.length === 0) return undefined // opened, nothing asked yet
