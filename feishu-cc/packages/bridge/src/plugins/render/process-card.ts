@@ -6,11 +6,24 @@
 
 import type { Granularity } from '../../host/config-schema.ts'
 import type { Tally } from '../../host/contract.ts'
-import { brief, card, type Element, markdown, note, plain } from '../../ui/card.ts'
+import { brief, type Element, note, plain, small } from '../../ui/card.ts'
 import type { Card } from '../feishu/contract.ts'
 import { bytesOf, cutText, isTableRule, safeMarkdown, shownText, TABLES, tablesIn } from './text.ts'
 import { inputShown, outputOf } from './tools.ts'
-import { dot, type Ending, endingLine, happenedLine, headOf, runningLine, type Stops, workedFor } from './turn-card.ts'
+import {
+  dot,
+  type Ending,
+  endingLine,
+  endingNote,
+  happenedLine,
+  headOf,
+  LEAST,
+  runningLine,
+  standing,
+  type Stops,
+  turnCard,
+  workedFor,
+} from './turn-card.ts'
 import { type Block, isSeen, type Task, type ToolCall, type Turn } from './turn.ts'
 
 /** What a card of the process shows. */
@@ -83,8 +96,8 @@ const OUTCOME = 480
 
 /** The bytes a block takes, `detail` being what a call may take for what went in and came out. */
 function bytesOfBlock(block: Block, detail: number): number {
-  if (block.kind === 'text' || block.kind === 'note') return bytesOf(safeMarkdown(wordsOf(block))) + 100
-  if (block.kind === 'event') return bytesOf(block.event.text) + 100
+  if (block.kind === 'text' || block.kind === 'note') return bytesOf(safeMarkdown(wordsOf(block))) + 120
+  if (block.kind === 'event') return bytesOf(block.event.text) + 120
   if (block.kind !== 'tool') return 100
   const { call } = block
   // The room of what is still to come of a call is kept, for a full card has no more given back.
@@ -166,11 +179,11 @@ export function processCard(view: ProcessView): Card {
   const lines = linesOf(view)
   if (followedBy !== 'nothing') {
     const title = followedBy === 'process' ? '✻ Earlier steps' : workedFor(turn)
-    const shown = lines.length === 0 ? [note(title)] : [panel('all', title, lines)]
-    return card([...head, ...shown], { summary: title.slice(2) })
+    const shown = lines.length === 0 ? [standing(title)] : [panel('all', grey(title), lines, WHOLE)]
+    return turnCard([...head, ...shown], { summary: title.slice(2) })
   }
-  const last = ending === undefined ? runningLine(view.stops) : note(endingLine(turn, ending))
-  return card([...head, ...lines, last], {
+  const last = ending === undefined ? runningLine(view.stops) : endingNote(turn, ending)
+  return turnCard([...head, ...lines, last], {
     summary: ending === undefined ? 'Claude 正在运行…' : endingLine(turn, ending),
   })
 }
@@ -184,7 +197,7 @@ function linesOf(view: ProcessView): Element[] {
   const lines = groupsOf(view, blocks, details).flatMap(({ at, block, calls }) =>
     calls.length > 0 ? counted({ at, calls }) : lineOf(block, at, details(at - from), view.bare),
   )
-  return plan === undefined ? lines : [...lines, markdown(plannedText(plan.tasks), 'plan')]
+  return plan === undefined ? lines : [...lines, small(plannedText(plan.tasks), 'plan')]
 }
 
 /** What has one line: a block, or the calls beside each other that are counted together, from the block `at` on. */
@@ -249,8 +262,8 @@ const BLOCK = /^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||`{3}|~{3}|[-*_]{3,}\s*$)/
 function said(text: string, at: number, bare: boolean): Element {
   const own = text.trim()
   const [first = '', second = ''] = own.split('\n', 2)
-  const dot = !bare && (BLOCK.test(first) || isTableRule(second)) ? '●\n' : '● '
-  return markdown(`${dot}${bare ? plain(own) : safeMarkdown(own)}`, `t${String(at)}`)
+  const gap = !bare && (BLOCK.test(first) || isTableRule(second)) ? '\n' : ' '
+  return small(`<font color='grey-400'>●</font>${gap}${bare ? plain(own) : safeMarkdown(own)}`, `t${String(at)}`)
 }
 
 /** Calls counted on one line, `Read 1 file, ran 2 shell commands`, which opens on each of them. */
@@ -258,9 +271,12 @@ function counted({ at, calls: shown }: Run): Element[] {
   const calls = shown.map(({ call }) => call)
   const isRunning = calls.some(({ status }) => status === 'running')
   const last = calls.findLast(({ status }) => status === 'running')?.look?.tally
-  const line = panel(`g${String(at)}`, plain(tallied(calls, isRunning)), [
-    markdown(shown.map(({ call, detail }) => detailed(call, detail)).join('\n')),
-  ])
+  const line = panel(
+    `g${String(at)}`,
+    grey(plain(tallied(calls, isRunning))),
+    [small(shown.map(({ call, detail }) => detailed(call, detail)).join('\n'))],
+    CALLS,
+  )
   return last == null ? [line] : [line, note(`⎿ ${plain(brief(last.now, 80))}`)]
 }
 
@@ -332,7 +348,7 @@ function stood({ status }: ToolCall): string {
 function alone(at: number, call: ToolCall, detail: number): Element[] {
   const title = `${dot(call.status)} ${headOfCall(call)}${call.status === 'running' ? '…' : ''}`
   const code = codeOf(call, detail)
-  const line = code === '' ? markdown(title, `r${String(at)}`) : panel(`r${String(at)}`, title, [markdown(code)], false)
+  const line = code === '' ? small(title, `r${String(at)}`) : panel(`r${String(at)}`, title, [small(code)], CALLS)
   const came = outcomeOf(call)
   return came === '' ? [line] : [line, note(`⎿ ${came}`)]
 }
@@ -359,8 +375,22 @@ function plannedText(tasks: readonly Task[]): string {
   return shown.length === 0 ? '（计划已清空）' : shown.join('\n')
 }
 
+/** The size of a line that others are folded under, its arrow as high as its words. */
+interface Size {
+  readonly words: string
+  readonly arrow: string
+}
+
+/** The size of a line of calls, and of the one that all that was done is folded under. */
+const CALLS: Size = { words: 'notation', arrow: '12px 12px' }
+const WHOLE: Size = { words: LEAST, arrow: '10px 10px' }
+
+function grey(words: string): string {
+  return `<font color='grey'>${words}</font>`
+}
+
 /** Elements folded under a line; its id keeps it open for who opened it while the card is written. */
-function panel(id: string, title: string, elements: readonly Element[], isGrey = true): Element {
+function panel(id: string, title: string, elements: readonly Element[], size: Size): Element {
   return {
     tag: 'collapsible_panel',
     element_id: id,
@@ -368,9 +398,13 @@ function panel(id: string, title: string, elements: readonly Element[], isGrey =
     padding: '0px 0px 0px 12px',
     vertical_spacing: '6px',
     header: {
-      title: { tag: 'markdown', content: isGrey ? `<font color='grey'>${title}</font>` : title },
+      title: {
+        tag: 'markdown',
+        content: title,
+        text_size: size.words,
+      },
       width: 'auto_when_fold',
-      icon: { tag: 'standard_icon', token: 'down-small-ccm_outlined', color: 'grey', size: '14px 14px' },
+      icon: { tag: 'standard_icon', token: 'down-small-ccm_outlined', color: 'grey', size: size.arrow },
       icon_position: 'follow_text',
       icon_expanded_angle: -180,
     },

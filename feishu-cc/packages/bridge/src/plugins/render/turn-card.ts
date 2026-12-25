@@ -3,7 +3,18 @@
 // after a restart and the tests all go through `pageOf`; posts.ts says where one starts and ends. What Claude did before
 // it is on a card laid out as the terminal has it (process-card.ts).
 
-import { brief, button, card, type Element, listed, markdown, note, plain } from '../../ui/card.ts'
+import {
+  brief,
+  button,
+  card,
+  type CardOptions,
+  type Element,
+  listed,
+  markdown,
+  note,
+  plain,
+  small,
+} from '../../ui/card.ts'
 import { lasted } from '../../ui/time.ts'
 import type { Card } from '../feishu/contract.ts'
 import { headline, shownText } from './text.ts'
@@ -44,6 +55,14 @@ const ENDINGS: Readonly<Record<Ending, string>> = {
   ended: 'Claude',
 }
 
+/** The green of the terminal's dot, as the person has it on theirs: Feishu's own is much darker. */
+const DONE = { 'cus-done': 'rgba(79,186,101,1)' }
+
+/** A card of a turn, with the colours its lines have. */
+export function turnCard(elements: readonly Element[], options: Pick<CardOptions, 'summary'> = {}): Card {
+  return card(elements, { ...options, colors: DONE })
+}
+
 /** The card of the text at `start`, up to `end`. */
 export function pageOf(view: View, start: Position, end: number): Card {
   const block = view.turn.blocks[start.block]
@@ -53,7 +72,7 @@ export function pageOf(view: View, start: Position, end: number): Card {
   const goesOn = end < text.length
   const shown = view.bare ? plain(text.slice(start.offset, end)) : shownText(text, start.offset, end)
   const elements = [...head, markdown(shown, 'text'), ...(goesOn ? [note('未完，接下一条')] : last)]
-  return card(elements, { summary: summaryOf(view, text) })
+  return turnCard(elements, { summary: summaryOf(view, text) })
 }
 
 /** Where the turn came from, on the first thing shown of it. */
@@ -67,17 +86,17 @@ export function headOf({ opens, late, turn }: Pick<View, 'opens' | 'late' | 'tur
 
 /**
  * The dot before a line of what was done, in the colour the terminal has it; blue while it is being done, where the
- * terminal's blinks: grey is too near the black of the dot before a text.
+ * terminal's blinks: grey is that of the dot before a text.
  */
 export function dot(status: 'running' | 'completed' | 'failed'): string {
-  const color = { running: 'blue', completed: 'green', failed: 'red' }[status]
+  const color = { running: 'blue', completed: 'cus-done', failed: 'red' }[status]
   return `<font color='${color}'>●</font>`
 }
 
 /** What happened of itself, such as a background agent that finished, a line each. */
 export function happenedLine({ text, failed }: Happened): Element {
   const mark = dot(failed ? 'failed' : 'completed')
-  return markdown(
+  return small(
     text
       .split('\n')
       .map((line) => `${mark} ${plain(brief(line, INPUT))}`)
@@ -114,8 +133,16 @@ export function sourceName(source: string | undefined): string {
   return NAMES.get(source ?? '') ?? '自动开始'
 }
 
+/** The size of the terminal's line of how the turn stands, `✻ …`: the smallest Feishu has. */
+export const LEAST = 'x-small'
+
+/** How the turn stands, under what was done. */
+export function standing(line: string): Element {
+  return { ...note(line), text_size: LEAST }
+}
+
 /** What stands under a turn that runs. */
-const RUNNING = note('✻ Working…')
+const RUNNING = standing('✻ Working…')
 
 /** A turn by its session and its prompt, which its own button names: pressed late, it ends no turn that came after. */
 export type Stops = Readonly<{ sessionId: string; promptId: string }>
@@ -128,9 +155,15 @@ export function runningLine(stops: Stops | undefined): Element {
 function lastOf({ closes, opens, turn, ending }: View): Element[] {
   if (!closes) return []
   if (ending === undefined) return [RUNNING]
-  if (ending !== 'answer') return [note(endingLine(turn, ending))]
+  if (ending !== 'answer') return [endingNote(turn, ending)]
   // The process above has said how long it took.
-  return opens && tookOf(turn) >= 1000 ? [note(workedFor(turn))] : []
+  return opens && tookOf(turn) >= 1000 ? [standing(workedFor(turn))] : []
+}
+
+/** `endingLine` on a card: as small as the line of a turn that runs, unless it says what went wrong. */
+export function endingNote(turn: Turn, ending: Ending): Element {
+  const line = endingLine(turn, ending)
+  return line.startsWith('✻') ? standing(line) : note(line)
 }
 
 /** How a turn ended that ended without an answer, or was cut off, as the terminal's last line of it. */
@@ -158,19 +191,20 @@ function summaryOf({ ending, closes }: View, text: string): string {
 
 /** What stands in place of a card Feishu refuses even without its Markdown: how the turn stands is still on it. */
 export function leastCard({ turn, ending, closes }: Pick<View, 'turn' | 'ending' | 'closes'>): Card {
-  const last = ending === undefined ? RUNNING : note(endingLine(turn, ending))
-  return card([note('这一段飞书不收，内容请看终端'), ...(closes ? [last] : [])])
+  const last = ending === undefined ? RUNNING : endingNote(turn, ending)
+  return turnCard([note('这一段飞书不收，内容请看终端'), ...(closes ? [last] : [])])
 }
 
 /** The least a card of a turn that runs says: what one left by an earlier run of the bridge is taken for. */
 export function runningCard(): Card {
-  return card([RUNNING])
+  return turnCard([RUNNING])
 }
 
 /** `shown`, a card of a turn that ran, as the end of its takeover leaves it: what it showed, and that no more comes. */
 export function cutOffCard(shown: Card): Card {
   const { elements } = shown['body'] as { readonly elements: readonly Element[] }
   const text = `⎿ ${ENDINGS.released}`
-  const runs = JSON.stringify(elements.at(-1)).includes(JSON.stringify(RUNNING))
-  return card(runs ? [...elements.slice(0, -1), note(text)] : elements, { summary: text })
+  // By its words: an earlier build had them in another size.
+  const runs = JSON.stringify(elements.at(-1)).includes(JSON.stringify(RUNNING['content']))
+  return turnCard(runs ? [...elements.slice(0, -1), note(text)] : elements, { summary: text })
 }

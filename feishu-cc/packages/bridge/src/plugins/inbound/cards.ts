@@ -13,6 +13,7 @@ import {
   note,
   plain,
   row as side,
+  small,
   type Topic,
   topicButton,
 } from '../../ui/card.ts'
@@ -72,7 +73,7 @@ export function waitingCard(message: Inbound, line: string): Card {
   const { key, attempt } = message
   const said = `${plain(line)}\n<font color='grey'>${plain(quote(message, GLANCED))}</font>`
   const cancel = button('取消发送', ACTIONS.discard, { key, attempt })
-  return card([listed({ ...markdown(said), text_size: 'notation' }, [cancel])], { summary: line })
+  return card([listed(small(said), [cancel])], { summary: line })
 }
 
 /** How much of what a slash command printed its card shows, in characters. */

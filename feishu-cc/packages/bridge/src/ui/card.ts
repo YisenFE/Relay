@@ -18,9 +18,14 @@ export function markdown(content: string, id?: string): Element {
   return { tag: 'markdown', content, ...(id === undefined ? {} : { element_id: id }) }
 }
 
+/** `markdown`, one size smaller. */
+export function small(content: string, id?: string): Element {
+  return { ...markdown(content, id), text_size: 'notation' }
+}
+
 /** Small grey text. */
 export function note(content: string): Element {
-  return { tag: 'markdown', content: `<font color='grey'>${content}</font>`, text_size: 'notation' }
+  return small(`<font color='grey'>${content}</font>`)
 }
 
 export function divider(): Element {
@@ -176,18 +181,36 @@ export function folded(title: string, elements: readonly Element[]): Element {
   }
 }
 
-/** A whole card; `summary` is what the chat list and the phone's notification show. */
-export function card(
-  elements: readonly Element[],
-  options: { readonly title?: string; readonly tone?: Tone; readonly summary?: string } = {},
-): Card {
-  const { title, tone = 'blue', summary } = options
+/** What a card has beside its elements. */
+export interface CardOptions {
+  readonly title?: string
+  readonly tone?: Tone
+  /** What the chat list and the phone's notification show. */
+  readonly summary?: string
+  /** Colours of the card's own by the names its text has them under, which begin with `cus-`, each `rgba(…)`. */
+  readonly colors?: Readonly<Record<string, string>>
+}
+
+/** A whole card. */
+export function card(elements: readonly Element[], options: CardOptions = {}): Card {
+  const { title, tone = 'blue', summary, colors } = options
   return {
     schema: '2.0',
-    config: { update_multi: true, ...(summary === undefined ? {} : { summary: { content: summary } }) },
+    config: {
+      update_multi: true,
+      ...(summary === undefined ? {} : { summary: { content: summary } }),
+      ...(colors === undefined ? {} : { style: { color: inBothModes(colors) } }),
+    },
     ...(title === undefined ? {} : { header: { title: { tag: 'plain_text', content: title }, template: tone } }),
     body: { elements },
   }
+}
+
+/** Each colour the same on a light screen and on a dark one. */
+function inBothModes(colors: Readonly<Record<string, string>>): Element {
+  return Object.fromEntries(
+    Object.entries(colors).map(([name, color]) => [name, { light_mode: color, dark_mode: color }]),
+  )
 }
 
 /** A card as the content of a message. */

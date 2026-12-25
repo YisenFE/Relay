@@ -687,19 +687,44 @@ test('many calls that run at once: each has its line and the latest open, though
   assert.match(all, /\+line 59/)
 })
 
-test('the dot of a call has the colour of the terminal: green once done, red when it failed; blue while it runs; a text has none', () => {
+test('the dot of a call has the colour of the terminal: green once done, red when it failed; blue while it runs; that of a text is light grey', () => {
   const told = new Told()
     .called('Edit', { file_path: '/work/a.ts' }, {})
     .called('Edit', { file_path: '/work/b.ts' }, 'no such file', 'failed')
     .called('Edit', { file_path: '/work/c.ts' })
     .said('好')
   const written = JSON.stringify(cards(told)[0])
-  assert.deepEqual(written.match(/<font color='(\w+)'>●<\/font> \*\*Update\*\*\([abc]/g), [
-    "<font color='green'>●</font> **Update**(a",
+  assert.deepEqual(written.match(/<font color='([\w-]+)'>●<\/font> \*\*Update\*\*\([abc]/g), [
+    "<font color='cus-done'>●</font> **Update**(a",
     "<font color='red'>●</font> **Update**(b",
     "<font color='blue'>●</font> **Update**(c",
   ])
-  assert.match(written, /"● 好"/)
+  assert.match(written, /"<font color='grey-400'>●<\/font> 好"/)
+})
+
+test('what was done is a size smaller than the answer, how the turn stands smaller still; each card names its green', () => {
+  /** The words and the size of every text on a card, the lines others are folded under among them. */
+  const sizesOf = (made: Card | undefined): string[] =>
+    [...JSON.stringify(made).matchAll(/"tag":"markdown","content":"((?:[^"\\]|\\.)*)"([^}]*)/g)].map(
+      ([, words = '', rest = '']) =>
+        `${words.replace(/<[^>]*>/g, '').slice(0, 8)} ${/"text_size":"([\w-]+)"/.exec(rest)?.[1] ?? 'normal'}`,
+    )
+  const told = new Told()
+    .said('先看看')
+    .called('Read', { file_path: '/work/a.ts' }, {})
+    .called('Edit', { file_path: '/work/b.ts' }, {})
+  const running = cards(told)
+  const small = sizesOf(running[0])
+  assert.equal(small.at(-1), '✻ Workin x-small')
+  assert.ok(small.length > 3 && small.slice(0, -1).every((line) => line.endsWith(' notation')), small.join())
+  const [done, answer] = cards(told.said('好了。', 'end_turn'), { ending: 'answer' })
+  assert.equal(sizesOf(done)[0], '✻ Worked x-small')
+  assert.deepEqual(sizesOf(answer), ['好了。 normal'])
+  const green = { light_mode: 'rgba(79,186,101,1)', dark_mode: 'rgba(79,186,101,1)' }
+  for (const made of [...running, done, answer, ...running.map(cutOffCard)])
+    assert.deepEqual((made?.['config'] as Record<string, Json> | undefined)?.['style'], {
+      color: { 'cus-done': green },
+    })
 })
 
 test('what follows a name in words stands apart from it', () => {
