@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>叫号机（交互原型）</title>
+<!-- 原型，用完可以扔。要回答的问题：你同时开着好几个会话，刚回完一句，下一个该回谁，谁来告诉你、怎么告诉你。
+     双击就能打开，不联网，不存东西。会话、项目、数字都是编的，没有接真的 Claude 和飞书。
+     地址后面加 #now 看现在的样子，加 #away 看人在外面的样子。 -->
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{
+  --slate:#434E66;--slate-line:#5E6A85;--pale:#F1F4FA;--pale-2:#C3CBDB;--lamp:#FFD36B;
+  --term:#1A1B26;--term-2:#2A2D3E;--term-line:#4A4E69;--t:#C0CAF5;--t-dim:#8A91B4;--t-hi:#E6EAFB;
+  --ink:#1F2329;--ink-2:#646A73;--line:#DEE0E3;--fill:#F2F3F5;--blue:#1456F0;
+  --narr:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,"PingFang SC",monospace;
+}
+body{margin:0;background:var(--slate);color:var(--pale);font:15px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.page{max-width:1240px;margin:0 auto;padding:32px 36px 56px}
+
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 40px;align-items:end;margin-bottom:22px}
+h1{font:700 30px/1.3 var(--narr);margin:0 0 6px}
+.lede{font:16px/1.75 var(--narr);color:var(--pale-2);margin:0;max-width:40em}
+.seg{display:inline-flex;border:1px solid var(--slate-line);border-radius:7px;overflow:hidden}
+.seg button{padding:9px 16px;color:var(--pale-2);font-size:14px;line-height:1.3}
+.seg button[aria-pressed=true]{background:#fff;color:#27304A;font-weight:600}
+.cue{font:16px/1.7 var(--narr);color:var(--lamp);margin:0 0 16px;min-height:1.7em}
+
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start}
+.win{background:var(--term);color:var(--t);border-radius:11px;overflow:hidden;box-shadow:0 20px 50px rgba(18,24,40,.35);font:13px/1.7 var(--mono)}
+.bar{display:flex;align-items:center;gap:3px;background:#13141C;min-height:38px;padding:5px 12px;overflow-x:auto;scrollbar-width:none}
+.bar .t{padding:4px 11px;border-radius:6px;color:var(--t-dim);white-space:nowrap;font:12.5px/1.6 var(--ui)}
+.bar button.t:hover{color:var(--t-hi)}
+.bar .t[aria-selected=true]{background:var(--term-2);color:var(--t-hi)}
+.bar .title{color:var(--t-hi);font:600 13px/1.6 var(--ui);padding:0 2px}
+.bar .cnt{margin-left:auto;color:var(--t-dim);font:12.5px/1.6 var(--ui);white-space:nowrap}
+.body{padding:16px 18px 18px;min-height:400px;display:flex;flex-direction:column;gap:11px}
+.body p{margin:0}
+.u{background:var(--term-2);color:var(--t-hi);padding:4px 10px;margin:0 -10px!important}
+.c{display:grid;grid-template-columns:18px minmax(0,1fr)}
+.c::before{content:"●";color:var(--t)}
+.c.run::before{color:#9ECE6A}
+.c.run{color:var(--t-dim)}
+.push{margin-top:auto}
+.field{display:flex;gap:9px;border-top:1px solid var(--term-line);border-bottom:1px solid var(--term-line);padding:7px 0;align-items:center}
+.field input{flex:1;min-width:0;background:none;border:0;color:var(--t-hi);outline:0;font:inherit;padding:2px 0}
+.field input::placeholder{color:var(--t-dim)}
+.field:focus-within{border-color:var(--lamp)}
+.send{background:var(--t-hi);color:#1A1B26;border-radius:5px;padding:4px 13px;font:600 13px/1.5 var(--ui);flex:none}
+.send:hover{background:var(--lamp)}
+
+/* 叫号：整页只有这一块是亮的 */
+.call{background:var(--lamp);color:#2B2410;margin:-16px -18px 0;padding:15px 18px 16px}
+.call.in{animation:drop .32s cubic-bezier(.2,.8,.3,1)}
+@keyframes drop{from{transform:translateY(-14px);opacity:.2}}
+.call .who{font:700 20px/1.35 var(--ui);display:block}
+.call .since{font:13px/1.6 var(--ui);color:#5C4C18}
+.call dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:11px 0 0;font:14px/1.6 var(--ui)}
+.call dt{color:#6B591F}
+.call dd{margin:0}
+.call dd.need{font-weight:600}
+.raw{margin:11px 0 0;padding:9px 11px;background:rgba(255,255,255,.45);font:12.5px/1.7 var(--mono);border-radius:5px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.opts button{background:#2B2410;color:#FFE9B0;border-radius:5px;padding:6px 14px;font:600 14px/1.5 var(--ui)}
+.opts button:hover{background:#000}
+.call .field{border-color:#A98A34;margin-top:12px}
+.call .field input{color:#2B2410;font:14px/1.6 var(--ui)}
+.call .field input::placeholder{color:#75622A}
+.call .field:focus-within{border-color:#2B2410}
+.call .send{background:#fff}
+.call :focus-visible{outline-color:#2B2410}
+.links{display:flex;gap:20px;margin-top:11px;font:14px/1.5 var(--ui)}
+.links button{text-decoration:underline;text-underline-offset:3px}
+.quiet{font:15px/1.75 var(--ui);color:var(--t)}
+.quiet b{color:var(--t-hi);font-size:17px}
+.line{list-style:none;margin:0;padding:0;font:14px/1.6 var(--ui)}
+.line li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #30334A;color:var(--t)}
+.line li span:last-child{color:var(--t-dim);white-space:nowrap}
+.cap{color:var(--t-dim);font:13px/1.6 var(--ui)}
+
+/* 手机 */
+.away{display:grid;grid-template-columns:minmax(0,1fr) 391px;gap:48px;align-items:start}
+.away .words{padding-top:26px}
+.away .words{font:17px/1.9 var(--narr);max-width:26em}
+.away .words p{margin:0 0 14px}
+.phone{width:391px;max-width:100%;height:720px;border-radius:52px;background:#0E1016;padding:8px;box-shadow:0 26px 60px rgba(18,24,40,.42),0 0 0 1.5px #6B7690}
+.glass{height:100%;border-radius:44px;overflow:hidden;background:#fff;color:var(--ink);display:flex;flex-direction:column;font:15.5px/1.5 var(--ui)}
+.glass :focus-visible{outline-color:var(--blue)}
+.sbar{padding:15px 30px 6px 36px;font-weight:600;display:flex;justify-content:space-between}
+.phead{text-align:center;font-weight:600;font-size:16.5px;padding:8px 0 11px;border-bottom:1px solid var(--line)}
+.chat{flex:1;overflow-y:auto;padding:16px 14px}
+.chat .day{text-align:center;color:#8F959E;font-size:12.5px;margin-bottom:14px}
+.card{border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.card .top{background:#FFF3D6;color:#7A4B00;font-weight:600;padding:9px 13px;display:flex;justify-content:space-between;gap:10px}
+.card .top span:last-child{font-weight:400}
+.card .in{padding:12px 13px 14px}
+.card .who{font-weight:600;font-size:17px;display:block}
+.card .since{color:var(--ink-2);font-size:13.5px}
+.card dl{margin:9px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.card dt{color:var(--ink-2)}
+.card dd{margin:0}
+.card .opts button{background:#fff;color:var(--blue);border:1px solid var(--blue);font-weight:500}
+.card .opts button:hover{background:#EAF0FF}
+.card .field{border:1px solid var(--line);border-radius:7px;padding:5px 6px 5px 11px;margin-top:11px}
+.card .field input{color:var(--ink);font:15px/1.6 var(--ui)}
+.card .field input::placeholder{color:#8F959E}
+.card .field:focus-within{border-color:var(--blue)}
+.card .send{background:var(--blue);color:#fff}
+.card .links{color:var(--ink-2)}
+.card .raw{background:var(--fill)}
+
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin:34px 0 0;border-top:1px solid var(--slate-line);padding-top:20px}
+.how h2{font:700 18px/1.5 var(--narr);margin:0 0 8px}
+.how ul{margin:0 0 18px;padding:0 0 0 1.1em;color:#DDE3EF}
+.how li{margin:0 0 6px}
+@media (max-width:980px){
+  .page{padding:22px 16px 40px}
+  header{grid-template-columns:minmax(0,1fr)}
+  .seg{width:100%}.seg button{flex:1;text-align:center;padding:10px 6px}
+  .desk,.away,.how{grid-template-columns:minmax(0,1fr)}
+  .desk .side{order:-1}
+  .body{min-height:0}
+  .away{gap:18px}.away .words{padding-top:0}.away .phone{order:-1;margin:0 auto;height:640px}
+}
+@media (prefers-reduced-motion:reduce){.call.in{animation:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div><h1>叫号机</h1><p class="lede">你回完一句，它叫下一个：等得最久的那个会话，和它要你做什么。它只排队，不替你判断，也不替你回话。</p></div>
+    <div class="seg" role="group" aria-label="看哪种情况">
+      <button type="button" data-a="view:now">现在</button><button type="button" data-a="view:desk">在电脑前</button><button type="button" data-a="view:away">在外面</button>
+    </div>
+  </header>
+  <p class="cue" aria-live="polite"></p>
+  <main></main>
+  <section class="how">
+    <div><h2>它怎么做</h2><ul>
+      <li>会话一停下就排进队里。只按等了多久排，等得久的在前。</li>
+      <li>你在哪个会话里发出一句话，就算手空出来了，它叫下一个。</li>
+      <li>要你做什么、依据、建议，是它读了会话最后那段话写的一句。点「原话」能看全文。</li>
+      <li>你手上有事，它不出声。队里原来没人、又停下来一个，才响一声。</li></ul></div>
+    <div><h2>它不做什么</h2><ul>
+      <li>不藏。只是做完报个信的，也照样排队，点「知道了」就过去。</li>
+      <li>不替你回。你点的、你打的，原样送进那个会话。</li>
+      <li>不会让会话少停。要少停，得靠开工前说清怎么算做完。</li>
+      <li>它只看得到你发出了一句话，看不到你正在读哪个窗口，所以叫的时机会有不准的时候。</li></ul></div>
+  </section>
+</div>
+<script>
+const SEED = () => [
+  { id: 'export', name: '修导出超时', wait: 1, log: [['u', '导出大文件会超时，改成流式写入'], ['c', '改好了，50 万行的表 40 秒导完。旧的导出入口还有两处在用，先留着还是直接删？我建议先留着，旧链接上周还有 31 次访问。']], draft: '先留着，下个版本再删', then: '好，旧入口留着，加上弃用提示。' },
+  { id: 'cache', name: '列表缓存', wait: 31, need: '缓存留 7 天还是 30 天', basis: '7 天约 40 GB，30 天约 170 GB', advice: '没有倾向', opts: ['7 天', '30 天'], log: [['u', '给列表加一层缓存'], ['c', '缓存加好了，命中率在本地是九成。保留几天要你定：7 天约占 40 GB，30 天约占 170 GB。两种都跑得动，我没有倾向。']], draft: '7 天，审计那张表单独留 90 天', then: '按这个配。' },
+  { id: 'review', name: '评审列表接口', wait: 0, run: true, log: [['u', '把评审列表的接口补齐'], ['r', '在跑，写到第 3 个接口']] },
+  { id: 'pay', name: '结算页改版', wait: 23, need: '看改后的页面，行不行', basis: '改前改后 4 张截图，128 个测试全过', advice: '收下', opts: [], look: true, log: [['u', '结算页照新设计稿改'], ['c', '改完了。改前改后 4 张截图在上面，128 个测试全过。优惠那一行我照设计稿放在金额下面。']], draft: '金额没右对齐，优惠那行间距也不对，照设计稿改', then: '看到了，这就改。' },
+  { id: 'track', name: '清理旧埋点', wait: 17, need: '没有要你做的', basis: '删了 14 个没人用的埋点，测试全过', advice: '', opts: ['知道了'], log: [['u', '把没人用的埋点删掉'], ['c', '删了 14 个，测试全过，已提交到本地分支。']], draft: '知道了', then: '' },
+  { id: 'react', name: '升级 React 19', wait: 12, need: '第二批 9 个包接着升吗', basis: '第一批 12 个升完，测试全过', advice: '接着升', opts: ['接着升'], log: [['u', '升级到 React 19，分批来'], ['c', '第一批 12 个包升完了，测试全过。第二批还有 9 个，要接着升吗？我建议接着升。']], draft: '接着升', then: '开始第二批。' },
+  { id: 'cases', name: '补测试用例', wait: 0, run: true, log: [['u', '给导出功能补上边界用例'], ['r', '在跑，12 个写了 5 个']] },
+  { id: 'login', name: '登录页文案', wait: 8, need: '推到远端，推了同事就能看到', basis: '改了 3 个文件，已提交到本地', advice: '推之前你看一眼文案', opts: ['推吧', '先别推'], log: [['u', '登录页的文案照这份改'], ['c', '改好了，3 个文件，已提交到本地。要推到远端吗？推了同事就能看到，建议你先看一眼文案。']], draft: '推吧', then: '好。' },
+];
+let S;
+const $ = q => document.querySelector(q), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const by = id => S.s.find(x => x.id === id);
+const queue = () => S.s.filter(x => !x.run).sort((a, b) => (a.later || 0) - (b.later || 0) || b.wait - a.wait);
+const line = () => queue().filter(x => x.id !== S.hand);
+function start(view) {
+  // hand：你手正放在哪个会话上。发出一句话以后是空的，这时才叫下一个。
+  S = { view, s: SEED(), tab: 'export', hand: view === 'away' ? null : 'export', raw: false, opened: 0, n: 0, fresh: true, last: '' };
+  if (view === 'away') by('export').run = true, by('export').log.push(['r', '在跑']);
+  draw();
+}
+function answer(id, text) {
+  const x = by(id); if (!x || !text.trim()) return;
+  x.log.push(['u', text.trim()]); if (x.then) x.log.push(['c', x.then]); x.log.push(['r', x.then ? '在跑' : '停着，不用管']);
+  x.run = true; S.s.forEach(y => { if (!y.run) y.wait += 2; });
+  S.hand = null; S.raw = false; S.n++; S.last = x.name; S.fresh = true;
+  draw();
+}
+const ACT = {
+  view: v => { history.replaceState(null, '', '#' + v); start(v); },
+  tab: id => {
+    if (S.view === 'now' && id !== S.tab) { S.opened++; if (by(id).run) S.missed = (S.missed || 0) + 1; }
+    S.tab = id; if (!by(id).run) S.hand = id; S.raw = false; draw();
+  },
+  go: id => { S.tab = id; S.hand = id; S.raw = false; draw(); const i = $('.main input'); if (i) i.focus(); },
+  later: id => { S.k = (S.k || 0) + 1; by(id).later = S.k; S.raw = false; S.fresh = true; draw(); },
+  raw: () => { S.raw = !S.raw; S.fresh = false; draw(); },
+  opt: v => { const [id, i] = v.split('|'); answer(id, by(id).opts[+i]); },
+  again: () => start(S.view),
+};
+const field = (id, value, hint) => `<form class="field" data-f="${id}"><input aria-label="${hint}" placeholder="${hint}" value="${esc(value)}" autocomplete="off"><button class="send">发送</button></form>`;
+const facts = x => `<dl><dt>要你做</dt><dd class="need">${esc(x.need)}</dd><dt>依据</dt><dd>${esc(x.basis)}</dd>${x.advice ? `<dt>它建议</dt><dd>${esc(x.advice)}</dd>` : ''}</dl>`;
+const rawOf = x => S.raw ? `<p class="raw">${esc(x.log.filter(l => l[0] === 'c').pop()[1])}</p>` : '';
+const opts = x => x.opts.length ? `<div class="opts">${x.opts.map((o, i) => `<button type="button" data-a="opt:${x.id}|${i}">${esc(o)}</button>`).join('')}</div>` : '';
+function windowOf() {
+  const x = by(S.tab);
+  const tabs = S.s.map(y => `<button type="button" role="tab" class="t" aria-selected="${y.id === S.tab}" data-a="tab:${y.id}">${esc(y.name)}</button>`).join('');
+  const log = x.log.map(([k, t]) => k === 'u' ? `<p class="u">❯ ${esc(t)}</p>` : `<p class="c ${k === 'r' ? 'run' : ''}"><span>${esc(t)}</span></p>`).join('');
+  return `<section class="win main" aria-label="终端"><div class="bar" role="tablist">${tabs}</div><div class="body">${log}<div class="push">${x.run ? field('', '', '它在跑，不用你管') : field(x.id, x.draft, '回它一句')}</div></div></section>`;
+}
+const rest = v => v.length ? `<ol class="line">${v.map(y => `<li><span>${esc(y.name)}</span><span>停了 ${y.wait} 分钟</span></li>`).join('')}</ol>` : '';
+function machine() {
+  const q = line(), x = q[0];
+  let b;
+  if (S.hand) b = `<p class="quiet">你在「${esc(by(S.hand).name)}」里，不打扰你。<br><b>${q.length} 个在等</b></p>${rest(q)}<p class="cap">你发出这一句，它就叫第一个。</p>`;
+  else if (!x) b = `<p class="quiet"><b>没有会话在等你。</b><br>下一个停下来的会出现在这里，响一声。</p><div class="opts"><button type="button" class="send" data-a="again:">再来一遍</button></div>`;
+  else b = `<div class="call ${S.fresh ? 'in' : ''}"><span class="who">${esc(x.name)}</span><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="go:${x.id}">${x.look ? '过去看截图' : '过去看'}</button><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起原话' : '原话'}</button></div></div>${q.length > 1 ? `<p class="cap">后面还有 ${q.length - 1} 个</p>${rest(q.slice(1))}` : '<p class="cap">后面没有了</p>'}`;
+  return `<section class="win side" aria-label="叫号机"><div class="bar"><span class="title">叫号机</span><span class="cnt">一个窄的终端窗口</span></div><div class="body">${b}</div></section>`;
+}
+function nothing() {
+  const q = queue().filter(x => x.id !== S.hand);
+  return `<section class="win side" aria-label="现在"><div class="bar"><span class="title">现在没有这个窗口</span></div><div class="body"><p class="quiet">会话停一次响一声。光听声音，不知道是谁，也不知道要你做什么。</p><p class="quiet"><b>还有 ${q.length} 个在等</b><br>是哪几个、谁等得最久，要自己翻。</p><p class="quiet">你翻了 ${S.opened} 次标签${S.missed ? `，${S.missed} 次翻到的不用你管` : ''}。</p></div></section>`;
+}
+function phone() {
+  const q = queue(), x = q[0];
+  const card = x ? `<div class="card"><div class="top"><span>等你</span><span>${q.length > 1 ? `后面还有 ${q.length - 1} 个` : '最后一个'}</span></div><div class="in"><span class="who">${esc(x.name)}</span><span class="since">停了 ${x.wait} 分钟</span>${facts(x)}${rawOf(x)}${opts(x)}${field(x.id, '', '或者直接回它一句')}<div class="links"><button type="button" data-a="later:${x.id}">过会儿</button><button type="button" data-a="raw:">${S.raw ? '收起原话' : '原话'}</button></div></div></div>`
+    : `<div class="card"><div class="top"><span>没有会话在等你</span></div><div class="in">刚才回了 ${S.n} 个。<div class="opts"><button type="button" data-a="again:">再来一遍</button></div></div></div>`;
+  return `<div class="away"><div class="words"><p>同一个队，换一张脸。飞书里只有这一张卡，你答完，它原地换成下一个。</p><p>队里原来没人、又停下来一个，手机响一次。你一个接一个地答，中间不再响。</p><p>要翻截图、看代码，还是点进那个会话自己的话题。</p></div><div class="phone"><div class="glass"><div class="sbar"><span>12:06</span><span>5G</span></div><div class="phead">叫号机</div><div class="chat"><div class="day">今天</div>${card}</div></div></div></div>`;
+}
+function cue() {
+  const q = line();
+  if (S.view === 'away') return q.length ? '在卡片上点一个答案，或者打一句话。' : '都答完了。';
+  if (S.view === 'now') return S.hand === 'export' && !S.n ? '你正在回「修导出超时」。点「发送」，然后找出下一个该回谁。' : queue().length ? '下一个该回谁？一个个标签翻着找。' : '都答完了。';
+  if (S.hand) return S.n ? `你到「${by(S.hand).name}」里了。看完发一句，它再叫下一个。` : '你正在回「修导出超时」。点左边窗口里的「发送」，看右边。';
+  return q.length ? '它叫下一个了。点答案、直接回一句、过去看，或者让它过会儿再叫。' : '都答完了。';
+}
+function draw() {
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'view:' + S.view));
+  $('.cue').textContent = cue();
+  $('main').innerHTML = S.view === 'away' ? phone() : `<div class="desk">${windowOf()}${S.view === 'now' ? nothing() : machine()}</div>`;
+  S.fresh = false;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, ...v] = b.dataset.a.split(':'); ACT[a](v.join(':')); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.closest('[data-f]'); if (f && f.dataset.f) answer(f.dataset.f, f.querySelector('input').value); });
+start(['now', 'desk', 'away'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'desk');
+</script>
+</body>
+</html>
