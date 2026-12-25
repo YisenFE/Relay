@@ -8,7 +8,7 @@ const NOW = 1_800_000_000_000
 const MIN = 60_000
 const session = (id: string, status: Status = 'idle', statusSince = NOW): Session => ({ id, pid: 1, name: id, cwd: '/x', configDir: '/c', jobId: undefined, status, waitingFor: undefined, statusSince })
 const tail = (stopId: string, saidAt?: number, more: Partial<Tail> = {}): Tail => ({ stopId, saidAt, said: 'x', told: ['y'], question: undefined, approval: undefined, ...more })
-const stop = (id: string, minutes: number, status: Status = 'idle'): Stop => ({ session: session(id, status), tail: tail(`${id}-1`), since: NOW - minutes * MIN })
+const stop = (id: string, minutes: number, status: Status = 'idle'): Stop => ({ id: `${id}-1`, session: session(id, status), tail: tail(`${id}-1`), since: NOW - minutes * MIN })
 const none: Marks = { done: new Map(), later: new Map() }
 const ids = (stops: readonly Stop[]): string[] => stops.map(s => s.session.id)
 
@@ -19,14 +19,14 @@ test('the one that waited longest comes first, whatever it wants', () => {
 test('a stop put off goes behind the others until the session says something new', () => {
   const marks = { ...none, later: new Map([['b', { stopId: 'b-1', order: 5 }]]) }
   assert.deepEqual(ids(lineUp([stop('a', 3), stop('b', 40)], marks, NOW).waiting), ['a', 'b'])
-  const again = { ...stop('b', 40), tail: tail('b-2') }
+  const again = { ...stop('b', 40), id: 'b-2' }
   assert.deepEqual(ids(lineUp([stop('a', 3), again], marks, NOW).waiting), ['b', 'a'])
 })
 
 test('a stop that is done with is gone, and the next stop of the same session is called', () => {
   const marks = { ...none, done: new Map([['a', 'a-1']]) }
   assert.deepEqual(ids(lineUp([stop('a', 3)], marks, NOW).waiting), [])
-  assert.deepEqual(ids(lineUp([{ ...stop('a', 3), tail: tail('a-2') }], marks, NOW).waiting), ['a'])
+  assert.deepEqual(ids(lineUp([{ ...stop('a', 3), id: 'a-2' }], marks, NOW).waiting), ['a'])
 })
 
 test('nothing is hidden: old ones are set aside, newest first, and background work is listed until its grace is over', () => {
@@ -45,4 +45,12 @@ test('opening a dialog does not restart the clock; a question asked in the middl
 test('a running session and one nobody has spoken to are not in line', () => {
   assert.equal(stopOf(session('a', 'busy'), tail('1')), undefined)
   assert.equal(stopOf(session('a'), tail('', undefined, { said: '', told: [] })), undefined)
+})
+
+test('a dialog opened after the answer is a stop of its own, called again though the answer was done with', () => {
+  const answered = stopOf(session('a'), tail('1', NOW - 5 * MIN)) as Stop
+  const marks = { ...none, done: new Map([['a', answered.id]]) }
+  assert.deepEqual(ids(lineUp([answered], marks, NOW).waiting), [])
+  const dialog = stopOf({ ...session('a', 'waiting'), waitingFor: 'dialog open' }, tail('1', NOW - 5 * MIN)) as Stop
+  assert.deepEqual(ids(lineUp([dialog], marks, NOW).waiting), ['a'])
 })

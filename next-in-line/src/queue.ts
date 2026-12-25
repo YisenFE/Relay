@@ -8,6 +8,8 @@ export const SET_ASIDE_MS = 2 * 3600_000
 export const SHELL_GRACE_MS = 10 * 60_000
 
 export interface Stop {
+  /** Names this very stop: marks and briefs hold for it and not for the next one of the same session. */
+  readonly id: string
   readonly session: Session
   readonly tail: Tail
   readonly since: number
@@ -31,14 +33,16 @@ export function stopOf(session: Session, tail: Tail): Stop | undefined {
   if (tail.said === '' && tail.told.length === 0) return undefined // opened, nothing asked yet
   // Opening a dialog moves the status clock, so a finished turn is timed by what the session last said.
   const midTurn = tail.question !== undefined || tail.approval !== undefined
-  return { session, tail, since: midTurn ? session.statusSince : (tail.saidAt ?? session.statusSince) }
+  // A dialog opened after the last answer is a stop of its own: the session says nothing new, yet it now wants something else.
+  const id = session.status === 'waiting' ? `${tail.stopId} ${session.waitingFor ?? ''}` : tail.stopId
+  return { id, session, tail, since: midTurn ? session.statusSince : (tail.saidAt ?? session.statusSince) }
 }
 
 export function lineUp(stops: readonly Stop[], marks: Marks, now: number): Line {
-  const open = stops.filter(stop => marks.done.get(stop.session.id) !== stop.tail.stopId)
+  const open = stops.filter(stop => marks.done.get(stop.session.id) !== stop.id)
   const put = (stop: Stop): number => {
     const later = marks.later.get(stop.session.id)
-    return later?.stopId === stop.tail.stopId ? later.order : 0
+    return later?.stopId === stop.id ? later.order : 0
   }
   const running = (stop: Stop): boolean => stop.session.status === 'shell' && now - stop.since < SHELL_GRACE_MS
   const aside = (stop: Stop): boolean => now - stop.since >= SET_ASIDE_MS

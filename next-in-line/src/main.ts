@@ -63,9 +63,9 @@ const shown = (): Stop | undefined => everyone().find(stop => stop.session.id ==
 function readAhead(): void {
   const next = [shown(), ...line.waiting.slice(0, BRIEFS_AHEAD)].filter(stop => stop !== undefined)
   for (const stop of next) {
-    const key = stop.tail.stopId
+    const key = stop.id
     if (briefs.has(key) || Date.now() - stop.since < SETTLE_MS) continue
-    const plain = plainBrief(stop.tail)
+    const plain = plainBrief(stop)
     if (plain) briefs.set(key, plain)
     else if ([...briefs.values()].filter(brief => brief === 'reading').length < BRIEFS_AT_ONCE) {
       briefs.set(key, 'reading')
@@ -78,7 +78,7 @@ function readAhead(): void {
 
 function paint(): void {
   const stop = shown()
-  const brief = stop && briefs.get(stop.tail.stopId)
+  const brief = stop && briefs.get(stop.id)
   frame = draw(
     {
       line,
@@ -120,14 +120,14 @@ function act(click: Click): void {
   if (click.do === 'aside') asideOpen = !asideOpen
   const stop = everyone().find(s => s.session.id === click.id)
   if (stop === undefined) return paint()
-  const { session, tail } = stop
+  const { session } = stop
   if (click.do === 'recall') recall = !recall
   if (click.do === 'later') {
-    later.set(session.id, { stopId: tail.stopId, order: Date.now() })
+    later.set(session.id, { stopId: stop.id, order: Date.now() })
     leave(stop, 'later')
   }
   if (click.do === 'done') {
-    store.finish(session.id, tail.stopId)
+    store.finish(session.id, stop.id)
     leave(stop, 'done')
   }
   if (click.do === 'go') void go(stop, '')

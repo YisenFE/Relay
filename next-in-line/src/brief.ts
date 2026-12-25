@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Stop } from './queue.ts'
 import type { Tail } from './transcript.ts'
 
 export interface Brief {
@@ -26,10 +27,21 @@ const SCHEMA = JSON.stringify({
   additionalProperties: false,
 })
 
-/** What can be said without a model: a question asked with options, an approval, or a last message that is short anyway. */
-export function plainBrief(tail: Tail): Brief | undefined {
+/** What a session held up in its window wants, in Claude Code's own words for it, when the transcript does not say more. */
+const HELD: Readonly<Record<string, string>> = {
+  'dialog open': '终端里开着一个对话框，过去选一项，或按 Esc 关掉',
+  'input needed': '终端里有一道选择题，过去选',
+  'permission prompt': '终端里在等你批准，过去看',
+}
+
+/** What can be said without a model: what it is held up on, or a last message that is short anyway. */
+export function plainBrief({ session, tail }: Stop): Brief | undefined {
   if (tail.question) return { need: tail.question.text, basis: '', advice: '', options: tail.question.options }
   if (tail.approval) return { need: `批准或拒绝：${tail.approval}`, basis: '', advice: '', options: [] }
+  if (session.status === 'waiting') {
+    const need = HELD[session.waitingFor ?? ''] ?? '终端里在等你操作，过去看'
+    return { need, basis: '处理完之前，发给它的话都不会执行', advice: '', options: [] }
+  }
   if (tail.said === '') return { need: '它停下时没有说话，进去看看', basis: '', advice: '', options: [] }
   if ([...tail.said].length <= 40) return { need: tail.said, basis: '', advice: '', options: [] }
   return undefined

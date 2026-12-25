@@ -9,7 +9,7 @@ export interface Question {
 }
 
 export interface Tail {
-  /** Changes when the session says something new, so it names this very stop. */
+  /** Changes when the session says something new. */
   readonly stopId: string
   readonly saidAt: number | undefined
   readonly said: string

@@ -70,6 +70,8 @@
 
 用户把问题记在一份飞书文档里，链接和读法在项目记忆 `feishu-cc-feedback-doc`。2026-12-25 零点读过，里面的都做完了，随新版一起装上。
 
+**还没改的一个**（用户 2026-12-25 碰到）：在飞书里发 `/model`，feishu-cc 回「请带上参数再发，比如 /model sonnet」；照着发，终端弹出「Switch model?」确认框，之后飞书里发什么都不执行，只能到电脑上关。Claude Code 2.1.358 在对话已有缓存时换模型就会问这一句，从程序里关不掉（`feishu-cc/docs/spec.md` §7.5）。建议：飞书里带参数的 `/model` 也拦下来，说明要到电脑上换；提示语 `DIALOG_REFUSAL`（`feishu-cc/packages/bridge/src/plugins/claude-code/classify.ts`）不再拿它举例。
+
 还没在真的环境里试过的，汇总在 `feishu-cc/docs/research/m8-m11-acceptance.md` 最后一节。动手试之前先看它末尾那条：用户装着的那份在跑的时候，不要用同一个飞书应用再起一个。
 
 ## 2026-12-24 下午更新：一个人带很多 Agent
