@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>飞书里的叫号机（交互原型）</title>
+<!-- 原型，用完可以扔。双击就能打开，不联网，不存东西。会话和内容都是编的，没有接真的 Claude 和飞书。
+     地址后面加 #now 看现在的样子。 -->
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--slate:#434E66;--line2:#5E6A85;--pale:#F1F4FA;--pale2:#C3CBDB;--lamp:#FFD36B;--ink:#1F2329;--ink2:#646A73;--line:#DEE0E3;--fill:#F2F3F5;--blue:#1456F0;
+--ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",sans-serif;--narr:"Songti SC","STSong","Noto Serif CJK SC",serif}
+body{margin:0;background:var(--slate);color:var(--pale);font:16px/1.7 var(--ui);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.page{max-width:980px;margin:0 auto;padding:44px 36px 56px;display:grid;grid-template-columns:minmax(0,1fr) 391px;gap:56px;align-items:start}
+h1{font:700 30px/1.35 var(--narr);margin:0 0 14px}
+.words{position:sticky;top:44px}
+.words p{margin:0 0 14px;max-width:27em;color:var(--pale)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden;margin:6px 0 24px}
+.seg button{padding:9px 16px;color:var(--pale2);font-size:15px;line-height:1.3}
+.seg button[aria-pressed=true]{background:#fff;color:#27304A;font-weight:600}
+.cue{color:var(--lamp)!important;min-height:3.4em}
+.small{color:var(--pale2)!important;font-size:14px}
+.phone{width:391px;max-width:100%;height:740px;border-radius:52px;background:#0E1016;padding:8px;box-shadow:0 26px 60px rgba(18,24,40,.42),0 0 0 1.5px #6B7690}
+.glass{height:100%;border-radius:44px;overflow:hidden;background:#fff;color:var(--ink);display:flex;flex-direction:column;font:15.5px/1.5 var(--ui);position:relative}
+.glass :focus-visible{outline-color:var(--blue)}
+.sbar{padding:15px 30px 6px 36px;font-weight:600;display:flex;justify-content:space-between}
+.phead{position:relative;text-align:center;font-weight:600;font-size:16.5px;padding:8px 40px 11px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat{flex:1;overflow-y:auto;padding:16px 14px}
+.day{text-align:center;color:#8F959E;font-size:12.5px;margin:0 0 12px}
+.card{border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:12px}
+.top{background:#FFF3D6;color:#7A4B00;font-weight:600;padding:9px 13px}
+.in{padding:11px 13px 13px}
+.one{padding:12px 13px;border-top:1px solid var(--line)}.one:first-of-type{border-top:0}
+.one .h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.one b{font-weight:600}.one .t{color:var(--ink2);font-size:13px;white-space:nowrap}
+.one p{margin:3px 0 9px}
+.b{display:inline-block;border:1px solid #BACEFD;color:var(--blue);border-radius:6px;padding:4px 12px;font-size:14px}
+.b.k{background:var(--blue);border-color:var(--blue);color:#fff}.b[disabled]{color:#8F959E;border-color:var(--line);cursor:default}
+.bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.old{color:var(--ink2);font-size:13.5px;border:1px solid var(--line);border-radius:9px;padding:9px 13px;margin-bottom:12px}
+.grey{color:var(--ink2);font-size:13.5px;margin:6px 0 0}
+.msg{border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin:0 40px 10px 0;width:fit-content;max-width:88%}
+.msg.me{background:#D9E7FF;border-color:#D9E7FF;margin:0 0 10px auto}
+.link{color:var(--blue);display:block;margin-top:6px;font-size:14px}
+.foot{border-top:1px solid var(--line);padding:9px 12px 24px;display:flex;gap:8px}
+.foot input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 11px}
+.foot button{background:var(--blue);color:#fff;border-radius:8px;padding:8px 14px;font-weight:600}
+.lock{background:linear-gradient(#28344F,#5B6C8F);color:#fff;height:100%;display:flex;flex-direction:column;align-items:center;padding:78px 14px}
+.lock .clock{font-size:76px;line-height:1.1;font-weight:300}
+.note{margin-top:150px;width:100%;background:rgba(255,255,255,.9);color:var(--ink);border-radius:18px;padding:13px 16px}
+.note b{display:block}.note span{color:var(--ink2);font-size:13px;float:right}
+@media (max-width:860px){.page{grid-template-columns:minmax(0,1fr);padding:24px 14px;gap:20px}.words{position:static}.phone{margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="words">
+    <h1>人不在电脑前，下一个该回谁</h1>
+    <div class="seg"><button type="button" data-a="view:now">现在</button><button type="button" data-a="view:new">叫号机进了飞书</button></div>
+    <p class="cue" aria-live="polite"></p>
+    <div id="side"></div>
+    <p class="small">会话和内容是编的。右边的手机可以点。</p>
+  </div>
+  <div class="phone"><div class="glass" id="glass"></div></div>
+</div>
+<script>
+const START = [
+  { id: 'login', name: '修登录过期', at: '17:54', wait: 26, need: '旧设备要不要强制退出？', taken: true, log: ['过期时间已经统一成毫秒，测试过了。', '还差一件事要你定：旧设备要不要强制退出？不退的话，旧登录最多再活 7 天。'], say: '不退，留着' },
+  { id: 'export', name: '导出超时', at: '18:01', wait: 19, need: '只导出本页，还是全部 800 行？', taken: false, log: ['超时是一次查 800 行引起的。', '两种改法：只导出本页，或者分批导出全部。选哪种？'], say: '全部，分批' },
+  { id: 'search', name: '搜索高亮', at: '18:12', wait: 8, need: '改好测完了，要不要提交？', taken: false, log: ['高亮错位修好了，12 个测试都过了。要不要提交？'], say: '提交，先别推' },
+  { id: 'report', name: '周报脚本', at: '18:18', wait: 2, need: '要读 data/ 目录，等你批准', taken: false, log: ['需要读 data/2026-12，等你批准。'], say: '可以读' },
+]
+let S
+const fresh = view => ({ view, screen: view === 'now' ? 'chat' : 'lock', topic: '', making: '', list: structuredClone(START) })
+const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const by = id => S.list.find(x => x.id === id)
+const waiting = () => S.list.filter(x => !x.run)
+const bar = '<div class="sbar"><span>18:20</span><span>5G</span></div>'
+
+const lock = () => `<div class="lock"><div>12 月 26 日 星期六</div><div class="clock">18:20</div><button type="button" class="note" data-a="open:"><span>现在</span><b>叫号机</b>4 个会话在等你。最久的是「修登录过期」：旧设备要不要强制退出？</button></div>`
+function queue() {
+  const q = waiting()
+  const rows = q.map(x => `<div class="one"><div class="h"><b>${esc(x.name)}</b><span class="t">${x.at} 停下</span></div><p>${esc(x.need)}</p>${
+    x.taken ? `<button type="button" class="b k" data-a="go:${x.id}">进话题</button>` : S.making === x.id ? '<button type="button" class="b" disabled>正在建话题…</button>' : `<button type="button" class="b" data-a="take:${x.id}">在飞书接管</button>`}</div>`).join('')
+  const card = q.length ? `<div class="card"><div class="top">${q.length} 个在等你</div>${rows}</div>` : `<div class="card"><div class="in">没有会话在等你。<div class="bs"><button type="button" class="b" data-a="view:new">再来一遍</button></div></div></div>`
+  return `${bar}<div class="phead">叫号机</div><div class="chat"><div class="old">14:05 叫过一次，都回完了</div><div class="day">18:20</div>${card}</div>`
+}
+function topic() {
+  const x = by(S.topic)
+  const log = x.log.map(t => `<div class="msg">${esc(t)}</div>`).join('') + (x.run ? `<div class="msg me">${esc(x.run)}</div><div class="msg">收到，接着做。<button type="button" class="link" data-a="back:">回叫号机${waiting().length ? `，还有 ${waiting().length} 个` : ''}</button></div>` : '')
+  return `${bar}<div class="phead">${esc(x.name)}</div><div class="chat">${log}</div>${x.run ? '' : `<form class="foot"><input aria-label="回复话题" value="${esc(x.say)}"><button>发送</button></form>`}`
+}
+function now() {
+  const card = (name, long, text, old) => `<div class="card"><div class="top">${name}：等了你 ${long}</div><div class="in">回答完了，等你说下一句<p class="grey">${text}</p>${old ? '' : '<div class="bs"><span class="b k">在飞书接管</span><span class="b">30 分钟后再提醒</span><span class="b">别再提醒</span><span class="b">改提醒时间</span></div>'}</div></div>`
+  return `${bar}<div class="phead">feishu-cc</div><div class="chat"><div class="day">17:31</div><div class="old">导出超时：会话已经继续</div>${card('搜索高亮', '30 分钟', '最近一次回答的开头：先说结论，高亮错位来自两处……', true)}<div class="day">18:01</div>${card('搜索高亮', '1 小时', '最近一次回答的开头：先说结论，高亮错位来自两处……')}<div class="day">18:14</div>${card('周报脚本', '30 分钟', '最近一次回答的开头：我看了一下目录结构……')}</div>`
+}
+const SIDE = {
+  now: '<p>每个会话停满 30 分钟，各发各的一张卡，没人理就再发，最多三张。</p><p>哪个最急、还有几个，要自己往上翻。不满 30 分钟的不会来。</p><p>照你过去 29 天的停顿算，一天约 20 张。</p>',
+  new: '<p>只有一张卡，写着谁在等、要你做什么，等得最久的在最上面。你回掉一个，它自己少一行，不响。</p><p>离开电脑 15 分钟后，有会话在等才响，一次离开它只响一次。坐在电脑前不响。接管着的会话照旧，每答完一轮在自己的话题里响。</p><p>照同样的 29 天算，它一天最多响 12 次。</p>',
+}
+function cue() {
+  if (S.view === 'now') return '往上翻一翻：同一个会话来了两张，卡上只有回答的开头，要你做什么多半得点进去才知道。'
+  if (S.screen === 'lock') return '你在路上，手机响了一次。点那条通知。'
+  if (S.screen === 'topic') return by(S.topic).run ? '回好了。点「回叫号机」，看下一个。' : '前面说过什么都在这里。想好了就发送。'
+  if (!waiting().length) return '都回完了。'
+  return waiting().length === START.length ? '点「进话题」去回第一个。没接管过的要先点「在飞书接管」。' : '刚回掉的那个已经不在了。接着挑下一个，或者收起手机。'
+}
+function draw() {
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === 'view:' + S.view)))
+  document.querySelector('.cue').textContent = cue()
+  document.getElementById('side').innerHTML = SIDE[S.view]
+  document.getElementById('glass').innerHTML = S.view === 'now' ? now() : S.screen === 'lock' ? lock() : S.screen === 'topic' ? topic() : queue()
+  const chat = document.querySelector('.chat'); if (chat && S.view === 'now') chat.scrollTop = chat.scrollHeight
+}
+const ACT = {
+  view: v => { S = fresh(v) },
+  open: () => { S.screen = 'queue' },
+  take: id => { S.making = id; setTimeout(() => { if (S.making === id) { by(id).taken = true; S.making = ''; draw() } }, 700) },
+  go: id => { S.topic = id; S.screen = 'topic' },
+  back: () => { S.screen = 'queue' },
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const [a, v] = b.dataset.a.split(':'); ACT[a](v); draw() })
+document.addEventListener('submit', e => { e.preventDefault(); const t = e.target.querySelector('input').value.trim(); if (t) { by(S.topic).run = t; draw() } })
+S = fresh(location.hash === '#now' ? 'now' : 'new'); draw()
+</script>
+</body>
+</html>
