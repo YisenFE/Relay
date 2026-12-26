@@ -137,7 +137,7 @@ export function claudeConfig(configDir: string, command: readonly string[] | und
     '  questions: false # nothing is asked in the run',
     '  inbound: false # the run reads what becomes of a message from the core, and expects nothing in the topic',
     '  main-chat: false',
-    '  idle-reminder: false',
+    '  next-in-line: false',
     '  new-session: false',
     '  settings: false',
     '  catchup: false',

@@ -4,8 +4,8 @@
 import { basename } from 'node:path'
 import type { History, Session, SessionUpdate, Takeover } from '../../host/contract.ts'
 import { brief, button, card, type Element, markdown, note, plain, row, type Tone } from '../../ui/card.ts'
-import { excerpt } from '../../ui/excerpt.ts'
 import type { Card } from '../feishu/contract.ts'
+import { cutText, shownText, TABLES } from '../render/text.ts'
 import { textAt } from './parts.ts'
 
 /** How the plugin's buttons are named: the keys it answers `card.action` by. */
@@ -20,8 +20,11 @@ export const ACTIONS = {
 const RECORD = 'render.record'
 const CANCEL = 'render.cancel'
 
-/** How much of the latest answer the opening note shows, in characters. */
-const ANSWER_LENGTH = 300
+/** How much of the first words the opening note shows, in characters. */
+const WORDS_LENGTH = 300
+
+/** The room the latest answer has in the opening note: a card takes 30 KB. */
+const ROOM = { bytes: 24_000, tables: TABLES }
 
 /** What a session is called: its name, or its directory's with the start of its ID, which tells two of one directory apart. */
 export function nameOf(session: Session): string {
@@ -76,20 +79,36 @@ function toneOf(session: Session, enabled: boolean): Tone {
   return session.liveness === 'blocked' ? 'orange' : 'green'
 }
 
+/** What the opening note says of the session. */
+export interface Opening {
+  /** The latest thing Claude said in it. */
+  readonly answer?: string | undefined
+  /** The words one a form opened begins with, which stand nowhere else once the form's card is the header. */
+  readonly first?: string | undefined
+  /** The answer without its Markdown: for a note Feishu refused. */
+  readonly bare?: boolean
+}
+
 /**
  * The first reply under the header card, without which Feishu opens no topic: only what the header does not say. That
- * is where the session had got to; for one a form opened, `first`, the words it begins with, which stand nowhere else
- * once the form's card is the header; and a line for one with neither.
+ * is where the session had got to, its whole latest answer: what it wants of the person is said at its end, and they
+ * come here to say the next word (requirements §7, 2026-12-26); and a line for one nothing was said in.
  */
-export function openingCard(session: Session, answer: string | undefined, first = ''): Card {
-  const start = excerpt(answer ?? '', ANSWER_LENGTH)
-  const latest: Element[] = start === '' ? [] : [markdown(`**最近一次回答的开头**\n${plain(start)}`)]
-  const words = brief(first, ANSWER_LENGTH)
+export function openingCard(session: Session, { answer = '', first = '', bare = false }: Opening): Card {
+  const words = brief(first, WORDS_LENGTH)
   const begun: Element[] = words === '' ? [] : [markdown(`**第一句话**\n${plain(words)}`)]
-  const said = [...begun, ...latest]
+  const said = [...begun, ...latestOf(answer, bare)]
   return card(said.length === 0 ? [note('在这个话题里发消息，就是对它说话')] : said, {
     summary: `已接管：${nameOf(session)}`,
   })
+}
+
+function latestOf(answer: string, bare: boolean): Element[] {
+  if (answer.trim() === '') return []
+  const end = cutText(answer, 0, ROOM)
+  const shown = bare ? plain(answer.slice(0, end)) : shownText(answer, 0, end)
+  const rest = end < answer.length ? [note('没放完，后面的点上面那张卡片的“完整记录”看。')] : []
+  return [note('最近一次回答'), markdown(shown), ...rest]
 }
 
 /** The latest thing the assistant said in `history`; undefined when it said nothing. */
@@ -113,7 +132,7 @@ export function followCard(threadId: string): Card {
   return card(elements, { summary: question })
 }
 
-/** What a follow card becomes once it is answered or no longer holds: `text`, and no button. */
+/** What a card becomes once it is answered or no longer holds: `text`, and no button. */
 export function settledCard(text: string): Card {
   return card([note(text)], { summary: text })
 }

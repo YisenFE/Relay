@@ -214,6 +214,27 @@ test('/feishu on: a header card in the main chat, the takeover note opening a to
   assert.equal(fakeService.side.posted.length, 2, 'the topic stays one')
 })
 
+test('the takeover note has the whole latest answer, as it is written; without its Markdown when Feishu refuses that; cut where a card ends', async (t) => {
+  const w = await started(t)
+  const says = (text: string): void => {
+    wired.history = { updates: [{ ...ANSWER, content: { role: 'assistant', text } }], lastUuid: 'u-3' }
+  }
+  const noteOf = async (sessionId: string): Promise<string> => {
+    open(sessionId)
+    await typed(sessionId, 'on')
+    await quiet(w)
+    const threadId = via().bindings.get(sessionId)?.threadId
+    return shown(fakeService.side.posted.find((message) => message.threadId === threadId)?.messageId ?? '')
+  }
+  const long = `${'前面的话。'.repeat(100)}\n\n还差一件事：**要不要提交**？`
+  says(long)
+  assert.ok((await noteOf('s-1')).includes(JSON.stringify(long).slice(1, -1)))
+  fakeService.refuse('reply', 230099)
+  assert.match(await noteOf('s-2'), /&#42;&#42;要不要提交&#42;&#42;/)
+  says('一行话。\n'.repeat(4000))
+  assert.match(await noteOf('s-3'), /没放完，后面的点上面那张卡片的“完整记录”看/)
+})
+
 test('/feishu off, 停止接管 and 重新接管: the header card shows the state, the topic stays the same', async (t) => {
   const w = await started(t)
   open('s-1')

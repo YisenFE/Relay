@@ -117,10 +117,7 @@ security:
 #   granularity: summary    # summary 显示过程 | text_only 只看回答 | verbose 过程更详细
 # reminder:
 #   reply_notice: true      # 出错停下或拒绝请求时另发一条短消息，手机会响
-#   threshold: 30m          # Claude 等了你多久就在飞书提醒
-#   repeat_every: 30m       # 没理会的话，隔多久再提醒
-#   max_times: 3            # 同一次等待最多提醒几次
-#   exclude_dirs: []        # 这些目录里的会话不提醒
+#   away_after: 15m         # 键盘鼠标多久没动算离开电脑；离开时有会话在等，叫号机响一次。off 是不响
 # new_session:
 #   dirs: []                # 从飞书新建会话时先列出的目录，如 [~/work/a]；最近用过的会自动列出
 # power:

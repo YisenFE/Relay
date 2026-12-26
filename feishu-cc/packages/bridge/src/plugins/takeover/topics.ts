@@ -14,12 +14,13 @@ import {
   NOT_ADMITTED,
   type Session,
   sessions,
+  sync,
   takeover,
   type Thread,
 } from '../../host/contract.ts'
-import { type Card, feishu } from '../feishu/contract.ts'
+import { feishu, type Replied } from '../feishu/contract.ts'
 import { refused } from '../render/sheet.ts'
-import { headerCard, hiddenCard, latestAnswer, openingCard } from './cards.ts'
+import { headerCard, hiddenCard, latestAnswer, type Opening, openingCard } from './cards.ts'
 import { background, type Parts } from './parts.ts'
 
 const WANTED = 'wanted:'
@@ -53,7 +54,9 @@ export class Topics {
     const { ctx, user } = this.parts
     const session = ctx.use(sessions).get(sessionId)
     if (user === undefined || session === undefined || !this.admitted(session)) return undefined
-    const answer = latestAnswer(await ctx.use(sessions).history(sessionId, null))
+    const latest = latestAnswer(await ctx.use(sessions).history(sessionId, null))
+    // With no progress yet, as for a session taken over from its first word on, its turns are still to be shown whole.
+    const answer = ctx.use(sync).get(sessionId) === undefined ? undefined : latest
     // Its directory may be taken out of `security.dirs` meanwhile, while this generation drains.
     if (!this.admitted(session)) return undefined
     const first = ctx.use(inbound).list(sessionId, 'queued').find(opens)
@@ -62,16 +65,23 @@ export class Topics {
       await ctx.use(feishu).patch(header.messageId, hiddenCard())
       return undefined
     }
-    return this.open(user, header, openingCard(session, answer, first?.text))
+    return this.open(user, header, session, { answer, first: first?.text })
   }
 
-  /** Starts the topic under `header` with `opening`, in the chat with `user`. */
-  private async open(user: string, header: Header, opening: Card): Promise<Thread> {
+  /** Starts the topic of `session` under `header` with what `opening` says, in the chat with `user`. */
+  private async open(user: string, header: Header, session: Session, opening: Opening): Promise<Thread> {
     const { messageId } = header
     // Made again after a crash, the topic of a form's card gets no second note: Feishu knows the first by its uuid.
     const options = { inThread: true, priority: 'P1', uuid: `topic-${messageId}` } as const
     const service = this.parts.ctx.use(feishu)
-    const replied = await service.reply(messageId, header.chatId ?? user, { card: opening }, options)
+    const post = (bare: boolean): Promise<Replied> =>
+      service.reply(messageId, header.chatId ?? user, { card: openingCard(session, { ...opening, bare }) }, options)
+    const replied = await post(false).catch((error: unknown) => {
+      // Without its note there is no topic: Markdown Feishu will not have must not stand in the way.
+      if (!refused(error)) throw error
+      this.parts.log.write('warn', 'takeover.opening-refused', { session: session.sessionId, error })
+      return post(true)
+    })
     const chatId = header.chatId ?? replied.chatId
     if (replied.threadId === null || chatId === null) throw new Error('Feishu gave no topic for the opening note')
     return { chatId, rootMessageId: messageId, threadId: replied.threadId }

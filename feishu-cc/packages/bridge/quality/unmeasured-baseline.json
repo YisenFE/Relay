@@ -482,6 +482,12 @@
       "what": "true -> false",
       "line": "upload: true,",
       "reason": "A method of the feishu service's token in the feishu plugin's contract (spec 8.8), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the feishu plugin's binding fail activation, test/feishu-plugin.test.ts checks the token's methods, and calls download, history, send, reply, patch and stream through it from another plugin."
+    },
+    {
+      "file": "src/plugins/next-in-line/contract.ts",
+      "what": "true -> false",
+      "line": "export const nextInLine = service<NextInLineService>('next-in-line', { back: true })",
+      "reason": "The one method of the next-in-line service's token (spec 12.4), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; test/render.test.ts has the render plugin call it."
     }
   ]
 }

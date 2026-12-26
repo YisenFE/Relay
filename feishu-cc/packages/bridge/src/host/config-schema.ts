@@ -11,15 +11,8 @@ import { type Document, isMap, isNode, isScalar, isSeq, LineCounter, type Node, 
 export const GRANULARITIES = ['summary', 'text_only', 'verbose'] as const
 export type Granularity = (typeof GRANULARITIES)[number]
 
-/**
- * What an idle reminder counts (spec §12.1): the time a session has waited for the person, its turn over or a dialog
- * open; or the time since anything happened in it, a turn running without a sign included.
- */
-export const COUNT_MODES = ['awaiting_user', 'since_last_activity'] as const
-export type CountMode = (typeof COUNT_MODES)[number]
-
-/** How long a session waits before a reminder, in ms; or that it is never reminded of. */
-export type Threshold = number | 'off'
+/** How long until the person counts as away from the computer, in ms; or that the phone never rings for the queue. */
+export type AwayAfter = number | 'off'
 
 /** When `power.prevent_idle_sleep` applies (spec §13.6): while the power adapter is connected, or on the battery too. */
 export const POWER_SCOPES = ['ac_only', 'always'] as const
@@ -55,19 +48,11 @@ export interface Config {
   readonly reminder: {
     /** Whether each finished turn is followed by a short message, so that the phone rings (requirements §1.4.1). */
     readonly reply_notice: boolean
-    /** How long a session waits before the idle reminder (spec §12), in ms; written as `30m`, `1h`. */
-    readonly threshold: number
-    /** The threshold of one session, by its ID, or of a directory and what is in it, by its path; `off` for none. */
-    readonly per_session: Readonly<Record<string, Threshold>>
-    readonly count_mode: CountMode
-    /** How long after a reminder the next one of the same wait comes, in ms. */
-    readonly repeat_every: number
-    /** How many reminders one wait gets by itself; with 0, none. */
-    readonly max_times: number
-    /** The directories whose sessions are not reminded of. */
-    readonly exclude_dirs: readonly string[]
-    /** Whether the sessions taken over are reminded of too. */
-    readonly remind_taken_over: boolean
+    /**
+     * How long the keyboard and the mouse are not touched before the person is away and the phone rings for a session
+     * that waits (spec §12.3), in ms; written as `15m`, `1h`. A locked screen is away at once.
+     */
+    readonly away_after: AwayAfter
   }
   readonly new_session: {
     /** The directories a new session is offered from Feishu, before those used lately (spec §15.1). */
@@ -111,16 +96,7 @@ export function defaults(): Defaults {
     log: { include_content: false },
     claude: { config_dirs: ['~/.claude'] },
     display: { granularity: 'summary', stream_interval: 400, fold_tools_after: 8 },
-    reminder: {
-      reply_notice: true,
-      threshold: 30 * 60_000,
-      per_session: {},
-      count_mode: 'awaiting_user',
-      repeat_every: 30 * 60_000,
-      max_times: 3,
-      exclude_dirs: [],
-      remind_taken_over: true,
-    },
+    reminder: { reply_notice: true, away_after: 15 * 60_000 },
     new_session: { dirs: [] },
     power: { prevent_idle_sleep: true, scope: 'ac_only' },
   }
@@ -244,35 +220,13 @@ function readReminder(walk: Walk, sections: Map<string, Pair>, fallback: Config[
   const pairs = section(walk, 'reminder', sections, Object.keys(fallback))
   return {
     reply_notice: readBoolean(walk, 'reminder.reply_notice', pairs, fallback.reply_notice),
-    threshold: readDuration(walk, 'reminder.threshold', pairs, fallback.threshold),
-    per_session: readThresholds(walk, 'reminder.per_session', pairs),
-    count_mode: readChoice(walk, 'reminder.count_mode', pairs, COUNT_MODES, fallback.count_mode),
-    repeat_every: readDuration(walk, 'reminder.repeat_every', pairs, fallback.repeat_every),
-    max_times: readCount(walk, 'reminder.max_times', pairs, fallback.max_times),
-    exclude_dirs: readStrings(walk, 'reminder.exclude_dirs', pairs, fallback.exclude_dirs),
-    remind_taken_over: readBoolean(walk, 'reminder.remind_taken_over', pairs, fallback.remind_taken_over),
+    away_after: readAwayAfter(walk, 'reminder.away_after', pairs, fallback.away_after),
   }
 }
 
-/** Session IDs or directories, each with its threshold: a length of time, or `off`. */
-function readThresholds(walk: Walk, path: string, pairs: Map<string, Pair>): Readonly<Record<string, Threshold>> {
+function readAwayAfter(walk: Walk, path: string, pairs: Map<string, Pair>, fallback: AwayAfter): AwayAfter {
   const value = fieldValue(path, pairs)
-  if (value === undefined) return {}
-  if (!isMap(value)) {
-    walk.problems.push({ path, line: lineOf(walk, value), message: '应是会话 ID 或目录到时长的映射' })
-    return {}
-  }
-  const thresholds: Record<string, Threshold> = {}
-  for (const pair of value.items) {
-    const name = keyText(pair)
-    const item = written(pair)
-    const ms = durationOf(item)
-    if (ms !== undefined) thresholds[name] = ms
-    else if (isScalar(item) && item.value === 'off') thresholds[name] = 'off'
-    else if (item !== undefined)
-      walk.problems.push({ path: `${path}.${name}`, line: lineOf(walk, item), message: '应是时长（如 30m、1h）或 off' })
-  }
-  return thresholds
+  return isScalar(value) && value.value === 'off' ? 'off' : readDuration(walk, path, pairs, fallback)
 }
 
 /** The pairs of a mapping under `path` by key, those in `known`; every other key goes to the unknown ones. */
@@ -338,7 +292,7 @@ function readChoice<T extends string>(
 }
 
 /** A length of time written with its unit, such as `0.4s`, `400ms` or `30m`, in ms. */
-function readDuration(walk: Walk, path: string, pairs: Map<string, Pair>, fallback: number): number {
+function readDuration<T>(walk: Walk, path: string, pairs: Map<string, Pair>, fallback: T): number | T {
   const value = fieldValue(path, pairs)
   if (value === undefined) return fallback
   const ms = durationOf(value)

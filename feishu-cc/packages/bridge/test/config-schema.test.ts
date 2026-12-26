@@ -87,15 +87,7 @@ test('every section is read as written', () => {
     '  fold_tools_after: 3',
     'reminder:',
     '  reply_notice: false',
-    '  threshold: 1h',
-    '  per_session:',
-    '    0c4e: off',
-    '    ~/work: 45m',
-    '  count_mode: since_last_activity',
-    '  repeat_every: 10m',
-    '  max_times: 1',
-    '  exclude_dirs: [~/tmp]',
-    '  remind_taken_over: false',
+    '  away_after: 30m',
     'new_session:',
     '  dirs: [~/work, /srv/app]',
     'power:',
@@ -113,16 +105,7 @@ test('every section is read as written', () => {
     log: { include_content: true },
     claude: { config_dirs: ['~/.claude-ng2', '~/.claude'] },
     display: { granularity: 'verbose', stream_interval: 800, fold_tools_after: 3 },
-    reminder: {
-      reply_notice: false,
-      threshold: 3_600_000,
-      per_session: { '0c4e': 'off', '~/work': 2_700_000 },
-      count_mode: 'since_last_activity',
-      repeat_every: 600_000,
-      max_times: 1,
-      exclude_dirs: ['~/tmp'],
-      remind_taken_over: false,
-    },
+    reminder: { reply_notice: false, away_after: 1_800_000 },
     new_session: { dirs: ['~/work', '/srv/app'] },
     power: { prevent_idle_sleep: false, scope: 'always' },
     feishu: { app_id: 'cli_0123456789abcdef' },
@@ -141,14 +124,12 @@ test('a display setting written wrong names its path and what it should be', () 
   ])
 })
 
-test('a reminder threshold written wrong names its path and what it should be', () => {
-  const wrong = `reminder:\n  threshold: 30\n  per_session:\n    s1: never\n${FEISHU_SECTION}`
-  assert.deepEqual(problems(wrong), [
-    'reminder.threshold（第 2 行）：应是带单位的时长，比如 0.4s、400ms、30m、1h',
-    'reminder.per_session.s1（第 4 行）：应是时长（如 30m、1h）或 off',
-  ])
-  assert.deepEqual(problems(`reminder:\n  per_session: [s1]\n${FEISHU_SECTION}`), [
-    'reminder.per_session（第 2 行）：应是会话 ID 或目录到时长的映射',
+test('how long until the person is away is a length of time or off; written wrong, it names its path and what it should be', () => {
+  const read = (after: string) =>
+    valid(`reminder:\n  away_after: ${after}\n${FEISHU_SECTION}`).config.reminder.away_after
+  assert.deepEqual([read('5m'), read('off')], [300_000, 'off'])
+  assert.deepEqual(problems(`reminder:\n  away_after: 30\n${FEISHU_SECTION}`), [
+    'reminder.away_after（第 2 行）：应是带单位的时长，比如 0.4s、400ms、30m、1h',
   ])
 })
 

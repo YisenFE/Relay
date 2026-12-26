@@ -1,0 +1,145 @@
+// Where a session stopped (spec §12.1): since when, what it wants of the person, the order the sessions are called in,
+// and when the phone is to ring. Pure functions.
+
+import type { Activity, History, Json, Session, SessionState, SessionUpdate } from '../../host/contract.ts'
+import { argument, brief, type Topic } from '../../ui/card.ts'
+import { excerpt } from '../../ui/excerpt.ts'
+import { latestAnswer } from '../takeover/cards.ts'
+
+/** A session stopped this long ago is not called any more, only listed: nine in ten returns come within an hour. */
+export const ASIDE_MS = 7_200_000
+
+/** A session is stopped this long before it makes the phone ring: many go on by themselves, or are answered at once. */
+export const STOPPED_MS = 300_000
+
+/** How much of what a session wants a line shows, in characters. */
+const WANTED = 80
+
+/** One stop of a session, as the plugin's store keeps it. */
+export interface Stop {
+  readonly state: Activity
+  readonly waitingFor: string | null
+  /** When the bridge saw it stop, in ms. */
+  readonly seenAt: number
+  /** When the last thing in its transcript was written, once that is read; until then, `seenAt`. */
+  readonly since: number
+  /** When its transcript was last read for it, in ms; null before, when it is not shown. */
+  readonly readAt: number | null
+  /** What it said last, the end of it; null when it said nothing, or that is not known. */
+  readonly said: string | null
+  /** The call it is held up on, as its terminal words it. */
+  readonly held: string | null
+  /** Whether nothing was ever answered in it: nobody waits there. */
+  readonly blank: boolean
+  /** How the latest turn ended: with its answer, or interrupted; null for otherwise, and while not known. */
+  readonly ending: NonNullable<History['ended']> | null
+}
+
+export function newStop({ state, waitingFor }: Pick<SessionState, 'state' | 'waitingFor'>, seenAt: number): Stop {
+  return { state, waitingFor, seenAt, since: seenAt, readAt: null, said: null, held: null, blank: false, ending: null }
+}
+
+/** The stop the store gave back; undefined when it holds none. */
+export function asStop(value: unknown): Stop | undefined {
+  return typeof value === 'object' && value !== null && 'seenAt' in value ? (value as Stop) : undefined
+}
+
+/** `stop` with what its transcript says of it; one that cannot be read leaves it as it was seen. */
+export function readInto(stop: Stop, history: History | undefined, readAt: number): Stop {
+  if (history === undefined) return { ...stop, readAt }
+  const answer = latestAnswer(history)
+  return {
+    ...stop,
+    readAt,
+    since: lastAt(history) ?? stop.seenAt,
+    said: answer === undefined ? null : endOf(answer),
+    held: heldOn(history.updates.at(-1)),
+    blank: answer === undefined,
+    ending: stop.ending ?? history.ended ?? null,
+  }
+}
+
+/** When the last thing of a turn in the transcript was written; undefined when it does not say. A slash command is none. */
+function lastAt({ updates }: History): number | undefined {
+  const ofTurns = updates.filter(({ kind }) => kind !== 'command' && kind !== 'command_output')
+  const moments = ofTurns.flatMap(({ content }) => argument(content, 'at') ?? [])
+  return moments.filter((at) => typeof at === 'number').at(-1)
+}
+
+/** The end of an answer, in a line: what a session wants is said last. */
+function endOf(answer: string): string | null {
+  const paragraphs = answer.split(/\n\s*\n/).map((paragraph) => excerpt(paragraph, WANTED))
+  return paragraphs.findLast((line) => line !== '') ?? null
+}
+
+/** The call `latest` is, `Bash(rm -r out)`; for a question, what is asked alone. Null when it is no call. */
+function heldOn(latest: SessionUpdate | undefined): string | null {
+  if (latest?.kind !== 'tool_call') return null
+  const look = argument(latest.content, 'look') ?? null
+  const [name, rest] = [textAt(look, 'name'), textAt(look, 'rest')]
+  const line = name === 'Question' ? rest.replace(/^\((.*)\)$/s, '$1') : `${name}${rest}`
+  return line === '' ? null : brief(line, WANTED)
+}
+
+function textAt(value: Json, name: string): string {
+  const found = argument(value, name)
+  return typeof found === 'string' ? found : ''
+}
+
+/** What the session wants of the person, in a line. */
+export function wants({ state, waitingFor, said, held, ending }: Stop): string {
+  if (state !== 'idle') return heldUp(waitingFor, held)
+  if (ending === 'interrupted') return '被打断了，等你说下一句'
+  return said ?? '停下来了，等你说下一句'
+}
+
+function heldUp(waitingFor: string | null, held: string | null): string {
+  if (waitingFor === 'permission prompt') return held === null ? '停在确认框上，等你允许或拒绝' : `等你批准：${held}`
+  if (waitingFor === 'input needed') return held === null ? '问了你一个问题，等你回答' : `问你：${held}`
+  return waitingFor === 'dialog open' ? '终端里开着一个对话框，要在电脑上操作' : '停下来等你操作'
+}
+
+/** A session that waits, with what its line needs. */
+export interface Waiting {
+  readonly session: Session
+  readonly stop: Stop
+  readonly takenOver: boolean
+  /** Its topic; undefined for one that never had any. */
+  readonly topic: Topic | undefined
+}
+
+/** Who waits for the person: those called, the longest waiting first; and those set aside, the latest first. */
+export interface Line {
+  readonly waiting: readonly Waiting[]
+  readonly aside: readonly Waiting[]
+}
+
+export function lineUp(all: readonly Waiting[], now: number): Line {
+  const shown = all.filter(({ stop }) => stop.readAt !== null && !(stop.state === 'idle' && stop.blank))
+  const sorted = shown.toSorted((a, b) => a.stop.since - b.stop.since)
+  const isAside = ({ stop }: Waiting): boolean => now - stop.since >= ASIDE_MS
+  return { waiting: sorted.filter((one) => !isAside(one)), aside: sorted.filter(isAside).toReversed() }
+}
+
+/** Whether the person is at the computer, as far as it can tell. */
+export interface Presence {
+  /** Null when it does not say. */
+  readonly locked: boolean | null
+  /** How long the keyboard and the mouse were not touched, in ms. */
+  readonly idleMs: number
+}
+
+/** Since when the person is away: the last touch, once the screen is locked or `after` went by; undefined at the computer. */
+export function awaySince({ locked, idleMs }: Presence, after: number, now: number): number | undefined {
+  return locked === true || idleMs >= after ? now - idleMs : undefined
+}
+
+/** The sessions that would have the phone ring: nothing else tells the person of one that is not taken over. */
+export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
+  return waiting.filter(({ takenOver, stop }) => !takenOver && now - stop.since >= STOPPED_MS)
+}
+
+/** Whether the phone rang since `away` for a session taken over, whose every answer does, in its own topic. */
+export function rangSince({ waiting }: Line, away: number): boolean {
+  return waiting.some(({ takenOver, stop }) => takenOver && stop.since >= away)
+}

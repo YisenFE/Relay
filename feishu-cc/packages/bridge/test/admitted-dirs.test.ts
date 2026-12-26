@@ -11,7 +11,7 @@ import { expandHome, isWithin } from '../src/host/dirs.ts'
 import { openedIn } from '../src/plugins/claude-code/opened.ts'
 import { FeishuError } from '../src/plugins/feishu/contract.ts'
 import { SETTLE_MS } from '../src/plugins/takeover/follow.ts'
-import { TICK_MS } from '../src/plugins/idle-reminder/reminders.ts'
+import { SETTLE_MS as STOP_MS, SOON_MS } from '../src/plugins/next-in-line/queue.ts'
 import { chatWorld, quiet, registration as chatRegistration, USER } from './chat-world.ts'
 import { AGENT, coreWorld, message, readySession, registration, SENDER, type World } from './core-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
@@ -219,8 +219,19 @@ test('takeover.default_new takes over only the sessions of the directories let i
   assert.equal(w.via().takeover.get('own2'), undefined)
 })
 
-test('no reminder comes of a session elsewhere; one that stands is closed once its directory is out', async (t) => {
-  const w = await scoped(t, { reminder: ['threshold: 5m'] })
+/** What a change brings is on the card of the queue, which this gives as it is then. */
+async function queueOf(w: Pick<Awaited<ReturnType<typeof scoped>>, 'walk' | 'side' | 'shows'>) {
+  for (const ms of [SOON_MS, STOP_MS, SOON_MS]) {
+    await w.walk(ms)
+    await quiet()
+  }
+  const card = w.side().posted.findLast(({ threadId }) => threadId !== null)?.messageId
+  assert.ok(card !== undefined, 'the queue has a card')
+  return w.shows(card)
+}
+
+test('a session elsewhere is not in the queue; one that is there goes from it once its directory is out', async (t) => {
+  const w = await scoped(t, { reminder: ['reply_notice: true'] })
   const said: SessionUpdate = {
     kind: 'message_chunk',
     uuid: 'u',
@@ -233,23 +244,12 @@ test('no reminder comes of a session elsewhere; one that stands is closed once i
     w.does(id, 'busy')
     w.does(id, 'idle')
   }
-  await quiet()
-  const pass = async (ms: number): Promise<void> => {
-    for (let gone = 0; gone < ms; gone += TICK_MS) {
-      await w.walk(TICK_MS)
-      await quiet()
-    }
-  }
-  await pass(6 * 60_000)
-  assert.equal(w.side().posted.length, 1)
+  assert.equal((await queueOf(w)).title, '1 个会话在等你')
   assert.doesNotMatch(w.told(), /名字-own|diary/)
-  const card = await w.posted(1)
-  await w.reload({ allowlist: [USER], dirs: ['/home/u/elsewhere'], reminder: ['threshold: 5m'] })
-  await pass(2 * TICK_MS)
-  const closed = await w.cardSays(card, '不进飞书')
-  assert.equal(closed.buttons.size, 0)
-  await pass(40 * 60_000)
-  assert.equal(w.side().posted.length, 1)
+  await w.reload({ allowlist: [USER], dirs: ['/home/u/elsewhere'], reminder: ['reply_notice: true'] })
+  const { title, text } = await queueOf(w)
+  assert.equal(title, '没有会话在等你')
+  assert.doesNotMatch(text, /名字-s1|日记/)
 })
 
 test('/new offers no directory elsewhere, and refuses one typed in', async (t) => {
@@ -385,19 +385,17 @@ test('the line that its sync stopped, not sent as Feishu was away, does not come
   assert.equal(w.side().posted.length, before)
 })
 
-test('a directory let in while a session waits there: it is reminded of, its wait counted from then', async (t) => {
-  const reminder = ['threshold: 5m']
+test('a directory let in while a session waits there: it is in the queue from then', async (t) => {
+  const reminder = ['reply_notice: true']
   const w = await letIn(t, { dirs: ['/home/u/elsewhere'], reminder })
+  const content = { role: 'assistant', text: '改好了', at: w.clock.now() }
+  wired.history = {
+    updates: [{ kind: 'message_chunk', uuid: 'u', promptId: 'p-1', committed: true, content }],
+    lastUuid: 'u',
+  }
   w.does('s1', 'busy')
   w.does('s1', 'idle')
-  await quiet()
+  assert.equal((await queueOf(w)).title, '没有会话在等你')
   await w.reload({ allowlist: [USER], dirs: ['/home/u/work'], reminder })
-  await w.walk(4 * 60_000)
-  await quiet()
-  assert.equal(w.side().posted.length, 0)
-  for (let gone = 0; gone < 5 * 60_000; gone += TICK_MS) {
-    await w.walk(TICK_MS)
-    await quiet()
-  }
-  assert.equal(w.side().posted.length, 1)
+  assert.equal((await queueOf(w)).title, '1 个会话在等你')
 })

@@ -15,7 +15,7 @@
   - 飞书里发的话像在终端里亲手输入一样进入会话；
   - 终端里的内容实时出现在飞书；
   - 两边谁先发谁生效。
-- **没被接管的会话**：只收空闲提醒，并出现在会话列表里。
+- **没被接管的会话**：停下来等人时排进叫号机（§12），并出现在会话列表里。
 - **监听群**：盯配置里的群和人，有消息就提醒，由用户决定要不要开会话。
 - **插件化**：除核心外，所有功能都是插件。
 
@@ -28,7 +28,7 @@
 │ 内核 packages/kernel：钩子 · 作用域 · 服务 · 插件代际切换         │
 │ 核心：状态库（SQLite）· 核心动作（以能力插件提供）                 │
 │ 插件：飞书收发 · Claude Code 适配 · 接管 · 输出渲染 · 输入路由      │
-│       选择题与审批 · 空闲提醒 · 离线补齐 · 电源 · 监听群 · 新建会话 · 设置 │
+│       选择题与审批 · 叫号机 · 离线补齐 · 电源 · 监听群 · 新建会话 · 设置 │
 └──────▲──────────────────────────────▲─────────────────────────┘
        │ 基于 Unix socket 的 HTTP      │ 只读：会话记录文件（JSONL）
 ┌──────┴─────────────┐          ┌──────┴───────────┐
@@ -44,7 +44,7 @@
 | G1 | 无损接入任意会话：终端里的会话和 Claude Code 后台服务里的会话，不改开会话的方式 | 需求 §1.1.5、§1.2.3 |
 | G2 | 飞书里接近终端：流式文字、工具调用过程、选择题和审批按钮、斜杠命令、中断 | 需求 §1.2.1 |
 | G3 | 两边随时接管、双向同步，谁先发谁生效 | 需求 §1.3、§2.1 |
-| G4 | 空闲提醒，一键在飞书接管 | 需求 §1.1.2、§1.3 |
+| G4 | 叫号机：谁在等人、要人做什么，一键在飞书接管或进话题 | 需求 §1.1.2、§1.3 |
 | G5 | 离线、睡眠之后补齐输出；离线期间发的消息不执行，恢复后提示；同一条指令绝不执行两遍 | 需求 §1.5、§5、§10 |
 | G6 | 监听群消息，由用户决定是否开会话 | 需求 §9.1 |
 | G7 | 插件化：除核心外都是插件 | 需求 §9.2、§10、§11 |
@@ -92,7 +92,7 @@
 | 回合 | 从一次输入到 Claude 停下等待的过程。回合 ID 取开启它的那条转录条目的 `promptId`（§7.4） |
 | 回合卡片 | 一个回合里 Claude 说的一段话在飞书里对应的那张卡片：最后的回答，或中间较长的一段（§10.2） |
 | 过程卡片 | 一个回合里 Claude 做了什么，照它自己终端的样子一行行写在一张卡片上，答完收成一行（§10.2） |
-| 空闲提醒卡片 / 监听提醒卡片 | 会话空闲超时的提醒 / 监听群命中的提醒 |
+| 叫号机 / 监听提醒卡片 | 单聊里的一个话题，一张卡片列出停下来等人的会话（§12） / 监听群命中的提醒 |
 | surface | mods 接口里会话所在的界面：terminal、desktop、vscode、mobile |
 | 宿主契约模块 | 桥接程序里写宿主钩子、作用域种类和核心服务令牌的那个模块，插件从它导入宿主一侧的契约 |
 | mod 令牌 / 管理令牌 | 本机接口的两种令牌。mod 令牌由 `install` 生成、各配置目录共用，mod 带着它访问会话端点；管理令牌由桥接程序每次启动生成，`feishu-cc` 命令带着它访问 `/admin/` 下的管理端点 |
@@ -293,7 +293,7 @@ feishu-cc/
 | `sync_cursor` | `session_id`、`last_uuid`、`open_card_id`、`synced_at` | 见 §7.4 的分支规则。实现（票 39，`src/core/migrations.ts` 的 `createOutputTables`）：主键 `session_id`，`STRICT`、`WITHOUT ROWID`；`open_card_id` 可空（没有开着的卡片）；`synced_at` 是注入时钟的毫秒数 [已测试]（`packages/bridge/test/core.test.ts`、`core-services.test.ts`） |
 | `inbound` | `key`（主键，即幂等键）、`kind`（prompt/slash/chat_command）、`session_id`、`thread_id`、`path`（live/catchup/pick/new/watch）、`state`、`attempt`、`confirmed_by`（确认它的实例：适配插件给的不透明标识，核心不解读）、`result`（这次尝试回报的结果，没回报为空；对账和重问 `start` 只看没回报的，§4.4 `unknown` 一行）、`notice_card`（提示卡片）、`origin_card`（没有话题时在哪张卡片上提示）、`spawn`（开会话的参数和进度，进度含“会话已到、待建话题”，§4.4“开会话路径”）、`waiting_since`、`waiting_for`（从何时起在等、等什么：续接、新会话登记、适配插件报上会话、换会话的屏障（还没执行、落定）、交接、终端没有响应（这几种 M6 加，§4.4“M6 加的行”）、等选会话，§4.4“等待的上限”；`awaiting_pick` 的 24 小时从 `waiting_since` 算）、`create_time`、`text`、`attachments` | 每次新尝试清空 `confirmed_by` 和 `result`，`lost` 和 `reconcile` 只看当前尝试。键唯一，即去重表；保留 7 天，按这一行了结（到终态）的时刻算，还没了结的行不清 [已测试]（票 35：“了结”的取法和清理的时机见 §4.3“票 35 的实现”，记在迁移 3 加的 `settled_at` 列；7 天这个数由 `packages/bridge/test/core-restart.test.ts` 的 “a row settled more than 7 days ago is deleted, at the start and as a message comes; one settled since, or still open however old, stays” 钉住，票 55）。重启后按 `waiting_since` 恢复各条上限的计时（§3.4 启动顺序第 7 步）[已测试]（票 35）。实现（票 33）：`state`、`kind`、`path` 的 CHECK 列全 §4.4 和本行的取值，后面的票才走到的也在内，因为 SQLite 不能就地改 CHECK；`attempt` 从 1 起；`result` 是 JSON，读回时用协议的 `commandResult` 读；`attachments` 默认 `'[]'`，M5 起 `claim` 把消息带来的附件列表写进它：JSON，每项 `{ kind, key, name }`，顺序照交来的；`claimSpawn` 新登记的行不写这一列，取默认的空列表；读回时经 `src/core/columns.ts` 的 `listOf` 逐项校验，不是合法的附件列表时以 `BadColumn` 报错、写明是 `inbound.attachments`。这一列是迁移 2 建的，M4 没有代码写它，M5 不加迁移，之前的行读出空列表（§4.3“M5 的改动”，M5 票 09、实现票 20）[已测试]（`packages/bridge/test/core-attachments.test.ts` 的 “a message with a picture and a named file is registered with both: inbound.get gives them as they came, in order; one with none, an empty list”、“a form’s message that claimSpawn registers has no attachments; a selector’s message a form takes keeps those it came with”、“an attachments column changed behind the core’s back to anything but a list of attachments: reading the row throws, naming inbound.attachments”）；索引（`session_id`、`state`、`create_time`、`key`）服务队列顺序。比本行多两列：`reason`（转 `rejected` 的原因，JSON，`{code: 'not-taken-over'}` 或 `{code: 'vetoed', text}`，`inbound.state` 带上它，提示和“接管并发送”按它分）；`send_text`（过了 `inbound.rewrite` 之后要送进会话的那句，经判断入口时写下，`delivery.listable` 列它；`text` 留原文）[已测试]（`core.test.ts`、`core-entry.test.ts`、`core-delivery.test.ts`）。M6 再加两列，各在一个新迁移 [设计]（M6 票 07、08，§4.4“M6 加的行”）：`move`（这句是不是换会话的屏障：`pending` 是路由时适配插件的 `classify` 说它换会话，`landed` 是已落定，普通的话为空；“重新发送”重路由时重问、重写；版本 7，M6 票 18。票 18 已做 [已测试]：`src/core/migrations.ts` 的 `addMove`，`TEXT CHECK (move IN ('pending', 'landed'))`、可空、旧库的行为空，`packages/bridge/test/core.test.ts` 的 “the bridge migrates a new store to version 7: …”、“version 7 leaves each message of an older store with no session move”、“the core tables refuse a value of an enumerated column outside its list, …”；每次归类都写它，换会话写 `pending`、不换写空，拒绝、出错、超时、被中止、没有处理函数也写空；归类之前就了结的尝试（被否决、没接管、离线）不改它，留着上一次尝试的值，这样的行不在队列里、`confirmed_by` 已随新尝试清空，屏障（票 20）和落定（票 21）都不会认它。`Inbound` 不交出这一列，由读队列的 SQL 自己读）；`requeued`（0/1，CHECK，默认 0：这句话眼下排着，是不是因为之前已交给过持有者又转回来的：新尝试（`newAttempt`）先清成 0；`requeue`（“在原来的位置重新排队”）写 1；会话变成 `detached` 时、前面的屏障又排上时（§4.4“M6 加的行”）转回 `queued` 的 `sent`（尝试不变）也写 1；这样转回来的 `queued` 的当前尝试被问而换新尝试、仍留在 `queued`（`src/core/delivery.ts` 的 `listedBefore`）时，同样写 1，不随 `newAttempt` 清掉，它正是列出过的；`settleWaits` 对它为 1 的按“重新排队”而不按“到来”重判；版本 6，和 `sessions.holding` 同一个迁移，M6 票 17；2026-12-18 复看后补，同日主会话加上 `detached` 那一种，见 §4.3“变成 detached”）。`requeued` 票 17 已做 [已测试]（`packages/bridge/test/core-holding.test.ts` 的 “交接中 the old holder asks to start a sent message: …”、“the session detaches: what was handed out goes back to queued marked as queued again, …”、“"重新发送" makes a new attempt not queued again: …”；迁移给已有的行 0 见 `core.test.ts` 的 “version 6 leaves …”）；它不随 `inbound.get` 交出（`Inbound` 不多这一项），只有核心读（`src/core/inbound-rows.ts` 的 `wasRequeued`）[设计]（票 17 定：插件用不着它）。新尝试（票 34，`src/core/inbound-rows.ts` 的 `newAttempt`）除了清空 `confirmed_by`、`result`，也清空 `reason`，位置（`create_time`、`key`）不动；“重新发送”还清空 `send_text`，重新路由时从原文再改写一次，不会改写两遍 [已测试]（`core-cells.test.ts`）。`notice_card` 记的是这一行眼下这个状态的提示：每次改状态（`moveTo`）都清空，所以重播覆盖每一个要提示的状态，不只是第一个；`origin_card` 由开会话的表单（票 37）或会话选择器（票 38，选了会话、或 24 小时没选而过期时，取当时的 `notice_card`）写下；两列都随 `inbound.get` 交出（`noticeCard`、`originCard`）[已测试]（票 38，见 §4.3“票 38 的实现”） |
 | `questions` | `question_id`、`session_id`、`tool_use_id`、`kind`（choice/plan/notice）、`card_message_id`、`status`（open/answered/expired）、`payload` | 一个工具调用最多一个打开的问题。实现（票 39，迁移 `createOutputTables`）：主键 `question_id`（由开问题的插件给）；`kind`、`status` 带 CHECK（每个取值都插得进、别的值被拒）；“最多一个打开的”由部分唯一索引（`session_id`、`tool_use_id`，`WHERE status = 'open'`）守住，`questions.open` 写之前先查、被拒时抛 `Refused` [已测试]；`tool_use_id`、`card_message_id` 可空：发布过的迁移不再改，以后要是有不对着工具调用的问题（或开问题时卡片还没发），不必重建表，`tool_use_id` 为空的不受这条约束 [设计]。比本行多两列：`answer`（作答的插件写的 JSON，没答为空：卡片重画成“已在终端回答”之类要用）、`opened_at`（注入时钟的毫秒数，`list` 按它排）[已测试]（`core.test.ts`、`core-services.test.ts`）。写它的是 `questions` 插件（§7.6）：卡片发出去了才开一行，问题的 ID 就是工具调用的 ID（授权请求没有，用钩子自己生成的 UUID），授权请求记作 `notice`。答过、失效的行都留着，不设保留期，遗忘会话也不删：一行不到几十 KB，一天几十行 [设计]（M8） |
-| `cards` | `message_id`、`session_id`、`prompt_id`、`role`（turn/header/idle-reminder/watch-reminder/notice/question/…）、`state` | 用于重画、续卡、标过期。实现（票 39，迁移 `createOutputTables`）：主键 `message_id`；`role`、`state` 不带 CHECK：它们是写卡片的插件的用词，后面的里程碑还会加，SQLite 不能就地改 CHECK [设计]；`session_id` 是卡片属于的会话，不论发在哪里（没接管的会话的空闲提醒发在单聊主界面，§12.2），不属于某一个会话的（监听提醒、几个会话合并的汇总卡片）为空，`prompt_id` 可空（不属于回合的卡片）。比本行多两列：`open`（0/1，带 CHECK；这张卡片还接不接着写，`cards.setOpen` 写它，续卡按它）、`recorded_at`（注入时钟的毫秒数，`list` 按它排）[已测试]（`core.test.ts`、`core-services.test.ts`） |
+| `cards` | `message_id`、`session_id`、`prompt_id`、`role`（turn/header/watch-reminder/notice/question/…）、`state` | 用于重画、续卡、标过期。实现（票 39，迁移 `createOutputTables`）：主键 `message_id`；`role`、`state` 不带 CHECK：它们是写卡片的插件的用词，后面的里程碑还会加，SQLite 不能就地改 CHECK [设计]；`session_id` 是卡片属于的会话，不论发在哪里，不属于某一个会话的（监听提醒、几个会话合并的汇总卡片）为空，`prompt_id` 可空（不属于回合的卡片）。比本行多两列：`open`（0/1，带 CHECK；这张卡片还接不接着写，`cards.setOpen` 写它，续卡按它）、`recorded_at`（注入时钟的毫秒数，`list` 按它排）[已测试]（`core.test.ts`、`core-services.test.ts`） |
 | `plugin_kv` | `plugin`、`key`、`value`（JSON）、`updated_at` | 插件只能读写自己那一份。`value` 对核心是不透明的，迁移不碰它：插件改了自己的格式就自己读旧写新。不设配额；插件被停用或从配置里关掉后数据留着，M4 不做清理。实现（票 28，`src/core/migrations.ts` 的 `createPluginKv`）：主键（`plugin`、`key`），`STRICT`、`WITHOUT ROWID`，`value` 是 JSON 文本，`updated_at` 是注入时钟的毫秒数 [已测试]（`packages/bridge/test/core.test.ts`） |
 
 `inbound.state` 的取值和转换见 §4.4。
@@ -318,7 +318,7 @@ feishu-cc/
 | `core` 的事务 | `transaction(fn)`：同步；`fn` 里经核心动作和插件存储的写入一起提交，`fn` 抛错就全部回滚，`fn` 返回 Promise 则拒绝执行 | — | 要把自己的插件存储和核心的表一起改的插件，首先是 agent 适配插件（§4.2“不在核心表里的”） |
 | `sessions` | `upsert`（会话登记，带启动凭据时据此认出是哪一次新开，§4.4 开会话路径）、`setLiveness`、`setState`（busy/waiting/idle、在等什么、当前回合；回合结束时带结束原因）、`update`（中性更新，广播 `session.update`，不落库）、`forget`；M6 加 `setHolding`（持有者答不答）、`moved`（一个进程从会话 A 进了会话 B），见下面“M6 的改动” | `get`、`list`；M7 加 `history(sessionId, promptId)`：经 `agent.adapter` 读回一个回合（或整个会话）的转录更新和最后一条的 uuid，读不到回 `undefined`、原因进日志；插件自己调不了 `agent.adapter`，内核只让宿主调（`NOT_OWNER`）[已测试]（`packages/bridge/test/core-history.test.ts`） | 只有 agent 适配插件 |
 | `bindings` | `ensure(sessionId)`（没有就建话题；建话题经一个端口，是网络调用，不在事务里调，建成后才在一个事务里写绑定；M5 起这个端口在桥接程序里接到宿主钩子 `topic.create`，由管话题头长相的插件回答，见下面“M5 的改动”）、`rebind(threadId, sessionId)`（话题改绑到另一个会话，§9.7）、`unbind`；约束“两个方向都唯一”在动作里保证 | `get`、`byThread`、`byRoot`（话题头卡片的消息 ID，查这张卡片是不是哪个会话的话题头） | 接管、新建会话、监听群 |
-| `takeover` | `set(sessionId, on/off, source)` | `get`、`list` | 接管、空闲提醒的按钮、新建会话、监听群 |
+| `takeover` | `set(sessionId, on/off, source)` | `get`、`list` | 接管、叫号机的按钮、新建会话、监听群 |
 | `inbound`（入口） | `claim(message)`、`claimSpawn(form)`、`click(action)`、`menu(click)`、`terminalCommand(command)`、`setNotice(of, cardId)`、`replayNotices()`，见下 | `get`、`list(sessionId, state)` | 飞书收发、agent 适配插件、离线补齐、新建会话、监听群、单聊主界面、输入路由 |
 | `delivery`（送达） | 面向按钮的：`pick`、`resend`、`discard`、`takeoverAndSend`，M6 加 `cancel`（“中断”）；面向适配插件的：`listable`、`confirm`、`report`、`lost`、`reconcile`、`withdraw`，M6 加 `stuck`；见下 | `queue(sessionId)` | 按钮所在的插件（输入路由、输出渲染、单聊主界面、离线补齐、监听群、新建会话）；面向适配插件的只有 agent 适配插件 |
 | `sync` | `advance(sessionId, uuid, cardId)`、`rebase(sessionId, uuid)` | `get` | 输出渲染 |
@@ -857,7 +857,6 @@ feishu-cc/
 |---|---|---|
 | `inbound.rewrite` → `inbound.veto` | 消息送进会话前改写（例如追加附件路径）或否决。票 33：`inbound.rewrite` 的值是 `{ text }`，另带 `{ key, sessionId, kind }`；`inbound.veto` 收改写后的值和同样的附带参数，返回否决理由的字符串。票 40：任一个出错、超过上限（`inbound.rewrite` 70 秒，`inbound.veto` 10 秒）或被中止，那句话转 `rejected`（§5.5 第 12 条，下面“核心接上扩展点的实现”） | 宿主 |
 | `render.card` | 回合卡片发出前改写；每次刷新都会调用，处理函数要快 | 还没有插件发布（M7 的 `render` 没做，§10.2） |
-| `idle-reminder.card` | 空闲提醒卡片发出前改写 | 还没有插件发布（M9 的 `idle-reminder` 没做，没有插件要用） |
 | `watch.card` | 监听提醒卡片发出前改写 | `watch` 发布 |
 
 **分派**（按键的 `first`；M5 加的 `topic.create` 不按键）：
@@ -866,7 +865,7 @@ feishu-cc/
 |---|---|---|---|
 | `command.terminal` | `/feishu` 的子命令 | `on`、`off`、`status`。票 38：参数是 `{ sessionId, args }`（`args` 是 `/feishu` 后面原样的一串），键是 `args` 的第一个词，处理函数返回那一行字；`inbound.terminalCommand` 把结果（处理了、没有处理、出错）交回适配插件（§4.3“票 38 的实现”） | 宿主 |
 | `command.chat` | 单聊主界面里的文字命令 | `/list`、`/new`、`/settings`、`/status`、`/help`。票 38：参数是 `{ key, text }`（消息的键和原文），键是原文的第一个词，处理函数返回任意非 `undefined` 的值表示处理了（这句话 `handled`）；没有处理函数回答的 `/` 词按单聊主界面里的其他话处理；处理函数出错这句话 `failed`（原因 `command-failed`） | 宿主 |
-| `card.action` | 卡片按钮的动作名 | `takeover.on`、`turn.interrupt`、`turn.detail`、`question.answer`、`idle-reminder.snooze`、`watch.action.session`、`session.new`。M5 起返回值从 `unknown` 收窄成 `CardAnswer`：`{ toast?: { kind: 'info' \| 'success' \| 'warning' \| 'error', text }, card?: object }`，由宿主契约模块导出（类型写在哪见 §4.3“M5 的改动”），因为 `card.action` 是核心调的宿主钩子，形状归宿主，定在 `feishu` 插件里所有按钮的处理函数就都得依赖 `feishu` 的契约（M5 票 10）；返回别的形状的处理函数过不了类型检查：返回字符串、提示缺 `text`、提示的 `kind` 不在这四种里、卡片给成 JSON 文本 [已测试]（M5 票 19：`packages/bridge/test/core-card-answer.test.ts` 末尾的 `@ts-expect-error`，哪一行不再是类型错误，门槛的 `typecheck` 步骤就失败）。处理了而不需要回什么，返回空的 `CardAnswer`（`{}`），`inbound.click` 交回“处理了”、带着这个 `{}`；返回 `undefined` 照下面“分派”一条算没有处理，返回 `null` 也一样（内核的 `first` 钩子只认既不是 `undefined` 也不是 `null` 的返回值）；`inbound.click` 交回的就是处理函数返回的那个对象，不复制、不改、不补 [已测试]（`packages/bridge/test/core-card-answer.test.ts` 的 “a card.action handler that answers a toast and a card: inbound.click gives back handled, with the very object it returned, unchanged”、“a card.action handler with nothing to show answers {}: handled, with that {}”、“a card.action handler that returns undefined has not handled the click: unhandled, as a click no handler taps; null alike”；宿主接缝 `test/wiring.test.ts` 的 “a click through the bridge’s entry: the caller of inbound.click gets the CardAnswer the clicker’s handler returned, the very object, unchanged”）。`feishu` 插件照它应答飞书，没有处理的回“这个按钮已失效”（§8.7）[已测试]（M5 票 31，`packages/bridge/test/feishu-clicks.test.ts` 的 “the entry’s outcomes: …”）。动作名从按钮值里取：卡片按钮的 `action.value` 一律是对象，写成 `{ action: '<动作名>', …参数 }`，`card.action` 按 `value.action` 分派；没有 `action` 或它不是字符串的，动作名记为空串，照样交给 `inbound.click`：白名单里的人得到“这个按钮已失效”（没有处理函数挂空串），白名单外的人照旧得到“无权操作”（原来只写了前一半，票 31 照 §8.7 补齐）；画卡片的插件都照这个约定写按钮（§8.7，2026-12-16 主会话定）[已测试]（M5 票 31，同一文件的 “a click goes to inbound.click with the operator, …”、“a button value with no action, or with one that is not a string, …”） | 宿主 |
+| `card.action` | 卡片按钮的动作名 | `takeover.on`、`turn.interrupt`、`turn.detail`、`question.answer`、`watch.action.session`、`session.new`。M5 起返回值从 `unknown` 收窄成 `CardAnswer`：`{ toast?: { kind: 'info' \| 'success' \| 'warning' \| 'error', text }, card?: object }`，由宿主契约模块导出（类型写在哪见 §4.3“M5 的改动”），因为 `card.action` 是核心调的宿主钩子，形状归宿主，定在 `feishu` 插件里所有按钮的处理函数就都得依赖 `feishu` 的契约（M5 票 10）；返回别的形状的处理函数过不了类型检查：返回字符串、提示缺 `text`、提示的 `kind` 不在这四种里、卡片给成 JSON 文本 [已测试]（M5 票 19：`packages/bridge/test/core-card-answer.test.ts` 末尾的 `@ts-expect-error`，哪一行不再是类型错误，门槛的 `typecheck` 步骤就失败）。处理了而不需要回什么，返回空的 `CardAnswer`（`{}`），`inbound.click` 交回“处理了”、带着这个 `{}`；返回 `undefined` 照下面“分派”一条算没有处理，返回 `null` 也一样（内核的 `first` 钩子只认既不是 `undefined` 也不是 `null` 的返回值）；`inbound.click` 交回的就是处理函数返回的那个对象，不复制、不改、不补 [已测试]（`packages/bridge/test/core-card-answer.test.ts` 的 “a card.action handler that answers a toast and a card: inbound.click gives back handled, with the very object it returned, unchanged”、“a card.action handler with nothing to show answers {}: handled, with that {}”、“a card.action handler that returns undefined has not handled the click: unhandled, as a click no handler taps; null alike”；宿主接缝 `test/wiring.test.ts` 的 “a click through the bridge’s entry: the caller of inbound.click gets the CardAnswer the clicker’s handler returned, the very object, unchanged”）。`feishu` 插件照它应答飞书，没有处理的回“这个按钮已失效”（§8.7）[已测试]（M5 票 31，`packages/bridge/test/feishu-clicks.test.ts` 的 “the entry’s outcomes: …”）。动作名从按钮值里取：卡片按钮的 `action.value` 一律是对象，写成 `{ action: '<动作名>', …参数 }`，`card.action` 按 `value.action` 分派；没有 `action` 或它不是字符串的，动作名记为空串，照样交给 `inbound.click`：白名单里的人得到“这个按钮已失效”（没有处理函数挂空串），白名单外的人照旧得到“无权操作”（原来只写了前一半，票 31 照 §8.7 补齐）；画卡片的插件都照这个约定写按钮（§8.7，2026-12-16 主会话定）[已测试]（M5 票 31，同一文件的 “a click goes to inbound.click with the operator, …”、“a button value with no action, or with one that is not a string, …”） | 宿主 |
 | `menu.click` | 机器人菜单的事件键 | `new_session`、`settings`。票 38：参数是 `{ operator, eventKey }`（M11 起另有 `createTime`、`connectedAt`），`inbound.menu` 把结果（处理了带返回值、没有处理、出错）交回调用方 | 宿主 |
 | `agent.adapter` | agent 种类 | `claude-code`。核心经它要适配插件做事：新开、续接、“这个会话可列的命令变了”（适配插件据此立刻回答挂着的长轮询）、中断（§6.2）。参数是一个请求 `{ op, … }`，处理函数返回 `true` 表示处理了；票 33 只有 `{ op: 'listableChanged', sessionId }`；票 35 加了 `{ op: 'resume', sessionId }`，处理函数回 `true`（已发起）或 `{ failed: 原因 }`（立即失败），返回类型是 `AdapterAnswer`；票 37 加了 `{ op: 'spawn', cwd, name }`（新开，不带会话 ID），处理函数回 `{ ticket }`（已发起，带启动凭据）或 `{ failed: 原因 }`，请求类型因此是 `SessionRequest`、`LaunchRequest` 两种的联合（§4.3“票 37 的实现”）。M6 加两种 `op`（§4.3“M6 的改动”）[设计]：`{ op: 'cancel', sessionId, promptId }`（核心接受了中断，处理函数回 `true` 表示已排上 `abort`，`{ ended: true }` 表示这个回合已不是当前回合，或 `{ failed: 原因 }`）；`{ op: 'classify', sessionId, text }`（斜杠命令路由时问怎么归类，处理函数回 `{ refuse: 原因 }` 或 `{ movesSession: 布尔 }`，10 秒上限，§4.4“路由（消息）”表后一段）；开会话路径上 `classify` 按要开的 agent 分派，`sessionId` 为空。`classify` 已做 [已测试]（M6 票 18：请求类型 `ClassifyRequest`，`AdapterRequest` 多它一种，`AdapterAnswer` 多 `{ refuse }`、`{ movesSession }` 两种；`cancel` 已做（M6 票 19：`CancelRequest`，`AdapterAnswer` 多 `{ ended: true }`，`packages/bridge/test/core-cancel.test.ts`）；`packages/bridge/test/core-classify.test.ts`）。`claude-code` 一侧的分派处（M6 票 25）[已测试]：`src/plugins/claude-code/adapter.ts` 的 `adapt` 按请求的 `op` 查 `OPS`，交给那个 `op` 的函数；`classify` 的函数是 `classify.ts` 的 `classify`（M6 票 29，§7.5“谁认这些命令”）；2026-12-24 加 `{ op: 'answer', sessionId, text }`：不经终端直接回答一条命令，回 `{ answer: { title, facts, note } }`，不归它答的命令回 `true`，插件经 `sessions.answer` 问（§7.5“只看不做的命令”）[已测试]；还没有函数的 `op` 回 `undefined`，即没有处理函数回答（`packages/bridge/test/claude-code-plugin.test.ts` 的 “agent.adapter: an op with no function yet answers nothing, …”“agent.adapter's dispatch: …”） | 宿主 |
 | `topic.create` | 不按键：同一时刻只该有一个插件回答 | M5 加（M5 票 12，实现票 18）。参数是会话 ID，回答的插件建好话题、返回 `Thread`（`chatId`、`rootMessageId`、`threadId`），钩子是宿主契约模块的 `topicCreate`。核心的建话题端口（`CorePorts.threads`）在 `Bridge` 里接到它（`src/host/topics.ts` 的 `topicPort`），在 `root` 上调、等结果，写法同 `agent.adapter`；没人回答时，建话题以“没有插件能建话题”失败；回答的插件抛错时，以内核包过的那个错误失败 [已测试]（`packages/bridge/test/dispatch.test.ts` 的 “the contract module exports every observation hook spec §5.4 gives the host, beside the hooks the core calls and waits for, and the session scope kind”，和 `test/wiring.test.ts` 里 §4.3“M5 的改动”的“建话题的端口接到宿主钩子 `topic.create`”一条列的八个测试）。回答者是管话题头长相的插件：M7 是 `takeover`（§9.2），M5 是验收夹具（§19）；`feishu` 插件不回答它（§8.4）[设计]。不按键，加载后自查（§5.2）就查不出两个插件同时挂它：两个都挂时按内核排的先后，第一个回了话题的算 [文档]（内核规格 §5 的 `first`、§7；没构造） | 宿主 |
@@ -923,7 +922,7 @@ feishu-cc/
 | `render` | 功能 | 输出同步：过程、回答、工具标题、出错的短消息、体积和频率降级（§10） | `display`、`reminder.reply_notice` |
 | `inbound` | 功能 | 输入的飞书一侧：消息转换、附件、斜杠命令识别、订阅 `inbound.state` 发各种提示和排队小卡片（§11）。入口、路由骨架和“排不排队”在核心（§4.4） | `security` |
 | `questions` | 功能 | 选择题、计划审批、需要本机确认的提示（§7.6） | — |
-| `idle-reminder` | 功能 | 空闲提醒（§12） | `security`、`reminder` |
+| `next-in-line` | 功能 | 叫号机（§12） | `security`、`reminder` |
 | `catchup` | 功能 | 离线补齐，离线期间的话的合并说明（§13.2、§13.3） | `security` |
 | `power` | 功能 | 有会话被接管时阻止闲置睡眠、发现时钟跳变；睡前醒后通知推迟（§13.6） | `power` |
 | `watch` | 功能 | 监听群：规则、监听提醒卡片、动作表单、开会话（§14） | `watch` |
@@ -1354,7 +1353,7 @@ mod 的回合事件只当打字机显示用（`text` 翻成 `committed: false` �
 **问和答怎么走**（M8 实现；协议规则 19；`packages/mod/src/questions.ts` 的 `Question`，`packages/bridge/src/plugins/questions/` 的 `Desk`）[已测试]（假的飞书和假的 Claude Code：`packages/mod/test/hooks.test.ts`、`packages/bridge/test/questions.test.ts`；真的 Claude Code 2.1.358 上的主要场景见 `docs/research/m8-m11-acceptance.md`）：
 - 问的一方带着整个问题发请求等答案，挂 25 秒没有就再问一次。所以桥接程序重启、断线都不丢问题：再问时接上原来的卡片，没发成的卡片重发。没有另走命令通道：那要桥接程序记住谁在问、再把答案派回去。
 - 终端的对话框从头到尾开着，mod 不挡它，所以不设“断线 30 秒就放行”：没有什么要放行。
-- 会话没被接管时问的也挂着，之后接管了（比如从空闲提醒点进来），卡片就发出来。
+- 会话没被接管时问的也挂着，之后接管了（比如从叫号机点进来），卡片就发出来。
 - 卡片：一个单选题，每个选项一个按钮，点一下就答；下面一栏写别的回答。多选，或一次多个问题，是一张表单，一起提交，没答的弹提示。计划放得下就整个放进卡片，放不下的放开头，全文随后作为文件发来。
 - 停止接管之后，留在话题里的卡片点了不算答，弹“已停止接管，请在终端处理”；再接管又能答；停着时在终端里答了，卡片也只写这一句，不写答了什么 [已测试]。
 - 问的一方 15 秒没有消息（终端卡住、刚关掉）时点按钮，不算答，弹提示“终端现在没有响应”。会话的进程没了，卡片标“已失效：会话的终端已经退出”。
@@ -1667,13 +1666,13 @@ M5 票 03、04 定。
 
 **来源**：
 - 终端里 `/feishu on`；
-- 空闲提醒卡片上的“在飞书接管”；
+- 叫号机上的“在飞书接管”（§12.2）；
 - 新会话默认接管（`takeover.default_new: true` 时，在会话开始时打开）；
 - 新建会话、监听群开的会话。
 
 **效果**：
 1. 确保有话题（§8.4）。
-2. 在话题里回一条，话题就开了：飞书要有一条回复才有话题。只写话题头卡片上没有的：最近一次回答的开头（和空闲提醒一样去掉 Markdown 记号，§12.2），从表单开的会话写第一句话；都没有就一行灰字“在这个话题里发消息，就是对它说话”。“完整记录”在话题头卡片上，点了把整段转录转成 Markdown 文件发过来（2026-12-25 改，`takeover/cards.ts` 的 `openingCard`）。
+2. 在话题里回一条，话题就开了：飞书要有一条回复才有话题。只写话题头卡片上没有的：整段最近一次回答，按原来的格式（2026-12-26 改，原来只有开头 300 字：人进来是要接着答，问题多半在末尾）；从表单开的会话写第一句话；都没有就一行灰字“在这个话题里发消息，就是对它说话”。一张卡放不下的截断，说一句点“完整记录”看。飞书不收那段格式时，去掉 Markdown 记号再发一次，否则话题就建不成。还没有同步进度的（新会话默认接管、第一回合才建话题），那一回合会整个显示，这里就不写回答，免得出现两遍 [已测试]（`takeover.test.ts`、`render.test.ts`；`takeover/cards.ts` 的 `openingCard`）。“完整记录”在话题头卡片上，点了把整段转录转成 Markdown 文件发过来。
 3. 同步进度设为当前转录末尾，从此开始实时同步。
 
 **实现**（`packages/bridge/src/plugins/takeover/`）[已测试]（`packages/bridge/test/takeover.test.ts`）：
@@ -1713,11 +1712,11 @@ M5 票 03、04 定。
 - **detached 的会话**：
   - 接管照旧保留，飞书来话时按需续接（§7.7）；
   - 照样算进“阻止闲置睡眠”（§13.6），因为需求定的是“接管时阻止”（需求 §1.5.2）；
-  - 不发空闲提醒。
+  - 不进叫号机。
 - **blocked 的会话**（开着它的终端都关掉了 mod 或没装 mod）：
   - 接管照旧保留，不续接；
   - 飞书来的话不执行，说明原因（§4.4）；终端重新打开 mod、或那个终端关掉之后恢复正常；
-  - 照样算进“阻止闲置睡眠”，不发空闲提醒。
+  - 照样算进“阻止闲置睡眠”，不进叫号机。
 - **遗忘的条件**：
   - 没接管的会话 detached 满 7 天；
   - 接管中的会话 detached 满 30 天。话题里来的话会把会话续接起来、重新计时，所以不另查“有没有新消息”（入站行只留 7 天，也查不到）。这种情况自动停止接管，并在话题里说明。
@@ -1884,32 +1883,56 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 - 终端换了对话、“跟不跟”还没选时发的话，由 `takeover` 否决（§9.7），提示由这里发，恰好一条，写的就是它给的理由 [已测试]（`packages/bridge/test/main-chat.test.ts` 的 “with the takeover plugin: …”）。
 - 离线期间的话（`discarded`，路径 `catchup`）这里不提示，由 `catchup` 合并成一条（§13.3）；`plugins.catchup` 关掉时就没有提示。
 
-## 12. 空闲提醒（`idle-reminder` 插件）
+## 12. 叫号机（`next-in-line` 插件）
 
-### 12.1 计时
+2026-12-26 取代 `idle-reminder` 插件（需求 §7 同日）：不再是每个会话等满 30 分钟各来一张卡，而是一张卡列出谁在等、要你做什么，点一下进它的话题。代码在 `packages/bridge/src/plugins/next-in-line/`，测试在 `packages/bridge/test/next-in-line.test.ts`；本节没另注的 [已测试] 都指它，用的是真核心和假 `feishu` 服务。
 
-- **计时口径**：默认在会话 idle 或 waiting 时计时，也就是答完在等输入，或卡在选择题、审批、对话框上。`reminder.count_mode: since_last_activity` 时执行中的会话也计，从最后一次动静算起（需求 §1.1.2）[已测试]。
-- **阈值**：先看会话自己的（`per_session` 里的会话 ID），再看目录的（最里层的优先），再看全局的，默认 30 分钟；值可以是 `off`，不提醒。`exclude_dirs` 里的目录（连同子目录）一律不提醒。没人理会时每 `repeat_every` 再提醒一次，同一次等待最多 `max_times` 次 [已测试]。
-- **一次等待**：由状态和在等什么认，只有 `promptId` 变不算新的，所以桥接程序重启、mod 重新注册之后接着原来的算，不重新提醒 [已测试]。到点时先读一遍转录：里面有比这次等待更晚的内容（桥接程序不在时会话继续过），就从那一刻重新算 [已测试]。
-- **不提醒的**：目录不进飞书的会话（§17 第 7 条；提醒发出之后才收紧的，那张卡片改成说明）[已测试]；不是 attached 的会话；还没有过回答的会话；一小时以前的旧对话只是重新打开、没再说话的 [已测试]。代价：桥接程序停了一小时以上，其间答完的回合不提醒（M10 补）。
-- **接管中的会话**也提醒，`reminder.remind_taken_over: false` 关掉 [已测试]。接管的那一刻起重新等满一个阈值，阈值按到点时的设置算 [已测试]。
-- **发送途中改了设置**：发之前先记下“提醒过了”，插件换代后不会再发一张；没记下卡片 ID 的那张，按钮照样能用 [已测试]。已知、留到以后：那一刻发的是第二次以后的提醒时，新旧两张都带按钮，先点了旧的，新的那张再点只回“会话已经继续”；会话继续后没记下的那张不会改；那次发送最后失败的话，要等下一次的时间；它已经是第 `max_times` 次的话，就没有下一次了。
-- **怎么查**：每 15 秒看一遍到点的，按墙上时间比，所以电脑睡过去、醒来后会补上 [设计]；飞书连不上时隔一分钟再试 [已测试]。
+### 12.1 谁在队里
 
-### 12.2 空闲提醒卡片
+- **进队**：attached、目录进飞书（§17 第 7 条）、不在执行的会话，也就是答完在等输入，或停在授权、选择题、对话框上。还没有过回答的空闲会话不进。会话继续了、终端关了、目录移出了，就从卡片上去掉 [已测试]。
+- **几点停下**：按转录里最后一条的时间，斜杠命令和它的输出不算；读不到转录才用桥接程序看到它停下的时刻。所以很久以前的旧对话重新打开，写的是当时的时间，直接归到“停了两小时以上”[已测试]。
+- **什么时候读转录**：停下 2 秒后读一次（`SETTLE_MS`，最后几条比回合结束晚到一点），`turn.completed` 来了再读一次，插件换代或桥接程序重启后全部重读：它不在的时候会话可能又说过话 [已测试]。
+- **次序**：等得最久的在最上面。停了两小时以上的（`ASIDE_MS`）折叠起来，最近的在前，不再响。两组各最多写 10 行（`LINES`），其余只写还有几个 [已测试]。数字和终端版 `next-in-line/` 一致：十次里九次在一小时内回来。
+- **要你做什么**，一行 [已测试]：
+  - 停在授权上：`等你批准：Bash(rm -r out)`，用转录里最后那个调用在终端里的写法（`look`）；选择题写题目；对话框写“要在电脑上操作”，因为飞书里答不了。
+  - 被打断的写“被打断了，等你说下一句”。两个来源，都要：mod 报的回合结束（`$.turn.abort` 按声明不在转录里留标记 [文档]），和转录里 Esc 留下的那条（桥接程序当时不在也读得到）。
+  - 答完的，先放回答的最后一段（去掉 Markdown 记号，最多 80 字），模型写好了换成那一句（§12.5）。
 
-- **发到哪**：没接管的会话发在单聊主界面，接管中的会话发在它的话题里 [已测试]；话题还没建好就等建好 [设计]。
-- **内容**：会话名、等了多久、在等什么、最近一次回答的开头、工作目录。全是代码拼的，不调用模型 [已测试]。
-  - 开头是原文的前 200 字，不是总结，卡片上就叫“最近一次回答的开头”。连成一行，标题、加粗、链接、列表、表格、分隔线这些 Markdown 记号去掉（`src/ui/excerpt.ts` 的 `excerpt`，话题开头那条接管说明用同一个）[已测试]。
-  - 空闲的会话分三种说：“回答完了”“被中断了”“停下来了”，后面都是“，等你说下一句” [已测试]。被中断的有两个来源：mod 报的回合结束（`turn.completed` 的 `interrupted`），和转录里 Esc 留下的 “[Request interrupted by user” 那条（`History.ended`；桥接程序当时不在也读得到）。前一个不能省：`$.turn.abort` 按声明不留这条标记 [文档]。最后一句是 Claude 的话才算回答完了；出错停下的，和两边都说不出怎么结束的，说“停下来了”。
-- **按钮** [已测试]：“在飞书接管”（只在没接管时显示，单独一行：四个挤一行时宽屏会把字截断，就是 `takeover.on`）、“30 分钟后再提醒”（到时一定提醒一次，不受 `max_times` 限制，这个会话已经关了提醒也一样）、“别再提醒”（只管这个会话；写 `per_session.<会话 ID>: off`）、“改提醒时间”（点开是 5、15、30 分钟和 1、2、4 小时六个按钮，选了就写 `per_session.<会话 ID>`，这一次等待从此刻重新算；别的数在配置文件里写）。
-- **一个会话只有一张带按钮的卡片** [已测试]（例外见 §12.1“发送途中改了设置”）：再次提醒发一张新的（手机才会响），旧的去掉按钮；会话继续了、被接管了、终端关了，卡片改成一句说明。飞书当时没收到的，之后接着改。
-- **合并**（M10）：完整唤醒后如果多个会话都已超时，合并成一张汇总卡片（需求 §5.4）。
+### 12.2 话题和卡片
 
-### 12.3 私有状态
+- **话题**：单聊里一个固定的话题。第一条消息是说明，带“打开叫号机”；第二条是卡片。桥接程序第一次带着它启动时就建。每条消息发之前先把去重用的 `uuid` 记下来，所以中途重启不会发两遍 [已测试]。第一条被撤回了，下一次另建一个；从来没建成过的不反复建 [已测试]。
+- **一行**：会话名、要你做什么、几点停下和目录名，右边一个按钮：
+  - 接管着、有话题：“进话题”，是打开链接的按钮（§8.4“直接进话题的链接”）；
+  - 没接管：“在飞书接管”，就是 `takeover.on`；点了以后这一行写“正在建它的话题…”，建好换成“进话题”[已测试]。飞书的按钮回调不能替人跳转 [文档]，所以没接管的要点两下。
+- **更新**：队列一变就原地改同一张卡，不响。写时刻、不写“等了多久”，免得每分钟都在改。内容没变不发请求 [已测试]。飞书不让改了（超过 14 天 [文档]，或被撤回），另发一张 [已测试]。
+- **`/next`**：在单聊里发，回一张带“打开叫号机”的卡片，免得往上翻 [已测试]。
+- 在这个话题里打字，和在单聊里打字一样：它没绑定会话，回一张会话选择器（§4.4 路由表），不会送错地方。
+- 旧的空闲提醒卡片还在聊天里，点它的按钮，卡片改成一句“换成了叫号机”[已测试]。
 
-- 插件存储：`wait:<会话>` 是这次等待（从何时起、在等什么、提醒过几次、推迟到何时、卡片的消息 ID、卡片上那句回答和上一个回合怎么结束的），等待结束就删；`close:<消息 ID>` 是还没改成的旧卡片。不用核心的 `cards` 表。
-- 按钮写回配置会让读 `reminder` 段的插件换代，`render` 也在内：正在流式的回合由它自己重画（§10.5）。
+### 12.3 什么时候响
+
+- **条件**，都满足才响 [已测试]：
+  1. 离开电脑了：锁屏，或者键盘鼠标 `reminder.away_after`（默认 15 分钟）没动；
+  2. 有没接管的会话停满 5 分钟（`STOPPED_MS`），又没到两小时；
+  3. 这次离开之后还没响过。人回来过才算下一次；记在插件存储里，换代、重启都不会再响；
+  4. 这次离开之后，没有接管着的会话停下过：它每答完一轮在自己的话题里响，那一声已经把人叫到了。
+- **怎么响**：把卡片在话题底部重发一张，旧的收成一行“…叫过一次，看最新的那张”。原地改的卡片不响（需求 §4.4）。通知里写几个在等、最久的是哪个、要你做什么。
+- **怎么知道离开了**（`presence.ts`）：`ioreg` 的 `HIDIdleTime` 是多久没碰键盘鼠标，`IOConsoleLocked` 是锁没锁屏，都不要权限，一次约 20 毫秒 [已测试]（2026-12-26 本机，解锁时是 `No`；锁屏时的值、由 LaunchAgent 拉起时能不能读，见日志 `next-in-line.presence`，还没有实测）。只在有会话够格响、或者已经响过要等人回来时才问，15 秒一次（`TICK_MS`）。读不出来就不响，记日志 `next-in-line.no-presence`。
+- **数响了几次**：每响一次记一行 `next-in-line.rang`，带几个在等、当时锁没锁屏、多久没动。上线前的推算是一天最多 12 次，用的是会话停下的时刻，不是真的键盘鼠标。
+- **没做**：合盖睡眠时响不了；醒来后照上面的条件重新判断。
+
+### 12.4 从话题回来
+
+- 接管着的会话答完一轮，回答卡片最底下带“回叫号机，还有 N 个”，点了回到叫号机的话题。N 是写那张卡片时别的会话有几个在等，不含停了两小时以上的，之后不跟着变；没有别的在等就不带；补发的回合不带 [已测试]（`packages/bridge/test/render.test.ts`）。
+- `next-in-line` 提供服务 `next-in-line`（`contract.ts` 的 `NextInLineService`，只有 `back`），`render` 把它列在 `optional` 里：关掉叫号机，回答卡片照旧。
+
+### 12.5 请模型写一句
+
+（见 §12.5 的实现说明）
+
+### 12.6 私有状态
+
+- 插件存储：`stop:<会话>` 是这次停下（在等什么、几点、最后一段话、停在哪个调用上），会话继续就删；`board:<open_id>` 是话题和卡片的消息 ID、各自的 `uuid`、卡片现在的内容；`old:<消息 ID>` 是还没收成一行的旧卡片；`rung` 是这次离开已经响过。不用核心的 `cards` 表。
 
 ## 13. 离线、睡眠与补齐
 
@@ -2057,7 +2080,7 @@ watch:
 ### 15.2 设置（`settings` 插件）
 
 - **入口**：菜单“设置”，或在单聊主界面发 `/settings`。
-- **内容**：每一项一行按钮，点哪个就改成哪个，马上经 `config.update` 写回文件（需求 §1.2.5），没有“保存”。现在有四项：显示多少（`display.granularity`）、出错时提醒（`reminder.reply_notice`）、多久没理就提醒（`reminder.threshold`）、新会话自动接管（`takeover.default_new`）。拉取间隔随 M12。加一项就是在 `src/plugins/settings/cards.ts` 的 `SETTINGS` 里加一条。
+- **内容**：每一项一行按钮，点哪个就改成哪个，马上经 `config.update` 写回文件（需求 §1.2.5），没有“保存”。现在有四项：显示多少（`display.granularity`）、出错时提醒（`reminder.reply_notice`）、离开电脑多久后叫我（`reminder.away_after`：5、15、30 分钟、不响）、新会话自动接管（`takeover.default_new`）。拉取间隔随 M12。加一项就是在 `src/plugins/settings/cards.ts` 的 `SETTINGS` 里加一条。
 - **实现**（`packages/bridge/src/plugins/settings/`）[已测试]（`packages/bridge/test/settings.test.ts`）：写成之后、重载生效之前，卡片先按写下的值显示，收到 `config.changed` 再照生效的配置显示。写不进去（比如文件正改到一半）时弹提示说明原因，卡片不变。事件键 `settings`。
 
 ### 15.3 单聊主界面（`main-chat` 插件）[设计]
@@ -2067,6 +2090,7 @@ watch:
 | 命令 | 作用 |
 |---|---|
 | `/list` | 列出进飞书的会话（§17 第 7 条），一个会话占一行：左边名字、目录名、会话 ID 前 8 位、状态，右边按钮；没接管的带“接管”，接管中的带“查看话题”（直接进话题）“停止接管”（话题的头卡片用久了飞书可能不让改，这里总能停） |
+| `/next` | 打开叫号机（§12.2） |
 | `/new`、`/settings` | 见上 |
 | `/status` | 桥接程序、长连接、各插件的状态 |
 | `/help` | 命令说明 |
@@ -2108,14 +2132,8 @@ security:
 takeover:
   default_new: false        # 新会话默认接管（需求 §2.5）
 reminder:
-  threshold: 30m
-  per_session: {}           # 会话 ID 或目录 → 阈值，或 off（不提醒）
-  count_mode: awaiting_user # awaiting_user（idle 或 waiting 时计时）| since_last_activity
-  repeat_every: 30m
-  max_times: 3
-  exclude_dirs: []
+  away_after: 15m           # 键盘鼠标多久没动算离开电脑，锁屏马上算；离开时有会话在等，叫号机响一次（§12.3）；off 不响
   reply_notice: true        # 出错停下、模型拒绝时另发短消息，由 render 读取
-  remind_taken_over: true
 display:
   granularity: summary      # summary | text_only | verbose（需求 §1.2.5）
   stream_interval: 0.4s
@@ -2183,7 +2201,7 @@ log:
    - **收紧以后**：配置生效时、桥接程序启动时、会话在别的目录里重新打开时，核心把不该进的接管关掉（来源 `dirs`）。`takeover` 插件在话题里说一句“这个目录已设为不进飞书，已停止同步”，头卡片换成不带名字和目录的；飞书当时连不上、或者桥接程序没开时收紧的，之后补说。已经发到飞书的内容不撤回。
    - **补不上的一种** [设计]（读代码得出，没造出来过）：这句话和头卡片都是先在插件存储里记下“说过了”“换过了”，再发给飞书，发失败才把记录删掉（`src/plugins/takeover/topics.ts` 的 `Topics.tellStopped`、`Topics.refresh`）。桥接程序要是正好在记下之后、飞书应答之前被强行杀掉或崩溃，重启后会当作已经发过：话题里少这一句，头卡片停在旧的样子（可能还带名字和目录），等它的内容下次有变化才改。同步本身已经停了，不受影响。要补的话，等飞书应答了再记，代价是可能重复说一次；没做。
    - **收紧时正在进行的**[已测试]（`render.test.ts`、`questions.test.ts`、`inbound.test.ts`、`admitted-dirs.test.ts`）：新配置一生效就先关接管，再做重载的其余步骤。正在跑的回合，留下已经显示的内容，末尾写“已停止接管，后面的内容不再同步”，然后关掉，不读转录、不补发、不发短消息（真的 Claude Code 和飞书上，写 90 条的回答时移出目录，两次分别停在第 1 条和第 63 条，后面的都没进飞书，2026-12-24）；飞书断线时积压的内容不再发；桥接程序没开时收紧的，启动时同样处理；这种情况，和同一次存盘还改了 `display` 或 `reminder`（`render` 换了代）的情况，那张卡片末尾的“正在运行…”会留着（桥接程序手上没有它显示过的内容，改不了），下面那张小卡片说已停止。开着的问题卡片在终端里回答后，只写“已停止接管，请在终端处理”，答了什么也不存进库里，所以留在旧卡片上的按钮、以后再放行都带不出来。话题正在建时，读完转录、发出头卡片之后各查一次：不该进就不再发接管说明，头卡片换成不带名字的。斜杠命令的输出不发。旧卡片上的“完整记录”“详情”、选会话、提醒、“继续用本话题”都先查目录。
-   - **放宽以后**[已测试]：`takeover` 和 `idle-reminder` 在 `config.changed` 时重看一遍所有会话（插件换代在新配置生效之前，换代时看到的还是旧目录）：头卡片恢复原样、带“重新接管”，已经在等人的会话从这时起计时。接管不会自己恢复。
+   - **放宽以后**[已测试]：`takeover` 和 `next-in-line` 在 `config.changed` 时重看一遍所有会话（插件换代在新配置生效之前，换代时看到的还是旧目录）：头卡片恢复原样、带“重新接管”，已经在等人的会话这时进叫号机。接管不会自己恢复。
    - **同一个回合里移出、放回、又接管**：这个回合整个显示，移出期间写的也在内。接管一个正在跑的会话本来就显示整个回合（开头从转录补齐，§10.5），放回和接管又都是用户自己做的，所以不另作处理；移出期间已经结束的回合不补发。（2026-12-24 定）
    - **剩下的窄缝**：收紧那一刻已经交给飞书的那一次发送收不回来，它在等限流或重试时会晚几秒到；话题的头卡片要是那时正在发、又拖过了插件换代的等待上限，会留下一张带名字和目录的头卡片，它没有话题，也不会再更新。
    - **没登记过的会话**没有目录可查，接管开关照设，登记时再查。

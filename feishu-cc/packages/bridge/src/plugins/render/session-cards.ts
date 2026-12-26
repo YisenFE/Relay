@@ -24,6 +24,7 @@ import type {
 import { timeOfDay } from '../../host/contract.ts'
 import type { Config } from '../../host/config-schema.ts'
 import type { Card, FeishuService } from '../feishu/contract.ts'
+import type { NextInLineService } from '../next-in-line/contract.ts'
 import { endOf, extend, type Plan, type Post, type ProcessPost, type TextPost } from './posts.ts'
 import { processCard, type ProcessView } from './process-card.ts'
 import { failureOf, patchedSheet, refused, type Sheet, streamedSheet } from './sheet.ts'
@@ -37,6 +38,8 @@ export interface RenderParts {
   readonly bindings: BindingsService
   readonly sync: SyncService
   readonly takeover: TakeoverService
+  /** The way back to the queue (`next-in-line`); none with that plugin off. */
+  readonly back: NextInLineService['back']
   readonly store: Store
   readonly clock: Clock
   readonly log: PluginLog
@@ -626,6 +629,7 @@ export class SessionCards {
       opens: index === 0,
       closes: next === undefined,
       late: late ? spanOf(read) : undefined,
+      back: ending === 'answer' && !late ? this.parts.back(this.sessionId) : undefined,
       bare: false,
     }
     const end = endOf(read, post, next)

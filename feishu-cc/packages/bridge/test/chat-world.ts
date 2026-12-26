@@ -13,6 +13,7 @@ import type { Card } from '../src/plugins/feishu/contract.ts'
 import type { CardResponse } from '../src/plugins/feishu/plugin.ts'
 import { FAKE_FEISHU_ROOT, fakeService } from './fake-feishu-service.ts'
 import { MOD_TOKEN, type Settings, world } from './feishu-world.ts'
+import { AT_COMPUTER, person } from './fixtures/presence.ts'
 import { WIRED_AGENT, wired, topicOf, type Via } from './fixtures/wired.ts'
 import { atEnd, post, scratch, standIn, until } from './helpers.ts'
 
@@ -40,7 +41,8 @@ export const CATCHUP = [
 
 /** What makes the topics: the `takeover` plugin as it ships, or a fixture that only answers `topic.create`. */
 const TAKEOVER = fileURLToPath(new URL('../src/plugins/takeover', import.meta.url))
-const IDLE_REMINDER = fileURLToPath(new URL('../src/plugins/idle-reminder', import.meta.url))
+/** The `next-in-line` plugin, told by the test whether the person is at the computer (fixtures/presence.ts). */
+const NEXT_IN_LINE = fileURLToPath(new URL('fixtures/next-in-line-plugins/next-in-line', import.meta.url))
 const MAKER = fileURLToPath(new URL('fixtures/wiring-plugins/maker', import.meta.url))
 
 /** The `questions` plugin as it ships. */
@@ -167,7 +169,7 @@ function settingsOf(
 /**
  * A bridge on the two plugins, USER alone on the allowlist, connected; `paired` false leaves the allowlist empty;
  * `takeover` has the `takeover` plugin beside them, which makes the topics then; `reminder`, the lines of that section,
- * has the `idle-reminder` plugin too; `beside`, the directories of more plugins to run; `newDirs`, `new_session.dirs`;
+ * has the `next-in-line` plugin too; `beside`, the directories of more plugins to run; `newDirs`, `new_session.dirs`;
  * `dirs`, `security.dirs`, every directory by default.
  */
 export async function chatWorld(
@@ -190,8 +192,8 @@ export async function chatWorld(
 ) {
   const root = join(scratch(t, ''), 'plugins')
   mkdirSync(root)
-  const idle = reminder === undefined ? [] : [IDLE_REMINDER]
-  for (const dir of [...PLUGINS, takeover ? TAKEOVER : MAKER, ...idle, ...beside]) standIn(root, dir)
+  const queue = reminder === undefined ? [] : [NEXT_IN_LINE]
+  for (const dir of [...PLUGINS, takeover ? TAKEOVER : MAKER, ...queue, ...beside]) standIn(root, dir)
   const settings = settingsOf(paired, newDirs, reminder, dirs)
   const w = world(t, settings, [root])
   wired.via = undefined
@@ -200,6 +202,7 @@ export async function chatWorld(
   wired.history = undefined
   wired.moves = undefined
   wired.launches = []
+  Object.assign(person, { now: AT_COMPUTER, asked: 0 })
   wired.answer = (request) => (request.op === 'classify' ? { movesSession: false } : undefined)
   atEnd(t, () => {
     wired.answer = () => undefined

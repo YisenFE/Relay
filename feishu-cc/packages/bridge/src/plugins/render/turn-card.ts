@@ -14,9 +14,11 @@ import {
   note,
   plain,
   small,
+  topicButton,
 } from '../../ui/card.ts'
 import { lasted } from '../../ui/time.ts'
 import type { Card } from '../feishu/contract.ts'
+import type { Back } from '../next-in-line/contract.ts'
 import { headline, shownText } from './text.ts'
 import type { Happened, Input, Turn } from './turn.ts'
 
@@ -34,6 +36,8 @@ export interface View {
   readonly closes: boolean
   /** What a turn shown late says of when it was; undefined for one shown as it runs. */
   readonly late: string | undefined
+  /** The way back to the queue, under the end of an answer; undefined for none. */
+  readonly back?: Back | undefined
   /** The text without its Markdown: for a card Feishu refused. */
   readonly bare: boolean
 }
@@ -68,7 +72,7 @@ export function pageOf(view: View, start: Position, end: number): Card {
   const block = view.turn.blocks[start.block]
   const text = block?.kind === 'text' ? block.text : ''
   const head = start.offset === 0 ? headOf(view) : [note('接上一条')]
-  const last = lastOf(view)
+  const last = [...lastOf(view), ...backOf(view)]
   const goesOn = end < text.length
   const shown = view.bare ? plain(text.slice(start.offset, end)) : shownText(text, start.offset, end)
   const elements = [...head, markdown(shown, 'text'), ...(goesOn ? [note('未完，接下一条')] : last)]
@@ -158,6 +162,13 @@ function lastOf({ closes, opens, turn, ending }: View): Element[] {
   if (ending !== 'answer') return [endingNote(turn, ending)]
   // The process above has said how long it took.
   return opens && tookOf(turn) >= 1000 ? [standing(workedFor(turn))] : []
+}
+
+/** For the person who goes through the sessions that wait, one after another: nobody is sent back for nothing. */
+function backOf({ back, closes }: View): Element[] {
+  if (back === undefined || !closes) return []
+  const link = topicButton(`回叫号机，还有 ${String(back.waiting)} 个`, back.topic)
+  return [{ ...link, type: 'text', size: 'small' }]
 }
 
 /** `endingLine` on a card: as small as the line of a turn that runs, unless it says what went wrong. */

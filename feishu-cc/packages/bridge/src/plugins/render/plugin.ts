@@ -20,6 +20,7 @@ import manifest from '../../../package.json' with { type: 'json' }
 import { textFile } from '../../ui/file.ts'
 import { interrupt, interruptTurn } from '../../ui/interrupt.ts'
 import { type Content, feishu, feishuConnection } from '../feishu/contract.ts'
+import { nextInLine } from '../next-in-line/contract.ts'
 import { recordText } from './record.ts'
 import { type RenderParts, SessionCards, unfinished } from './session-cards.ts'
 import { textOf } from './turn.ts'
@@ -151,7 +152,7 @@ export function createRender({ config, store, clock, log, cacheDir, current }: I
     name: 'render',
     version: manifest.version,
     deps: [feishu, sessions, bindings, sync, takeover, delivery],
-    optional: [feishuConnection],
+    optional: [feishuConnection, nextInLine],
     setup(ctx) {
       const services = {
         feishu: ctx.use(feishu),
@@ -159,6 +160,7 @@ export function createRender({ config, store, clock, log, cacheDir, current }: I
         bindings: ctx.use(bindings),
         sync: ctx.use(sync),
         takeover: ctx.use(takeover),
+        back: (sessionId: string) => ctx.use(nextInLine)?.back(sessionId),
       }
       const { display, reminder } = config
       const parts: RenderParts = { ...services, store, clock, log, display, reminder, signal: ctx.signal }

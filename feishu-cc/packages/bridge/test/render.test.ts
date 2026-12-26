@@ -28,6 +28,7 @@ const FILE = `${CONFIG_DIR}/projects/p/s-1.jsonl`
 const RENDER = fileURLToPath(new URL('../src/plugins/render/', import.meta.url))
 const TAKEOVER = fileURLToPath(new URL('../src/plugins/takeover/', import.meta.url))
 const MAKER = fileURLToPath(new URL('fixtures/wiring-plugins/maker/', import.meta.url))
+const NEXT_IN_LINE = fileURLToPath(new URL('fixtures/next-in-line-plugins/next-in-line/', import.meta.url))
 
 /** A session taken over, with its topic unless `bound` is false, and the hands of the test on it. */
 interface Desk {
@@ -44,13 +45,17 @@ interface Desk {
 
 type Unnumbered = SessionEvent extends infer E ? (E extends unknown ? Omit<E, 'seq'> : never) : never
 
-async function desk(t: TestContext, { bound = true, before = [] as string[], settings = {} } = {}): Promise<Desk> {
+async function desk(
+  t: TestContext,
+  { bound = true, before = [] as string[], settings = {}, queue = false } = {},
+): Promise<Desk> {
   fakeService.reset()
   wired.making = topicOf
   const root = join(scratch(t, ''), 'p')
   mkdirSync(root)
   standIn(root, RENDER)
   standIn(root, MAKER)
+  if (queue) standIn(root, NEXT_IN_LINE)
   const w = world(t, settings, [ROOT, FAKE_FEISHU_ROOT, root])
   let seq = 0
   const register = async (rest: Partial<Registration> = {}): Promise<void> => {
@@ -732,6 +737,27 @@ test('an error, and a refusal of the model, show on the card and in a short mess
   }
 })
 
+test('an answer leads back to the queue while another session waits there, and not when none does', async (t) => {
+  const { w, lines, write, mod, until } = await desk(t, { queue: true })
+  const answers = (): string[] => topic().filter((shown) => shown.startsWith('终端输入') && shown.includes('好的'))
+  const isQueued = (sessionId: string): boolean => topic().some((shown) => shown.includes(`**work · ${sessionId}**`))
+  write(lines.asked('p-1', '一'), lines.said('好的一。', 'end_turn'))
+  await mod(...STARTED, ...ENDED)
+  await until(() => answers().length === 1 && isQueued('s-1'))
+  assert.doesNotMatch(answers()[0] ?? '', /回叫号机/)
+  const other = `${CONFIG_DIR}/projects/p/s-2.jsonl`
+  transcripts.files.set(other, [lines.asked('p-9', '别的'), lines.said('要不要提交？', 'end_turn')])
+  await w.register(registrationOf('i-2', 102, T, { sessionId: 's-2', transcriptPath: other }))
+  await until(() => isQueued('s-2'))
+  write(lines.asked('p-2', '二'), lines.said('好的二。', 'end_turn'))
+  await mod(
+    { kind: 'turn.start', turnId: 't-2', promptId: 'p-2' },
+    { kind: 'turn.complete', turnId: 't-2', reason: 'answer' },
+  )
+  await until(() => answers().length === 2)
+  assert.match(answers()[1] ?? '', /\[回叫号机，还有 1 个\]$/)
+})
+
 test('a card Feishu refuses goes once more without its Markdown', async (t) => {
   const { w, lines, write, mod, until } = await desk(t)
   fakeService.refuse('reply', 230099)
@@ -886,7 +912,8 @@ test('beside the takeover plugin: a new session gets its topic at its first turn
   }
   const cards = topic().filter((shown) => shown.includes('第一句话') && shown.includes('好的。'))
   assert.equal(cards.length, 1, topic().join('\n=====\n'))
-  assert.notEqual(messageOf('最近一次回答的开头'), messageOf('第一句话'), 'the opening note comes first')
+  assert.notEqual(messageOf('在这个话题里发消息'), messageOf('第一句话'), 'the opening note comes first')
+  assert.equal(topic().filter((shown) => shown.includes('好的。')).length, 1, 'the answer is shown once')
   const head = w.via().bindings.get('s-1')?.rootMessageId ?? ''
   await click(head, 'render.record', { sessionId: 's-1' })
   for (let tries = 0; tries < 200 && !topic().some((shown) => shown.startsWith('文件')); tries += 1) await sleep(5)

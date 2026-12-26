@@ -40,6 +40,10 @@ function durationOf(ms: number): string {
   return minutes % 60 === 0 ? `${String(minutes / 60)}h` : `${String(minutes)}m`
 }
 
+function awayAfter({ reminder: { away_after: after } }: Config): Value {
+  return after === 'off' ? after : durationOf(after)
+}
+
 export const SETTINGS: readonly Setting[] = [
   {
     key: 'display.granularity',
@@ -60,16 +64,16 @@ export const SETTINGS: readonly Setting[] = [
     read: (config) => config.reminder.reply_notice,
   },
   {
-    key: 'reminder.threshold',
-    title: '多久没理就提醒',
-    about: 'Claude 答完或在等你操作，过了这么久你还没理它，就发提醒',
+    key: 'reminder.away_after',
+    title: '离开电脑多久后叫我',
+    about: '到时候有会话停了 5 分钟还没人理，叫号机响一次；锁屏马上算离开',
     choices: [
+      { label: '5 分钟', value: '5m' },
       { label: '15 分钟', value: '15m' },
       { label: '30 分钟', value: '30m' },
-      { label: '1 小时', value: '1h' },
-      { label: '2 小时', value: '2h' },
+      { label: '不响', value: 'off' },
     ],
-    read: (config) => durationOf(config.reminder.threshold),
+    read: awayAfter,
   },
   {
     key: 'takeover.default_new',
