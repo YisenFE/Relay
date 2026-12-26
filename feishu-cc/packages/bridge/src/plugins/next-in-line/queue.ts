@@ -1,9 +1,10 @@
 // The sessions that wait for the person (spec §12). The plugin's store holds, under `stop:<session>`, the stop of each,
-// from the moment the bridge saw it, so that a restarted bridge goes on with it; and what the others keep there: the
-// board, where the queue is shown (board.ts), the bell, when the phone is to ring (bell.ts), and the asker, which has a
-// model say what a session wants (asker.ts). One round of work at a time: it reads the transcripts of the new stops,
-// has the card show the queue, sent anew when it is to ring, and has the model asked. A change asks for a round soon;
-// else one comes every TICK_MS, as time alone sets a session aside, or makes a ring due.
+// from the moment the bridge saw it, so that a restarted bridge goes on with it; under `told:<session>`, when the bot
+// last put a message into its topic; and what the others keep there: the board, where the queue is shown (board.ts),
+// the bell, when the phone is to ring (bell.ts), and the asker, which has a model say what a session wants (asker.ts).
+// One round of work at a time: it reads the transcripts of the new stops, has the card show the queue, sent anew when it
+// is to ring, and has the model asked. A change asks for a round soon; else one comes every TICK_MS, as time alone sets
+// a session aside, or makes a ring due.
 
 import {
   bindings,
@@ -15,8 +16,8 @@ import {
 } from '../../host/contract.ts'
 import type { PluginCtx } from '@excitedjs/dreamux-kernel'
 import type { Topic } from '../../ui/card.ts'
-import { feishu } from '../feishu/contract.ts'
-import { Asker } from './asker.ts'
+import { feishu, feishuReplied } from '../feishu/contract.ts'
+import { ASKED, Asker } from './asker.ts'
 import { type AskPresence, Bell } from './bell.ts'
 import { Board } from './board.ts'
 import { queueCard, rootCard } from './cards.ts'
@@ -24,8 +25,8 @@ import type { Back } from './contract.ts'
 import {
   asStop,
   COMING_MS,
-  isHeard,
   isToAsk,
+  isTold,
   type Line,
   lineUp,
   newStop,
@@ -48,15 +49,19 @@ export const SETTLE_MS = 2000
 export const SOON_MS = 200
 
 const STOP = 'stop:'
+const TOLD = 'told:'
 
 /** The services the plugin calls. */
 export const DEPS = [sessions, bindings, takeover, feishu] as const
+
+/** What it is told of a message put into a topic by. */
+export const OPTIONAL = [feishuReplied] as const
 
 export interface Parts extends Pick<
   FactoryInput<'security' | 'reminder'>,
   'store' | 'clock' | 'log' | 'config' | 'report'
 > {
-  readonly ctx: PluginCtx<readonly [], typeof DEPS, readonly []>
+  readonly ctx: PluginCtx<readonly [], typeof DEPS, typeof OPTIONAL>
   readonly presence: AskPresence
 }
 
@@ -82,7 +87,8 @@ export class Queue {
     const { signal } = ctx
     this.bell = new Bell({ store, clock, log, presence, after: config.reminder.away_after, signal })
     this.asker = new Asker({
-      ctx,
+      sessions: ctx.use(sessions),
+      signal,
       store,
       log,
       isAdmitted: (sessionId) => this.isAdmitted(sessionId),
@@ -107,13 +113,33 @@ export class Queue {
   start(): void {
     if (this.isOver()) return
     for (const [sessionId] of this.stops()) this.unread.set(sessionId, 0)
-    this.asker.sweep()
+    this.sweep()
     this.look()
     void this.bell.tell()
   }
 
+  /** Forgets what is kept of the sessions the core forgot. */
+  private sweep(): void {
+    const { ctx, store } = this.parts
+    for (const { key } of store.list()) {
+      const prefix = [ASKED, TOLD].find((one) => key.startsWith(one))
+      if (prefix === undefined) continue
+      const session = ctx.use(sessions).get(key.slice(prefix.length))
+      if (session?.forgottenAt !== null) store.delete(key)
+    }
+  }
+
   stop(): void {
     this.round?.cancel()
+  }
+
+  /** The bot put a message into the topic `threadId` at `at`: the phone rang there. */
+  replied(threadId: string, at: number): void {
+    const { ctx, store } = this.parts
+    const sessionId = ctx.use(bindings).byThread(threadId)?.sessionId
+    if (sessionId === undefined) return
+    store.set(`${TOLD}${sessionId}`, at)
+    this.soon()
   }
 
   /** Takes in what every session does now. */
@@ -132,7 +158,9 @@ export class Queue {
       this.asker.forget(sessionId)
       this.ended(sessionId)
     } else {
-      this.keep(sessionId, { ...newStop(now, this.parts.clock.now()), ending: this.endingOf(sessionId) })
+      // Held up on something, it is in a turn, which was not the one interrupted.
+      const ending = now.state === 'idle' ? this.endingOf(sessionId) : null
+      this.keep(sessionId, { ...newStop(now, this.parts.clock.now()), ending })
       this.readLater(sessionId)
     }
   }
@@ -243,33 +271,38 @@ export class Queue {
     const history = await this.parts.ctx.use(sessions).history(sessionId, null)
     if (this.isOver() || this.unread.get(sessionId) !== from) return
     this.unread.delete(sessionId)
-    const before = this.stopOf(sessionId)
-    if (before === undefined) return
-    const stop = readInto(before, history, this.parts.clock.now())
-    this.keep(sessionId, stop)
-    if (this.topicOf(sessionId) !== undefined && isHeard(before, stop)) this.bell.heard(stop.since)
+    const stop = this.stopOf(sessionId)
+    if (stop !== undefined) this.keep(sessionId, readInto(stop, history, this.parts.clock.now()))
   }
 
   /**
    * Whether the card is to be sent anew now, for the phone to ring: the person is away, somebody waits whom nothing else
-   * tells of, and it did not ring since they left. That it rings is kept before it is sent, as a setting changed
-   * meanwhile replaces this generation; one that could not be sent before they came back is not sent.
+   * told of, and it did not ring since they left. That it rings is kept before it is sent, as a setting changed
+   * meanwhile replaces this generation; one that could not be sent before they came back is not sent, and one nobody
+   * waits for any more waits for the next who does.
    */
   private async rings(board: Board): Promise<boolean> {
     const line = this.line()
+    this.hear(line)
     const due = unheard(line, this.parts.clock.now()).length
-    if (due === 0 && !board.isRenewing) return false
+    if (due === 0 && !board.isRenewing && !this.bell.isAway) return false
     const where = await this.bell.whereabouts()
     if (this.isOver() || where === 'unsure') return false
     if (where === 'there') {
       board.forgo()
       return false
     }
-    if (!board.isRenewing && !this.bell.rangSince(where.since)) {
+    if (due === 0) return false
+    if (!this.bell.rangSince(where.since)) {
       this.bell.rung({ due, waiting: line.waiting.length })
       board.renew()
     }
     return board.isRenewing
+  }
+
+  /** Has the bell know of the sessions the phone rang for in their own topics. */
+  private hear({ waiting, aside }: Line): void {
+    for (const { told } of [...waiting, ...aside].filter(isTold)) if (told !== null) this.bell.heard(told)
   }
 
   private line(): Line {
@@ -283,12 +316,20 @@ export class Queue {
   }
 
   private waiting(session: Session, stop: Stop): Waiting {
-    const { ctx, clock } = this.parts
+    const { ctx, clock, store } = this.parts
     const { sessionId } = session
     const topic = this.topicOf(sessionId)
     const taken = ctx.use(takeover).get(sessionId)
     const isNew = taken?.enabled === true && clock.now() - taken.since < COMING_MS
-    return { session, stop, topic, isComing: topic === undefined && isNew, asked: this.asker.of(sessionId, stop.since) }
+    const told = store.get(`${TOLD}${sessionId}`)
+    return {
+      session,
+      stop,
+      topic,
+      isComing: topic === undefined && isNew,
+      told: typeof told === 'number' ? told : null,
+      asked: this.asker.of(sessionId, stop.since),
+    }
   }
 
   /** The topic of a session taken over, once it has one. */

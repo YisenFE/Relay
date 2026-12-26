@@ -56,7 +56,7 @@ test('what the person’s shell writes beside the answer is no part of it', asyn
   await w.start()
   await w.register(registrationOf('i-1', 101, 1))
   const { stdout } = exited(0, '要你定') as { stdout: string }
-  const noisy = `欢迎回来\n{"motd":1}\nnull\n${stdout}再见\n`
+  const noisy = `欢迎回来\n{"motd":1}\nnull\n\u001B]1337;shell=zsh\u0007${stdout}再见\n`
   assert.deepEqual(await asked(w, { outcome: 'exited', code: 0, stdout: noisy, stderr: '' }), { said: '要你定' })
 })
 

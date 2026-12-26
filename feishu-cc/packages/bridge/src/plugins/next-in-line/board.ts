@@ -88,7 +88,8 @@ export class Board {
 
   /** The card is to be sent anew. */
   renew(): void {
-    this.keep({ ...this.saved(), next: unsent() })
+    const saved = this.saved()
+    this.keep({ ...saved, next: saved.next ?? unsent() })
   }
 
   /** The card stays as it is: the person came back before it was sent. */

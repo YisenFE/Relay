@@ -45,7 +45,7 @@ function asText(text: string): string {
 
 /**
  * What the model said; undefined when it said nothing or the run failed. The result is a line of JSON: the person's
- * shell may write lines of its own, before it or after.
+ * shell may write lines of its own, before it or after, and marks for its terminal on the same one.
  */
 function saidIn({ outcome, stdout }: ClaudeExit): string | undefined {
   if (outcome !== 'exited') return undefined
@@ -55,7 +55,10 @@ function saidIn({ outcome, stdout }: ClaudeExit): string | undefined {
 
 function resultIn(line: string): string[] {
   try {
-    const { result, is_error: isError } = JSON.parse(line) as { readonly result?: unknown; readonly is_error?: unknown }
+    const { result, is_error: isError } = JSON.parse(line.slice(Math.max(0, line.indexOf('{"')))) as {
+      readonly result?: unknown
+      readonly is_error?: unknown
+    }
     return typeof result === 'string' && isError === false ? [result] : []
   } catch {
     return []

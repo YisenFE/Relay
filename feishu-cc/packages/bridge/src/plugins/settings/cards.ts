@@ -66,7 +66,7 @@ export const SETTINGS: readonly Setting[] = [
   {
     key: 'reminder.away_after',
     title: '离开电脑多久后叫我',
-    about: '到时候有会话停了 5 分钟还没人理，叫号机响一次；锁屏马上算离开',
+    about: '到时候有会话停了 5 分钟还没人理，叫号机响一次；锁屏满 1 分钟就算离开',
     choices: [
       { label: '5 分钟', value: '5m' },
       { label: '15 分钟', value: '15m' },

@@ -4,6 +4,7 @@
 // next-in-line-bell.test.ts.
 
 import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { defaults } from '../src/host/config-schema.ts'
 import type { FactoryInput, Json } from '../src/host/contract.ts'
@@ -394,6 +395,36 @@ test('refused for anything else, the topic and its card stay, and the card shows
   await w.pass(2 * (RETRY_MS + TICK_MS))
   assert.deepEqual([roots(w), w.cards().length], [1, 1])
   assert.match(w.queue().text, /第二次/)
+  // Nor is there another topic when it will not take a card sent anew, as one to ring is.
+  fakeService.refuse('patch', 230031)
+  fakeService.refuse('reply', 99991663)
+  w.stops('s1', '第三次')
+  await w.settle()
+  await w.pass(RETRY_MS + TICK_MS)
+  assert.deepEqual([roots(w), w.cards().length], [1, 2])
+  assert.match(w.queue().text, /第三次/)
+})
+
+test('a session forgotten leaves nothing behind', async (t) => {
+  const w = await queued(t)
+  w.model(() => '要你定')
+  await w.session('s1')
+  w.stops('s1', LONG)
+  await w.rings('s1')
+  await w.pass(ASK_MS + 2 * TICK_MS)
+  const kept = (): string[] => {
+    const db = new DatabaseSync(w.store, { readOnly: true })
+    const rows = db.prepare("SELECT key FROM plugin_kv WHERE plugin = 'next-in-line'").all()
+    db.close()
+    return rows.map((row) => String(row['key'])).filter((key) => key.endsWith(':s1'))
+  }
+  assert.deepEqual(kept().toSorted(), ['asked:s1', 'stop:s1', 'told:s1'])
+  w.via().sessions.setLiveness('s1', 'detached')
+  await w.settle()
+  w.via().sessions.forget('s1')
+  await w.restart()
+  await w.settle()
+  assert.deepEqual(kept(), [])
 })
 
 test('a send whose answer is lost: the message is there once, and shows the queue as it is by the time that is known', async (t) => {

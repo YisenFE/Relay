@@ -52,9 +52,10 @@ import { messageIdOf, SEGMENT, uuidOf } from '../src/plugins/feishu/messages.ts'
 import type { CardResponse, FeishuCtx, IntakeParts } from '../src/plugins/feishu/plugin.ts'
 import { withdrawn } from '../src/plugins/feishu/recall.ts'
 import { handOn, publish } from '../src/plugins/feishu/receive.ts'
+import { replier } from '../src/plugins/feishu/replied.ts'
 import { Streaming } from '../src/plugins/feishu/stream.ts'
 import { bytesOf } from './fake-feishu-http.ts'
-import { FeishuSide, type ListQuery, Refused } from './fake-feishu-side.ts'
+import { FeishuSide, type ListQuery, type Posted, Refused } from './fake-feishu-side.ts'
 
 /** The root of the fixture that provides the fake `feishu` service. */
 export const FAKE_FEISHU_ROOT = fileURLToPath(new URL('fixtures/fake-feishu-plugins/', import.meta.url))
@@ -206,6 +207,8 @@ export class FakeFeishuService {
   private readonly lanes: Map<string, Lane>
   /** The latest generation of the fixture; none before its setup() ran. */
   private generation: Generation | undefined
+  /** How the latest generation tells feishu.replied. */
+  private replied: ReturnType<typeof replier> | undefined
   /** When the connection last came up, as the test simulated it; none before. */
   private connectedAt: number | undefined
   /** How many messages the test simulated, which name the ones it gave no ID. */
@@ -283,6 +286,7 @@ export class FakeFeishuService {
     }
     const streaming = (messageId: string): boolean => reach.streaming.has(messageId)
     this.generation = { ctx, parts: { clock, log, store, actions, streaming } }
+    this.replied = replier(ctx, clock, log)
     return actions
   }
 
@@ -299,6 +303,11 @@ export class FakeFeishuService {
       connectedAt: fields.connectedAt ?? this.connectedAt ?? createTime - 60_000,
     }
     return handOn(ctx, parts, message)
+  }
+
+  /** The service as the latest generation provides it, for a test to do what a plugin beside the one it is of does. */
+  service(): FeishuService {
+    return this.bound().parts.actions as FeishuService
   }
 
   /** A person recalls the message `messageId`, handed to the core as the plugin hands a recall (recall.ts). */
@@ -408,13 +417,21 @@ export class FakeFeishuService {
     return this.settle('send', () => this.side.send(target, content, checked))
   }
 
+  /** A reply reaches Feishu's side; one put into a topic is told to feishu.replied, as the plugin tells it (replied.ts). */
+  private put(...args: Parameters<FeishuSide['reply']>): Posted {
+    const posted = this.side.reply(...args)
+    const { messageId, threadId } = posted
+    if (threadId !== null) this.replied?.({ messageId, threadId })
+    return posted
+  }
+
   private async reply(args: Parameters<FeishuService['reply']>): Promise<Replied> {
     this.record('reply', args)
     const [messageId, , content, { inThread = false, uuid = randomUUID() } = {}] = args
     const replied = messageIdOf('reply', messageId)
     const checked = uuidOf('reply', uuid)
     return this.settle('reply', () => {
-      const posted = this.side.reply(replied, content, inThread, checked)
+      const posted = this.put(replied, content, inThread, checked)
       return { messageId: posted.messageId, chatId: posted.chatId ?? null, threadId: posted.threadId }
     })
   }
@@ -458,7 +475,7 @@ export class FakeFeishuService {
       const content = { card: entityCard(cardId) }
       const { messageId } =
         'reply' in to
-          ? this.side.reply(to.reply, content, to.inThread === true, checked)
+          ? this.put(to.reply, content, to.inThread === true, checked)
           : this.side.send(to, content, checked)
       reach.streaming.open(messageId)
       return new FakeStream(messageId, cardId, (action, cards, after) =>

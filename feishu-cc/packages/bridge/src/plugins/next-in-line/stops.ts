@@ -68,9 +68,12 @@ export function readInto(stop: Stop, history: History | undefined, readAt: numbe
   }
 }
 
-/** When the last thing of a turn in the transcript was written; undefined when it does not say. A slash command is none. */
+/** What a slash command leaves in a transcript, `/compact` its notice: no turn, and nobody waits for longer by it. */
+const OF_COMMANDS = ['command', 'command_output', 'notice']
+
+/** When the last thing of a turn in the transcript was written; undefined when it does not say. */
 function lastAt({ updates }: History): number | undefined {
-  const ofTurns = updates.filter(({ kind }) => kind !== 'command' && kind !== 'command_output')
+  const ofTurns = updates.filter(({ kind }) => !OF_COMMANDS.includes(kind))
   const moments = ofTurns.flatMap(({ content }) => argument(content, 'at') ?? [])
   return moments.filter((at) => typeof at === 'number').at(-1)
 }
@@ -115,11 +118,11 @@ export function isToAsk({ stop: { state, ending, isPart, since }, asked }: Waiti
 }
 
 /**
- * Whether the stop, as its transcript now has it, had the phone ring if the session has a topic: its answer, or what it
- * is held up on, came there as a message. `before` is the stop as it was known: one read again is no news.
+ * Whether the phone rang in the session's own topic for this stop: a message came there after it, its answer or what it
+ * is held up on. One that came before, such as the card of a turn that runs, says nothing of it.
  */
-export function isHeard(before: Stop, { since, blank, ending }: Stop): boolean {
-  return !blank && ending !== 'interrupted' && (before.readAt === null || before.since !== since)
+export function isTold({ topic, told, stop }: Waiting): boolean {
+  return topic !== undefined && told !== null && told >= stop.since
 }
 
 function heldUp(waitingFor: string | null, held: string | null): string {
@@ -136,6 +139,8 @@ export interface Waiting {
   readonly topic: Topic | undefined
   /** Whether it was taken over just now, its topic on the way. */
   readonly isComing: boolean
+  /** When the bot last put a message into its topic, in ms; null when that is not known. */
+  readonly told: number | null
   /** What the model was asked of this stop; undefined before. */
   readonly asked: Asked | undefined
 }
@@ -160,6 +165,17 @@ export function lineUp(all: readonly Waiting[], now: number): Line {
   return { waiting: sorted.filter((one) => !isAside(one)), aside: sorted.filter(isAside).toReversed() }
 }
 
+/** The sessions that would have the phone ring: nothing else told the person of them. */
+export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
+  return waiting.filter((one) => now - one.stop.since >= STOPPED_MS && isUntold(one))
+}
+
+/** One without a topic, unless that is on its way; or one whose answer was written on a card that was there already. */
+function isUntold(one: Waiting): boolean {
+  if (one.topic === undefined) return !one.isComing
+  return one.told !== null && one.stop.ending !== 'interrupted' && !isTold(one)
+}
+
 /** Whether the person is at the computer, as far as it can tell. */
 export interface Presence {
   /** Null when it does not say. */
@@ -168,12 +184,41 @@ export interface Presence {
   readonly idleMs: number
 }
 
-/** Since when the person looks away: the last touch, once the screen is locked or `after` went by; undefined at the computer. */
-export function awaySince({ locked, idleMs }: Presence, after: number, now: number): number | undefined {
-  return locked === true || idleMs >= after ? now - idleMs : undefined
+/** Whether the person is at work: the screen is open, and something was touched within `after`. */
+export function isThere({ locked, idleMs }: Presence, after: number): boolean {
+  return locked !== true && idleMs < after
 }
 
-/** The sessions that would have the phone ring: nothing else tells the person of one that has no topic. */
-export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
-  return waiting.filter(({ topic, isComing, stop }) => !topic && !isComing && now - stop.since >= STOPPED_MS)
+/** A time away from the computer, as the looks at it found it, one after another. */
+export interface Away {
+  /** The last touch before it, in ms. */
+  readonly since: number
+  /** The first of the looks that followed each other closely, and the latest. */
+  readonly from: number
+  readonly seenAt: number
+  /** How long nothing was touched at the latest. */
+  readonly idleMs: number
+}
+
+/** Two looks further apart do not follow each other: the computer slept in between, or the bridge was busy. */
+export const GAP_MS = 75_000
+
+/**
+ * The time away the person is found in at `now`: `before`, which goes on, or a new one. A touch on a locked screen ends
+ * none: somebody passed. Over a sleep it goes on when it is untouched for as long as before, or longer.
+ */
+export function awayOn(before: Away | undefined, { idleMs }: Presence, now: number): Away {
+  const isNear = before !== undefined && now - before.seenAt <= GAP_MS
+  const goesOn = isNear || (before !== undefined && idleMs >= before.idleMs)
+  return { since: goesOn ? before.since : now - idleMs, from: isNear ? before.from : now, seenAt: now, idleMs }
+}
+
+/** How long the person must be found away before that is sure: a computer that wakes shows its lock screen first. */
+export const SURE_MS = 15_000
+
+/** How long nothing is touched before nobody sits at the lock screen. */
+export const LOCKED_MS = 60_000
+
+export function isSure({ from, seenAt, idleMs }: Away): boolean {
+  return seenAt - from >= SURE_MS && idleMs >= LOCKED_MS
 }

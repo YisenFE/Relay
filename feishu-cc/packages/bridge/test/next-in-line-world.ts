@@ -57,6 +57,12 @@ export async function queued(
     w.via().sessions.upsert({ ...registration(sessionId, name), cwd })
     w.via().sessions.setLiveness(sessionId, 'attached')
   }
+  /** The bot puts a message into the topic of `sessionId`, as the plugins that show a session do: the phone rings. */
+  const rings = async (sessionId: string): Promise<void> => {
+    const { rootMessageId, chatId } = w.via().bindings.get(sessionId) ?? assert.fail(`${sessionId} has no topic`)
+    await fakeService.service().reply(rootMessageId, chatId, { text: '回答' }, { inThread: true })
+    await quiet()
+  }
   /** The session runs, then stops, the last thing in its transcript `text`, said now. */
   const stops = (sessionId: string, text = '测试都通过了', ended?: History['ended']): void => {
     w.does(sessionId, 'busy')
@@ -64,9 +70,17 @@ export async function queued(
     histories.set(sessionId, { updates, lastUuid: 'u', ...(ended === undefined ? {} : { ended }) })
     w.does(sessionId, 'idle')
   }
-  /** The cards of the topic, the first message of it left out, by their IDs. */
+  /** The person interrupts the turn the session runs, which says so and is idle; nothing in its transcript does. */
+  const interrupts = (sessionId: string): void => {
+    const ended = { interrupted: true, reason: 'aborted' }
+    w.via().sessions.setState(sessionId, { state: 'idle', waitingFor: null, promptId: 'p-1', ended })
+  }
+  /** The cards of the queue's topic, the first message of it left out, by their IDs. */
   const cards = (): string[] =>
-    w.side().posted.flatMap(({ threadId, messageId }) => (threadId === null ? [] : messageId))
+    w
+      .side()
+      .posted.filter(({ threadId }) => threadId !== null && w.via().bindings.byThread(threadId) === undefined)
+      .map(({ messageId }) => messageId)
   /** What a model is asked from now on, by session, each answered with what `say` gives; a hold keeps it waiting. */
   const model = (say: (text: string) => string | undefined): (readonly [string, string])[] => {
     const asked: (readonly [string, string])[] = []
@@ -81,13 +95,13 @@ export async function queued(
   }
   /** What the queue shows now. */
   const queue = () => w.shows(cards().at(-1) ?? assert.fail('no card of the queue'))
-  /** The person leaves the computer now, and nothing is touched from then on. */
-  const leaves = (locked = false): void => {
+  /** The person leaves the computer now, and nothing is touched from then on, for all it can tell. */
+  const leaves = (locked = false, asleep = (): number => 0): void => {
     const from = w.clock.now()
     Object.defineProperty(person, 'now', {
       configurable: true,
       enumerable: true,
-      get: () => ({ locked, idleMs: w.clock.now() - from }),
+      get: () => ({ locked, idleMs: w.clock.now() - from - asleep() }),
     })
   }
   const comesBack = (): void => {
@@ -97,7 +111,7 @@ export async function queued(
   const save = (lines: readonly string[], into: readonly string[] = dirs): Promise<void> =>
     w.reload({ allowlist: [USER], newDirs: [], reminder: ['reply_notice: true', ...lines], dirs: [...into] })
   t.after(comesBack)
-  return { ...w, save, histories, pass, settle, open, stops, model, cards, queue, leaves, comesBack }
+  return { ...w, save, rings, interrupts, histories, pass, settle, open, stops, model, cards, queue, leaves, comesBack }
 }
 
 export type World = Awaited<ReturnType<typeof queued>>

@@ -143,6 +143,7 @@ test("the plugin's direct actions over the real shell, against the fake Feishu's
     queue: new SendQueue(new Api(fetchApi(origin), APP_ID, SECRET, clock, () => undefined), clock),
     attachments: new Attachments(cacheDir, clock, { write: () => undefined }),
     streaming: new Streaming(clock),
+    replied: () => undefined,
   })
   const local = join(dir, 'report.md')
   writeFileSync(local, '# report\n')

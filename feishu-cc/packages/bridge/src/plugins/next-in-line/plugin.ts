@@ -6,9 +6,10 @@ import { type CardAnswer, type FactoryInput, host } from '../../host/contract.ts
 import { provide } from '@excitedjs/dreamux-kernel'
 import manifest from '../../../package.json' with { type: 'json' }
 import type { AskPresence } from './bell.ts'
+import { feishuReplied } from '../feishu/contract.ts'
 import { pastReminder } from './cards.ts'
 import { nextInLine } from './contract.ts'
-import { DEPS, Queue } from './queue.ts'
+import { DEPS, OPTIONAL, Queue } from './queue.ts'
 
 /** The buttons of the plugin before this one, on cards still in the chat. */
 const PAST = ['idle-reminder.snooze', 'idle-reminder.mute', 'idle-reminder.choose', 'idle-reminder.threshold']
@@ -23,6 +24,7 @@ export function createNextInLine(input: FactoryInput<'security' | 'reminder'>, p
     name: 'next-in-line',
     version: manifest.version,
     deps: DEPS,
+    optional: OPTIONAL,
     provides: [nextInLine],
     setup(ctx) {
       const { store, clock, log, config, current, report } = input
@@ -56,6 +58,11 @@ export function createNextInLine(input: FactoryInput<'security' | 'reminder'>, p
         },
         'command.chat': { '/next': () => queue.lead() },
         'card.action': Object.fromEntries(PAST.map((action) => [action, isPast])),
+        taps: (tap) => [
+          tap(feishuReplied, ({ threadId, at }) => {
+            queue.replied(threadId, at)
+          }),
+        ],
         dispose: () => {
           queue.stop()
         },

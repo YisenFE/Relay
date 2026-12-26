@@ -2,16 +2,17 @@
 // that it was asked, for which stop, and what it said: once for a stop, whatever the session's terminal does meanwhile
 // and however often the bridge starts. That it is asked is written down before.
 
-import { type PluginLog, sessions, type Store } from '../../host/contract.ts'
-import type { PluginCtx } from '@excitedjs/dreamux-kernel'
+import type { PluginLog, SessionsService, Store } from '../../host/contract.ts'
 import { latestAnswer } from '../takeover/cards.ts'
 import { askedAbout, lineOf, SYSTEM } from './brief.ts'
 import type { Asked, Waiting } from './stops.ts'
 
-const ASKED = 'asked:'
+export const ASKED = 'asked:'
 
 export interface AskerParts {
-  readonly ctx: PluginCtx<readonly [], readonly [typeof sessions], readonly []>
+  readonly sessions: Pick<SessionsService, 'history' | 'ask'>
+  /** Aborted once the generation is disposed: its store and services answer no more. */
+  readonly signal: AbortSignal
   readonly store: Store
   readonly log: PluginLog
   /** Whether Feishu may be told of the session. */
@@ -40,13 +41,6 @@ export class Asker {
     this.parts.store.delete(`${ASKED}${sessionId}`)
   }
 
-  /** Forgets the sessions the core knows no more. */
-  sweep(): void {
-    const { ctx, store } = this.parts
-    for (const { key } of store.list())
-      if (key.startsWith(ASKED) && ctx.use(sessions).get(key.slice(ASKED.length)) === undefined) store.delete(key)
-  }
-
   /** Has the model say in a line what the session wants; nobody waits for it. */
   ask({ session: { sessionId }, stop: { since } }: Waiting): void {
     if (this.current !== undefined) return
@@ -71,11 +65,11 @@ export class Asker {
   }
 
   private async said(sessionId: string): Promise<string | undefined> {
-    const known = this.parts.ctx.use(sessions)
-    const answer = latestAnswer(await known.history(sessionId, null))
+    const { sessions } = this.parts
+    const answer = latestAnswer(await sessions.history(sessionId, null))
     // Its directory may have been taken out of Feishu meanwhile.
     if (this.isOver() || answer === undefined || !this.parts.isAdmitted(sessionId)) return undefined
-    return known.ask(sessionId, SYSTEM, askedAbout(answer))
+    return sessions.ask(sessionId, SYSTEM, askedAbout(answer))
   }
 
   private keep(sessionId: string, asked: Asked): void {
@@ -83,6 +77,6 @@ export class Asker {
   }
 
   private isOver(): boolean {
-    return this.parts.ctx.signal.aborted
+    return this.parts.signal.aborted
   }
 }

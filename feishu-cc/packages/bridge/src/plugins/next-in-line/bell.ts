@@ -1,24 +1,18 @@
 // Whether the phone is to ring for the queue (spec §12.3): is the person away from the computer, for sure, and did it
-// ring since they left. The plugin's store holds when it last did: from here (`rung`), and for a session taken over, whose
-// every answer rings in its own topic (`heard`). A time away is told by when the computer was last touched.
+// ring since they left. The plugin's store holds when it last did: from here (`rung`), and for a session taken over, in
+// its own topic (`heard`). A time away begins with the last touch, and ends when the person is found at work again.
 
 import type { AwayAfter } from '../../host/config-schema.ts'
 import type { Clock, PluginLog, Store } from '../../host/contract.ts'
-import { awaySince, type Presence } from './stops.ts'
+import { type Away, awayOn, isSure, isThere, type Presence } from './stops.ts'
 
 const RUNG = 'rung'
 const HEARD = 'heard'
 
-/** The person must look away for this long: on waking, a computer shows its lock screen to one who sits before it. */
-export const SURE_MS = 15_000
-
-/** Between two looks further apart nobody knows what was: the computer may have slept. */
-export const GAP_MS = 75_000
-
 /** Whether the person is at the computer; rejects when that cannot be told. */
 export type AskPresence = () => Promise<Presence>
 
-/** Where the person is: at the computer; not known, or not for sure yet; or away, since the last touch. */
+/** Where the person is: at work; not known, or not for sure yet; or away, since the last touch. */
 export type Whereabouts = 'there' | 'unsure' | { readonly since: number }
 
 export interface BellParts {
@@ -34,24 +28,28 @@ export interface BellParts {
 
 export class Bell {
   private readonly parts: BellParts
-  /** The looks that found the person away, one after another: the first, and the latest. */
-  private looks: { readonly first: number; readonly last: number } | undefined
+  /** The time away the person was last found in; undefined once they are at work. */
+  private away: Away | undefined
 
   constructor(parts: BellParts) {
     this.parts = parts
   }
 
+  /** Whether the person was away at the latest look: they are to be looked for until they are back. */
+  get isAway(): boolean {
+    return this.away !== undefined
+  }
+
   async whereabouts(): Promise<Whereabouts> {
     const { clock, after } = this.parts
-    if (after === 'off') return 'there'
-    const seen = await this.look()
+    const seen = after === 'off' ? undefined : await this.look()
+    if (after === 'off' || (seen !== undefined && isThere(seen, after))) {
+      this.away = undefined
+      return 'there'
+    }
     if (seen === undefined) return 'unsure'
-    const now = clock.now()
-    const since = awaySince(seen, after, now)
-    const { first, last } = this.looks ?? { first: now, last: now }
-    this.looks = since === undefined ? undefined : { first: now - last > GAP_MS ? now : first, last: now }
-    if (since === undefined) return 'there'
-    return this.looks !== undefined && now - this.looks.first >= SURE_MS ? { since } : 'unsure'
+    this.away = awayOn(this.away, seen, clock.now())
+    return isSure(this.away) ? { since: this.away.since } : 'unsure'
   }
 
   /** Whether the phone rang since `since`, from here or for a session taken over. */

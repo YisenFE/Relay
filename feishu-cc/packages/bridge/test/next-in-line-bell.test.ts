@@ -14,7 +14,17 @@ import { quiet, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
 import { person } from './fixtures/presence.ts'
 import { logLines, scratch } from './helpers.ts'
-import { AWAY_MS, dedupes, MINUTE_MS, queued, said, SEEN_MS, type World } from './next-in-line-world.ts'
+import {
+  AWAY_MS,
+  clockText,
+  dedupes,
+  entry,
+  MINUTE_MS,
+  queued,
+  said,
+  SEEN_MS,
+  type World,
+} from './next-in-line-world.ts'
 
 /** One session waits, its card there, and the person leaves. */
 async function left(t: TestContext, options: Parameters<typeof queued>[1] = {}, locked = false): Promise<World> {
@@ -59,7 +69,7 @@ test('away for 15 minutes with a session waiting, the phone rings once: the card
   assert.equal(w.cards().length, 3)
 })
 
-test('a locked screen is away at once, but a session rings only after five minutes', async (t) => {
+test('a locked screen is away within a minute, but a session rings only after five', async (t) => {
   const w = await left(t, {}, true)
   await w.pass(STOPPED_MS - SEEN_MS)
   assert.equal(w.cards().length, 1)
@@ -90,10 +100,12 @@ test('a session taken over rings in its own topic: in that time away the queue d
   await w.session('s1', { name: '修登录' })
   w.open('s2')
   w.stops('s1')
+  await w.rings('s1')
   await w.settle()
   w.leaves()
   await w.pass(MINUTE_MS)
   w.stops('s1', '在它的话题里响的')
+  await w.rings('s1')
   w.stops('s2')
   await w.pass(AWAY_MS + SEEN_MS)
   // Answered from the phone, it waits no more: the phone rang all the same.
@@ -112,6 +124,7 @@ test('what rang in a topic before the person left does not count, nor a turn the
   await w.session('s1', { name: '修登录' })
   w.open('s2')
   w.stops('s1')
+  await w.rings('s1')
   w.stops('s2')
   await w.settle()
   w.leaves()
@@ -121,29 +134,129 @@ test('what rang in a topic before the person left does not count, nor a turn the
   assert.equal(w.cards().length, 2)
 })
 
-test('the lid opened on the lock screen after a sleep: the person sits there, nothing rings', async (t) => {
-  const w = await left(t, {}, true)
-  w.clock.jump(60 * MINUTE_MS)
-  await w.pass(TICK_MS)
-  w.comesBack()
+test('an answer written on the card its turn began with rang for nobody: the queue rings for it, and for others', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  // They press Enter and go; the card of the turn comes seconds later, the answer is written on it.
+  w.does('s1', 'busy')
+  w.leaves()
+  await w.walk(3000)
+  await w.rings('s1')
   await w.pass(MINUTE_MS)
+  w.stops('s1', '想好了：这么做')
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  assert.match(w.queue().text, /想好了：这么做/)
+})
+
+test('/compact run in a session taken over as they leave is no answer: it stopped when it did before, and the queue rings for another', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.stops('s1')
+  await w.rings('s1')
+  w.stops('s2')
+  await w.settle()
+  const at = w.clock.now()
+  w.does('s1', 'busy')
+  w.leaves()
+  await w.pass(MINUTE_MS)
+  const { updates = [] } = w.histories.get('s1') ?? {}
+  w.histories.set('s1', { updates: [...updates, entry('notice', w.clock.now(), {})], lastUuid: 'c' })
+  w.does('s1', 'idle')
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  assert.equal(w.queue().text.split(`${clockText(at)} 停下`).length - 1, 2)
+})
+
+test('a permission asked in the topic after a turn was interrupted and another begun rings there: the queue is silent', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.stops('s2')
+  w.does('s1', 'busy')
+  w.interrupts('s1')
+  await w.settle()
+  w.does('s1', 'busy')
+  w.leaves()
+  await w.pass(MINUTE_MS)
+  w.histories.set('s1', { updates: [said(w.clock.now(), '先看看')], lastUuid: 'u' })
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.rings('s1')
+  await w.pass(AWAY_MS + SEEN_MS)
   assert.equal(w.cards().length, 1)
 })
 
-test('Feishu out of reach when it is to ring: it rings once it is back, but not when the person is by then', async (t) => {
-  const outage = (): void => {
-    const { side } = fakeService
-    const reply = side.reply.bind(side)
-    side.reply = () => {
-      throw new FeishuError('transient', '连不上飞书')
-    }
-    back = () => {
-      side.reply = reply
-    }
+test('held up in the turn after one that was interrupted, with nothing said in its topic: the queue rings for it', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.stops('s1')
+  await w.rings('s1')
+  w.does('s1', 'busy')
+  w.interrupts('s1')
+  await w.settle()
+  w.does('s1', 'busy')
+  w.leaves()
+  await w.pass(MINUTE_MS)
+  w.histories.set('s1', { updates: [said(w.clock.now(), '先看看')], lastUuid: 'u' })
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('the lid opened on the lock screen after a sleep: the person sits there, however long unlocking takes', async (t) => {
+  const w = await left(t, {}, true)
+  await w.pass(STOPPED_MS + MINUTE_MS - SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  for (const typing of [false, true]) {
+    w.comesBack()
+    await w.pass(TICK_MS)
+    w.stops('s1')
+    w.leaves(true)
+    // Looked at while it is locked, then asleep until the lid is opened.
+    await w.pass(STOPPED_MS - MINUTE_MS)
+    w.clock.jump(60 * MINUTE_MS)
+    if (typing) w.leaves(true)
+    await w.pass(typing ? 3 * TICK_MS : TICK_MS)
   }
-  let back = (): void => undefined
+  w.comesBack()
+  await w.pass(MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('a time away goes on while the desk is bumped on the locked screen, and over a sleep: it rings once', async (t) => {
+  const w = await left(t, {}, true)
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  for (let n = 0; n < 2; n += 1) {
+    w.leaves(true)
+    await w.pass(10 * MINUTE_MS)
+  }
+  // The time since the last touch does not count what the computer slept.
+  let slept = 0
+  w.leaves(true, () => slept)
+  await w.pass(2 * MINUTE_MS)
+  slept = 60 * MINUTE_MS
+  w.clock.jump(slept)
+  await w.pass(10 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+/** Feishu takes no reply from now on, until what this gives back is called. */
+function outage(): () => void {
+  const { side } = fakeService
+  const reply = side.reply.bind(side)
+  side.reply = () => {
+    throw new FeishuError('transient', '连不上飞书')
+  }
+  return () => {
+    side.reply = reply
+  }
+}
+
+test('Feishu out of reach when it is to ring: it rings once it is back, but not when the person is by then', async (t) => {
   const w = await left(t)
-  outage()
+  let back = outage()
   await w.pass(AWAY_MS + 5 * MINUTE_MS)
   // The card there goes on showing the queue meanwhile.
   assert.equal(w.queue().title, '1 个会话在等你')
@@ -153,10 +266,26 @@ test('Feishu out of reach when it is to ring: it rings once it is back, but not 
   await w.pass(5 * MINUTE_MS)
   assert.equal(w.cards().length, 1)
   w.leaves()
-  outage()
+  back = outage()
   await w.pass(AWAY_MS + 5 * MINUTE_MS)
   back()
   await w.pass(2 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('Feishu out of reach when it is to ring, and nobody waits by the time it is back: it rings for the next who does', async (t) => {
+  const w = await left(t)
+  const back = outage()
+  await w.pass(AWAY_MS + 2 * MINUTE_MS)
+  w.does('s1', 'busy')
+  await w.pass(MINUTE_MS)
+  back()
+  await w.pass(3 * MINUTE_MS)
+  assert.equal(w.cards().length, 1)
+  w.stops('s1', '第二次')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  await w.pass(AWAY_MS)
   assert.equal(w.cards().length, 2)
 })
 
