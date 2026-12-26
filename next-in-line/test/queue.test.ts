@@ -6,7 +6,7 @@ import type { Tail } from '../src/transcript.ts'
 
 const NOW = 1_800_000_000_000
 const MIN = 60_000
-const session = (id: string, status: Status = 'idle', statusSince = NOW): Session => ({ id, pid: 1, name: id, cwd: '/x', configDir: '/c', jobId: undefined, status, waitingFor: undefined, statusSince })
+const session = (id: string, status: Status = 'idle', statusSince = NOW): Session => ({ id, pid: 1, name: id, cwd: '/x', configDir: '/c', jobId: undefined, status, waitingFor: undefined, statusSince, showsBatch: false })
 const tail = (stopId: string, saidAt?: number, more: Partial<Tail> = {}): Tail => ({ stopId, saidAt, said: 'x', told: ['y'], question: undefined, approval: undefined, ...more })
 const stop = (id: string, minutes: number, status: Status = 'idle'): Stop => ({ id: `${id}-1`, session: session(id, status), tail: tail(`${id}-1`), since: NOW - minutes * MIN })
 const none: Marks = { done: new Map(), later: new Map() }
@@ -34,6 +34,12 @@ test('nothing is hidden: old ones are set aside, newest first, and background wo
   const grace = SHELL_GRACE_MS / MIN
   const line = lineUp([stop('old', old + 60), stop('older', old + 600), stop('server', grace, 'shell'), stop('tests', grace - 1, 'shell')], none, NOW)
   assert.deepEqual([ids(line.waiting), ids(line.stillRunning), ids(line.setAside)], [['server'], ['tests'], ['old', 'older']])
+})
+
+test('a session whose background command shows a finished batch is called at once', () => {
+  const shows = stop('batch', 1, 'shell')
+  const line = lineUp([{ ...shows, session: { ...shows.session, showsBatch: true } }, stop('tests', 1, 'shell')], none, NOW)
+  assert.deepEqual([ids(line.waiting), ids(line.stillRunning)], [['batch'], ['tests']])
 })
 
 test('opening a dialog does not restart the clock; a question asked in the middle of a turn is timed by the status', () => {

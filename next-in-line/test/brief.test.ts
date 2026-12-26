@@ -7,7 +7,7 @@ import type { Tail } from '../src/transcript.ts'
 
 const stop = (session: Partial<Session>, tail: Partial<Tail> = {}): Stop => ({
   id: 's',
-  session: { id: 'a', pid: 1, name: 'a', cwd: '/x', configDir: '/c', jobId: undefined, status: 'idle', waitingFor: undefined, statusSince: 0, ...session },
+  session: { id: 'a', pid: 1, name: 'a', cwd: '/x', configDir: '/c', jobId: undefined, status: 'idle', waitingFor: undefined, statusSince: 0, showsBatch: false, ...session },
   tail: { stopId: '1', saidAt: 0, said: '收到「111」，看起来像是测试消息或误发，我没有做任何操作。需要我做什么，直接说就行。', told: ['111'], question: undefined, approval: undefined, ...tail },
   since: 0,
 })

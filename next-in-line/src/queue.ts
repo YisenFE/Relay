@@ -52,7 +52,7 @@ export function lineUp(stops: readonly Stop[], marks: Marks, now: number): Line 
     const later = marks.later.get(stop.session.id)
     return later?.stopId === stop.id ? later.order : 0
   }
-  const running = (stop: Stop): boolean => stop.session.status === 'shell' && now - stop.since < SHELL_GRACE_MS
+  const running = (stop: Stop): boolean => stop.session.status === 'shell' && !stop.session.showsBatch && now - stop.since < SHELL_GRACE_MS
   const aside = (stop: Stop): boolean => now - stop.since >= SET_ASIDE_MS
   return {
     waiting: open.filter(s => !running(s) && !aside(s)).sort((a, b) => put(a) - put(b) || a.since - b.since),

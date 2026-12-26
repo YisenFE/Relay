@@ -7,7 +7,7 @@ const NOW = 1_800_000_000_000
 const plain = (text: string): string => text.replace(/\x1b\[[\d;]*m/g, '')
 const stop = (id: string, minutes: number): Stop => ({
   id,
-  session: { id, pid: 1, name: `会话 ${id} 名字很长很长很长很长很长很长很长很长很长很长`, cwd: '/x', configDir: '/c', jobId: undefined, status: 'idle', waitingFor: undefined, statusSince: NOW },
+  session: { id, pid: 1, name: `会话 ${id} 名字很长很长很长很长很长很长很长很长很长很长`, cwd: '/x', configDir: '/c', jobId: undefined, status: 'idle', waitingFor: undefined, statusSince: NOW, showsBatch: false },
   tail: { stopId: id, saidAt: NOW, said: '改好了。\n'.repeat(60), told: ['改一下'], question: undefined, approval: undefined },
   since: NOW - minutes * 60_000,
 })

@@ -1,0 +1,9 @@
+{
+  "name": "receiving",
+  "private": true,
+  "version": "0.1.0",
+  "description": "One page on which the user takes a finished batch, item by item, and sends back what is wrong.",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test --test-concurrency=4 'test/*.test.ts'" }
+}
