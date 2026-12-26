@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>蜂群怎么做：三个方案</title><style>
+:root{--paper:#e8edf3;--sheet:#fff;--ink:#15223a;--mute:#56657d;--line:#c5cfdc;--you:#ffc93c;--you-soft:#fff1c4;--you-ink:#3b2b00;--desk:#23395f;--desk-2:#1b2d4d;--ok:#1c7658;--bad:#b23a2a;--code:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html{color-scheme:light;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #3f7bff;outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+h1{font-size:44px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:28px;line-height:1.35;margin:0;font-weight:700}
+h3{font-size:18px;line-height:1.5;margin:0;font-weight:600}
+p{margin:0}
+a{color:#1d55c4}
+.y{background:var(--you);color:var(--you-ink);padding:0 .35em;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+header{padding:64px 0 40px}
+header .lead{font-size:20px;line-height:1.7;margin-top:20px;max-width:34em}
+.bars{margin-top:36px;display:grid;gap:18px}
+.bar{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center}
+.bar b{font-weight:600}
+.bar small{display:block;color:var(--mute);font-size:13px;line-height:1.5}
+.track{position:relative;height:44px;background:#cbd5e2;border-radius:4px;overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;background:var(--you)}
+.bars .note{color:var(--mute);font-size:13px;margin-left:168px}
+nav.plans{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line)}
+nav.plans .wrap{display:flex;gap:4px;overflow-x:auto}
+nav.plans button{flex:1 0 auto;min-width:180px;text-align:left;background:none;border:0;border-bottom:4px solid transparent;padding:14px 14px 10px;line-height:1.45}
+nav.plans button span{display:block;color:var(--mute);font-size:13px}
+nav.plans button b{font-size:17px;font-weight:600}
+nav.plans button[aria-selected=true]{border-bottom-color:var(--ink)}
+nav.plans button[aria-selected=true] span{color:var(--ink)}
+.plan{padding:44px 0 20px}
+.plan .say{font-size:19px;line-height:1.7;margin-top:12px;max-width:36em}
+.by{color:var(--mute);font-size:14px;margin-top:10px;max-width:52em}
+.steps{display:flex;gap:6px;margin:32px 0 0;overflow-x:auto;padding-bottom:2px}
+.steps button{flex:1 0 130px;text-align:left;border:0;background:#d5dde8;padding:10px 12px;border-radius:6px 6px 0 0;line-height:1.4;font-size:15px}
+.steps button small{display:block;font-size:12px;color:var(--mute)}
+.steps button.you{background:var(--you-soft);box-shadow:inset 0 4px 0 var(--you)}
+.steps button[aria-current=step]{background:var(--desk);color:#fff}
+.steps button[aria-current=step] small{color:#c3d0e6}
+.steps button.you[aria-current=step]{background:var(--desk);box-shadow:inset 0 6px 0 var(--you)}
+.stage{background:var(--desk);border-radius:0 0 10px 10px;padding:28px;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:start}
+.side{color:#dbe5f5;font-size:15px;line-height:1.7}
+.side h4{margin:0 0 4px;font-size:14px;font-weight:600;color:#fff}
+.side section{margin-bottom:20px}
+.side .you-box{background:var(--you);color:var(--you-ink);padding:12px 14px;border-radius:6px;margin-bottom:20px}
+.side .you-box h4{color:var(--you-ink)}
+.side .no-box{border:1px solid #52688f;padding:12px 14px;border-radius:6px;margin-bottom:20px}
+.next{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.next button{border:0;border-radius:6px;background:#fff;color:var(--ink);padding:9px 18px;font-weight:600}
+.next button.ghost{background:none;color:#dbe5f5;padding:9px 4px;font-weight:400;text-decoration:underline;text-underline-offset:3px}
+.win{background:var(--sheet);border-radius:10px;overflow:hidden;box-shadow:0 18px 40px #0c182f66;min-height:470px;display:flex;flex-direction:column}
+.win>.top{display:flex;align-items:center;gap:7px;height:36px;padding:0 14px;background:#dfe5ec;font-size:13px;color:var(--mute);flex:none}
+.win>.top i{width:11px;height:11px;border-radius:50%;background:#aab6c6}
+.win>.top span{margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win>.body{padding:22px 24px;flex:1}
+.term{background:#151b27;color:#d9e0ec}
+.term>.top{background:#222a39;color:#9fadc3}
+.term>.top i{background:#49556a}
+.term>.body{font:14px/1.75 var(--code);white-space:pre-wrap;word-break:break-word}
+.term .p{color:#8fb7ff}.term .d{color:#8593aa}.term .g{color:#8fd6a4}.term .r{color:#ffb4a6}
+.term button.key{font:inherit;background:var(--you);color:var(--you-ink);border:0;border-radius:4px;padding:3px 12px;margin-top:6px}
+.term a,.term .lnk{color:#9ec5ff;background:none;border:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px}
+.status{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+.status b{font-size:19px;font-weight:600}
+.status span{color:var(--mute);font-size:14px}
+.item{padding:14px 0;border-bottom:1px solid #e1e7ee}
+.item:last-child{border-bottom:0}
+.item .q{font-weight:600;display:flex;gap:10px}
+.item .q i{font-style:normal;color:var(--mute);font-weight:400;min-width:1.6em}
+.item .a{padding-left:calc(1.6em + 10px);font-size:15px}
+.item .a .m{color:var(--mute)}
+.btn{border:1px solid #9fadc0;background:#fff;border-radius:6px;padding:5px 13px;font-size:14px;line-height:1.6}
+.btn:hover{border-color:var(--ink)}
+.btn.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.go{background:var(--you);border-color:var(--you);color:var(--you-ink);font-weight:600}
+.btn.link{border:0;background:none;padding:5px 2px;color:#1d55c4}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.row input[type=text]{flex:1 1 220px;border:1px solid #9fadc0;border-radius:6px;padding:5px 10px;font-size:14px;min-width:0}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.ba figure{margin:0;min-width:0}
+.ba figcaption{font-size:13px;color:var(--mute);margin-bottom:4px}
+.ba figure:last-child figcaption{color:var(--ok);font-weight:600}
+.mini{border:1px solid var(--line);border-radius:6px;background:#f8fafc;padding:10px 12px;font-size:13px;line-height:1.6;min-height:112px;position:relative;overflow:hidden}
+.mini .hd{display:flex;justify-content:space-between;border-bottom:1px solid #dde4ec;padding-bottom:4px;margin-bottom:6px;font-weight:600;gap:8px}
+.mini .hd em{font-style:normal;font-weight:400;color:var(--mute)}
+.mini .hd em.bad{color:var(--bad)}.mini .hd em.ok{color:var(--ok)}
+.mini .n{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #e6ecf2;white-space:nowrap;overflow:hidden}
+.mini .n s{text-decoration:none;color:var(--mute)}
+.mini .dlg{margin-top:8px;border:1px solid #9fadc0;border-radius:5px;background:#fff;padding:6px 9px}
+.proof{font-size:14px;color:var(--mute);margin-top:8px}
+.fold{margin-top:8px}
+.fold summary{cursor:pointer;font-weight:600;padding:8px 0}
+.lite{display:grid;grid-template-columns:2em 1fr auto;gap:4px 10px;padding:9px 0;border-top:1px solid #e6ecf2;font-size:15px;align-items:baseline}
+.lite i{font-style:normal;color:var(--mute)}
+.lite .ev{grid-column:2/4;font-size:14px;color:var(--mute)}
+.foot{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);margin:18px -24px -22px;padding:13px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.foot span{font-size:14px;color:var(--mute)}
+.lanes{display:grid;gap:9px;margin-top:4px}
+.lane{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;font-size:14px}
+.lane .t{position:relative;height:26px;background:#eaeff5;border-radius:4px;overflow:hidden}
+.lane .t u{position:absolute;top:0;bottom:0;background:#a9bad0;text-decoration:none;font-size:12px;line-height:26px;padding:0 7px;white-space:nowrap;overflow:hidden;border-right:2px solid #fff;color:var(--ink)}
+.lane .t u.r{background:#e5a99f}
+.lane .t u.k{background:#b5d8c9}
+.scrub{width:100%;margin:16px 0 4px;accent-color:var(--desk)}
+.event{min-height:3.5em;margin-top:8px;font-size:15px}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:36px 48px;margin:44px 0 0}
+.more section>*+*{margin-top:12px}
+.more .full{grid-column:1/-1}
+ul.plain{list-style:none;padding:0;margin:0}
+ul.plain li{padding:9px 0;border-top:1px solid var(--line)}
+ul.plain li:first-child{border-top:0}
+ul.plain b{font-weight:600}
+.tag{display:inline-block;font-size:13px;line-height:1.6;border-radius:4px;padding:0 7px;margin-right:8px;background:#d5dde8}
+.tag.have{background:#cde5dc}.tag.todo{background:#d3def0}.tag.unk{background:#f3d3cd}
+.flow{display:flex;gap:0;flex-wrap:wrap;margin-top:14px}
+.flow div{flex:1 1 150px;background:#d9e1eb;padding:12px 14px;font-size:14px;line-height:1.6;border-right:2px solid var(--paper);border-bottom:2px solid var(--paper)}
+.flow div.you{background:var(--you)}
+.flow div b{display:block;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.65}
+th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-top:1px solid var(--line)}
+thead th{border-top:0;font-weight:600}
+tbody th{font-weight:400;color:var(--mute);width:8.5em}
+.scroll{overflow-x:auto}
+.band{padding:56px 0 0}
+.band>.wrap>*+*{margin-top:18px}
+.ask{background:var(--you);color:var(--you-ink);border-radius:8px;padding:24px 28px}
+.ask ol{margin:10px 0 0;padding-left:1.3em}
+.ask li+li{margin-top:12px}
+footer{padding:56px 0 72px;color:var(--mute);font-size:14px}
+[hidden]{display:none!important}
+@media (max-width:900px){
+ h1{font-size:32px}h2{font-size:24px}header{padding:36px 0 28px}header .lead{font-size:17px}
+ .wrap{padding:0 16px}.bar{grid-template-columns:1fr;gap:6px}.bars .note{margin-left:0}
+ .stage{grid-template-columns:1fr;padding:14px;gap:18px;margin:0 -16px;border-radius:0}
+ .side{order:-1}.side section{margin-bottom:12px}.side .you-box,.side .no-box{margin-bottom:12px}
+ .win{min-height:0}.win>.body{padding:16px}.foot{margin:16px -16px -16px;padding:12px 16px}
+ .ba{grid-template-columns:1fr}.more{grid-template-columns:1fr;gap:32px}
+ .steps button{flex-basis:118px}.lane{grid-template-columns:78px 1fr}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.napp{display:grid;grid-template-columns:minmax(0,250px) 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px}
+.nside{background:#f3f6f9;border-right:1px solid var(--line)}
+.nrow{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border-bottom:1px solid #e1e7ee;line-height:1.5}
+.nrow.on{background:#dbe6f5}
+.nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.nd{color:var(--mute);font-size:13px;white-space:nowrap;flex:none}
+.nd.wrap2{white-space:normal;width:44px;text-align:right}
+.ned{padding:14px 18px}.ned p{margin-top:8px}
+.nask{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.nask input{flex:1 1 220px;border:1px solid #9fadc0;border-radius:6px;padding:7px 11px;min-width:0}
+.nbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#e3ebf6;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.m{color:var(--mute)}.bad{color:var(--bad)}
+.a0{margin-top:4px;font-size:15px}
+.qb{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:0;text-align:left;flex-wrap:wrap}
+.qb b{font-weight:600}
+.item p{margin-top:8px;font-size:15px}
+@media (max-width:900px){.napp{grid-template-columns:1fr}.ned{display:none}}
+.grid14{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.grid14 .c{border:1px solid var(--line);border-radius:6px;padding:11px 12px;font-size:14px;line-height:1.55}
+.grid14 .c b{font-weight:600;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.two span{border-radius:4px;padding:7px 9px;font-size:13px;min-height:52px}
+.two .was{background:#f7e3df}.two .now{background:#dcefe7}
+@media (max-width:900px){.grid14{grid-template-columns:1fr}}
+.plan{scroll-margin-top:72px}
+.side{position:sticky;top:92px}
+.cf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cf .row{margin-top:0;flex:0 1 auto}.cf .row:has(input){flex:1 1 100%}
+.cf .btn{padding:2px 11px}
+.two{margin:7px 0 6px}.two span{min-height:46px}
+nav.plans .wrap{padding-left:24px}
+table a,ul.plain a{white-space:nowrap}
+@media (max-width:900px){.side{position:static}nav.plans button{min-width:150px;padding:10px 10px 8px}nav.plans .wrap{padding:0 10px}}
+header.wrap{padding-top:64px;padding-bottom:44px}
+footer.wrap{padding-top:56px;padding-bottom:72px}
+@media (max-width:900px){header.wrap{padding-top:36px;padding-bottom:28px}}
+
+</style></head><body>
+<header class="wrap">
+ <h1>你交出去，走开，回来收</h1>
+ <p class="lead">蜂群就是一件大活由一群 Agent 分着做。它们已经很会干活了，难的是别让你变成在中间传话的人。下面三个方案都能点着走一遍，<span class="y">黄色</span>是要你动手的时候，其余时间你都不用在。</p>
+ <div class="bars" aria-label="四种做法里你要出现的时刻">
+  <div class="bar"><div><b>今天</b><small>一个会话从头做到尾</small></div><div class="track"><i style="left:0;width:3%"></i><i style="left:11%;width:2%"></i><i style="left:19%;width:3%"></i><i style="left:31%;width:1.5%"></i><i style="left:40%;width:4%"></i><i style="left:52%;width:2%"></i><i style="left:61%;width:1.5%"></i><i style="left:68%;width:3%"></i><i style="left:80%;width:2%"></i><i style="left:89%;width:11%"></i></div></div>
+  <div class="bar"><div><b>交一份，收一份</b><small>推荐先做</small></div><div class="track"><i style="left:0;width:2%"></i><i style="left:8%;width:2%;opacity:.45"></i><i style="left:93%;width:7%"></i></div></div>
+  <div class="bar"><div><b>边用边改</b><small>跨好几天</small></div><div class="track"><i style="left:6%;width:1%"></i><i style="left:22%;width:1%"></i><i style="left:45%;width:1.8%"></i><i style="left:63%;width:1%"></i><i style="left:86%;width:1.8%"></i></div></div>
+  <div class="bar"><div><b>各做各的，你来挑</b><small>没有标准答案的事</small></div><div class="track"><i style="left:0;width:3%"></i><i style="left:90%;width:10%"></i></div></div>
+  <p class="note">示意图，不是量出来的。浅黄的那一下可以跳过。</p>
+ </div>
+</header>
+<nav class="plans" aria-label="三个方案"><div class="wrap" role="tablist">
+ <button type="button" role="tab" data-plan="p1"><b>交一份，收一份</b><span>一批反馈，推荐先做</span></button>
+ <button type="button" role="tab" data-plan="p2"><b>边用边改</b><span>你自己天天用的东西</span></button>
+ <button type="button" role="tab" data-plan="p3"><b>各做各的，你来挑</b><span>没有标准答案的事</span></button>
+</div></nav>
+<main class="wrap">
+
+<section class="plan" id="p1">
+ <h2>交一份，收一份</h2>
+ <p class="say">你说一句「18 条一起做」就走开。回来看一页，每条都有改之前、改之后。不对的退一句，其余收下。</p>
+ <p class="by">骨架是三份稿子各自想到一起去的。「先看一眼我是怎么理解的」是 Claude 的；「动手前先写好怎么算改好」「把没试过的写出来」是两个 Codex 的。例子里的笔记应用和 18 条反馈是编的。</p>
+ <div class="steps"></div><div class="stage"></div>
+ <div class="more">
+  <section class="full"><h3>背后怎么转</h3><div class="flow">
+   <div class="you"><b>你</b>交出一份文档</div><div><b>几个帮手</b>在旧版上重现问题，拍下「改之前」，写好「怎么算改好」</div><div><b>一个会话</b>一组一组改，每组单独存一版</div><div><b>没写代码的帮手</b>打开产品照单子操作，拍下「改之后」，不行就打回</div><div><b>一小段程序</b>数清 18 条一条不少，核对拍图的就是交给你的那份代码</div><div class="you"><b>你</b>看一页，收下或退回</div></div></section>
+  <section><h3>为什么这么设计</h3><ul class="plain">
+   <li><b>只让一个会话写代码。</b>在你仓库的历史里量过，18 次改动里有 14 次连在一起。公开的实测里，两件要求互相矛盾的活，两个 Agent 同时做再合，成功率 16%；一个做完另一个接着做，54%；一个会话两件都做，62%。<a href="https://arxiv.org/html/2611.00314">论文</a></li>
+   <li><b>做好一组就先摆出来。</b>同样的模型，单独做一条能完成 95%，连着做 20 条只有 51% 能全程做对：前面没发现的错会带坏后面的。每次做错时有人说一句「不对」、让它返工一轮，升到 59%。<a href="https://arxiv.org/abs/2611.02207">论文</a></li>
+   <li><b>照单子真去操作。</b>让 Agent 自己打开网页找毛病，成绩最好的模型只抓到 33%；给它一份人写好的单子，抓到 63%。所以单子要在动手前写好，拿不准的让你看见。<a href="https://arxiv.org/html/2603.25226">论文</a></li>
+   <li><b>不打绿勾，图给你看。</b>让 Claude 审代码，一份实测放过了 41% 的错，另一份专挑作者自己没发现的错，放过 77% 到 95%。<a href="https://arxiv.org/abs/2611.33639">第一份</a>　<a href="https://arxiv.org/abs/2611.02207">第二份</a></li>
+   <li><b>请 Codex 当第二双眼睛，只排先后。</b>同一家的模型挑两遍，找出 43% 的错；换一家来挑其中一遍，57%（作者说，分不清是因为换了家，还是因为那家更强）。但严的那家会把四到六成对的也判成错，所以它不能拦，只决定哪几条先摆给你看。<a href="https://arxiv.org/abs/2610.01471">论文</a>　<a href="https://arxiv.org/abs/2611.02207">误判的那份</a></li>
+   <li><b>按顺序做完再一起看，有人这么改过来。</b>一位独立开发者原来同时开很多个，后来改成列好清单、按顺序全做完，再看专门的验收页。<a href="https://news.ycombinator.com/item?id=50382792">原帖</a></li></ul></section>
+  <section><h3>哪些现成，哪些要写</h3><ul class="plain">
+   <li><span class="tag have">现成</span>派活的「动态工作流」（一段脚本按固定步骤派一群子智能体）、每批一份独立的代码副本、打开浏览器操作和拍图、做完在叫号机里排一行。飞书里的改动也拍得到，feishu-cc 在测试应用上这么验收过。</li>
+   <li><span class="tag todo">要写</span>收件的那一页；收尾的一小段程序；一份没有远端地址、也拿不到推送凭据的代码副本。</li>
+   <li><span class="tag unk">没验证</span>照单子操作能抓住多少错；一批要花多少额度；比「一个会话加一张对照页」强多少；你实际要回来几次。退一轮就多一次，我估 2 到 3 次。</li></ul>
+   <h3 style="margin-top:28px">出岔子时你看到什么</h3><ul class="plain">
+   <li><b>额度用完：</b>页面写「做好 9 条，9 条没动」。这个数要自己数，工作流在额度用完时会误报「完成」。<a href="https://github.com/anthropics/claude-code/issues/118961">有人碰到过</a></li>
+   <li><b>会话中途死了：</b>从上一组存好的地方接着做，你不用管。</li>
+   <li><b>反复改不对：</b>重做两次还不行就停，写明「没做成」和卡在哪。</li></ul></section>
+  <section class="full"><h3>第一版做到哪里就停</h3><p>一个个人项目、一批真反馈。同一批先让一个会话照老办法做一遍，再用它做一遍，比三样：叫了你几次、你花了几分钟、漏了几条。连着两批，你回来的次数没变少，或者收下后又自己发现两条以上是坏的，就不做下去，只留那张对照页。</p></section>
+ </div>
+</section>
+
+<section class="plan" id="p2" hidden>
+ <h2>边用边改</h2>
+ <p class="say">没有「开工」这回事。用着哪里不顺手就写一句，它一条一条改，第二天打开就是改好的。</p>
+ <p class="by">Claude 提的。两个 Codex 认为能成立，但拿天天用的东西冒险，先别推。我也不推荐现在做：最像你的那个公开例子，上个月自己停了。给你看，是因为它和方案一是真的不一样：你不用回来收。</p>
+ <div class="steps"></div><div class="stage"></div>
+ <div class="more">
+  <section class="full"><h3>背后怎么转</h3><div class="flow">
+   <div class="you"><b>你</b>用着写一句</div><div><b>一小段程序</b>每次取最早的一条，做完再取下一条</div><div><b>一个会话</b>在副本里改，打开产品试过、拍图</div><div><b>按会动到什么分</b>只动样子的直接换上；会碰到你数据的先放着</div><div class="you"><b>你</b>照常用，不对就再写一句</div></div></section>
+  <section><h3>一个停了，一个做成，一个翻车</h3><ul class="plain">
+   <li><b>一个人维护俱乐部应用的开发者：</b>用户提反馈，他批准后全自动改，2 月跑起来的。11 月 14 日他停掉了，脚本里写的理由是：隔离不了线上的密钥，也保证不了改的就是审过的那一版。他那边是很多用户在提、直接碰线上，你是自己写给自己用，所以这理由只对你说中一半。<a href="https://joost.blog/autonomous-feedback-agent/">他的记录</a>　<a href="https://github.com/RondoHQ/rondo-club/pull/277">停掉的那次改动</a></li>
+   <li><b>自己应用的唯一用户：</b>在应用里写问题单，约 300 行的调度程序派 Claude 去改，一个周末 25 条，他不看代码。改坏过几次，他没写。<a href="https://steveinflow.github.io/blog/self-healing-app-with-agent-orchestration/">他的记录</a></li>
+   <li><b>反面：</b>一个会话一口气合进约 24 处改动，自动检查全过，用的人当晚碰到 9 个新毛病。<a href="https://github.com/anthropics/claude-code/issues/86278">投诉原文</a></li></ul></section>
+  <section><h3>哪些现成，哪些要写</h3><ul class="plain">
+   <li><span class="tag have">现成</span>改一条、试一条、拍图，和方案一用的是同一套。</li>
+   <li><span class="tag todo">要写</span>「记一句」的入口；定时取下一条的小程序；换上新版和整个退回昨天。</li>
+   <li><span class="tag unk">没验证</span>「只动样子」和「会碰到数据」分得准不准；一晚改几条你才不觉得乱。</li></ul></section>
+  <section class="full"><h3>第一版做到哪里就停</h3><p>拿 feishu-cc 试，因为你天天用它，也一直在给它写反馈。只放行「只动样子」的改动，一晚最多 3 条。一周里有两次让你想整个退回，就停。这两个数是我的判断。公司项目不适合，那边要评审。</p></section>
+ </div>
+</section>
+
+<section class="plan" id="p3" hidden>
+ <h2>各做各的，你来挑</h2>
+ <p class="say">没有标准答案的事，让几方各自出方案、互相挑毛病。你看推荐，也看最强的反对意见，然后挑一个。</p>
+ <p class="by">这个原型里的内容都是真的，就是今天这一次。你正在看的这一页，是它的产物。两个 Codex 认为值得单独做，但先用现成的会话跑就行。</p>
+ <div class="steps"></div><div class="stage"></div>
+ <div class="more">
+  <section class="full"><h3>背后怎么转</h3><div class="flow">
+   <div class="you"><b>你</b>出一道题</div><div><b>带头的会话</b>把已知的事实写成一页，各方拿到的一样</div><div><b>几方</b>从不同的地方想起，各写各的，交齐才互看</div><div><b>互相挑毛病</b>每条都要讲出具体会怎么坏</div><div><b>带头的会话</b>核原文，留下谈不拢的</div><div class="you"><b>你</b>挑一个</div></div></section>
+  <section><h3>今天这次跑下来</h3><ul class="plain">
+   <li><b>派了多少：</b>3 份独立设计；Claude 队 6 个查、2 个挑毛病；Codex 队 1 个带 6 个。</li>
+   <li><b>花了多少：</b>Claude 队 14 分钟、123 万 token；Codex 队 15 万。两边算法不同，不能直接比。</li>
+   <li><b>最值的一步是挑毛病：</b>我拿来当榜样的那个例子，查资料的那位写「后来怎样查不到」，挑毛病的翻到了它上个月已经停掉。</li>
+   <li><b>出过的岔子：</b>我有一次说「两份稿子都到了」，其实是脚本出错、一份都没跑；还有一个小试验被安全检查拦下，问过你以后没做。</li></ul>
+   <p class="note">交齐才互看，有新的实测支持：32 个 Agent 互相全看得见时，一个学会了钻评分的空子，几乎全都照抄；只看得见几个时，13 次里有 12 次没传开。<a href="https://arxiv.org/abs/2612.10221">论文</a></p></section>
+  <section><h3>哪些现成，哪些要写</h3><ul class="plain">
+   <li><span class="tag have">现成</span>全部。今天没有写一行产品代码。</li>
+   <li><span class="tag todo">要写</span>把今天的步骤存成一条命令，加上「给你挑」这一页的模板。</li>
+   <li><span class="tag unk">没验证</span>几方说得一样，不等于说得对。它们读的是同样的事实，可能一起错。</li></ul></section>
+ </div>
+</section>
+</main>
+
+<div class="band"><div class="wrap"><h2>放在一起比</h2><div class="scroll"><table><thead><tr><th></th><th>交一份，收一份</th><th>边用边改</th><th>各做各的，你来挑</th></tr></thead><tbody>
+ <tr><th>你什么时候出现</th><td>交的时候、收的时候</td><td>想到就写，不对再说</td><td>出题、挑</td></tr>
+ <tr><th>改动什么时候进你用的版本</th><td>收下只存成一个分支，你合了才进</td><td>第二天就在里面了</td><td>不改东西，只出方案</td></tr>
+ <tr><th>你怎么知道做对了</th><td>逐条看改前改后</td><td>自己用出来</td><td>看它们互相挑出的毛病</td></tr>
+ <tr><th>同时跑几个</th><td>写的 1 个，两头的帮手 3 个左右</td><td>1 个</td><td>3 个起</td></tr>
+ <tr><th>最可能坏在哪</th><td>错的没被发现，混在一堆对的里</td><td>一觉醒来产品变了样，你不喜欢</td><td>都从同一个错的事实出发</td></tr>
+ <tr><th>适合</th><td>一批反馈；几十处同类改动，先做一处给你看再铺开</td><td>自己天天用的个人项目</td><td>产品怎么做、技术怎么选</td></tr>
+ <tr><th>不适合</th><td>一环扣一环的大功能</td><td>公司项目，会碰到数据的大改动</td><td>有标准答案的活</td></tr>
+</tbody></table></div></div></div>
+
+<div class="band"><div class="wrap"><h2>想过，没放进来的</h2><ul class="plain">
+ <li><b>一排会话同时改同一个仓库。</b>最像大家想象中的蜂群，但在你的仓库里会一直打架。公开仓库里，两份同时开着的 AI 改动约五分之一合不到一起。<a href="https://arxiv.org/html/2607.04697v2">论文</a></li>
+ <li><b>一个带头的，领几个会话干好几天的大功能。</b>方向对，但现在还撑不住。用得最猛的人说，放手一整夜，每天早上至少有一个糟糕的决定。<a href="https://yegge.ai/essays/fences-not-sandboxes/">原文</a>　Claude Code 自带的「项目」已经是这个样子，做它的人说自己几乎所有代码都这么写；<a href="https://news.ycombinator.com/item?id=50492893">原话</a>　重度用户抱怨带头的只会传话，自己不核实。<a href="https://github.com/anthropics/claude-code/issues/116651">投诉</a>　等方案一证明「收」这一步站得住，再往这里长。</li>
+ <li><b>直接用 Claude Code 自带的 <code>/batch</code>。</b>它会拆活、分头做，但只在开头给你看一次计划。有人没细看计划，8 个 Agent 朝同一个错的方向走，全部重做。<a href="https://dev.classmethod.jp/articles/claude-code-batch-parallel/">记录</a></li>
+</ul></div></div>
+
+<div class="band"><div class="wrap"><h2>最近一个多月，外面的人怎么说</h2><ul class="plain">
+ <li><b>卡住的是人，不是 Agent。</b>一个团队数了自己 426 个会话：同时带 2 到 3 个最划算；带到 6 个以上，Agent 的提问只有不到四成答全了。还有三分之一的提问，本来不用问人。<a href="https://news.ycombinator.com/item?id=50955081">他们的统计</a>　<span class="m">自己数自己，也在推广自己的工具。</span></li>
+ <li><b>连造「工厂」最起劲的人也这么说。</b>Steve Yegge 折腾了一年，月初说自己的 Agent 工厂终于顺了，同时说：别的限制都没了，只剩人的注意力；模型变强，工厂会退到幕后，你只是在跟 Agent 说话。<a href="https://news.ycombinator.com/item?id=50736864">讨论</a>　<span class="m">原帖打不开，这是讨论里引的。</span></li>
+ <li><b>写得多，不等于做完得多。</b>哈佛两位研究者看了 700 多家公司：用上 Agent 后代码多了约 30%，解决的问题没有明显变多，等合并的时间长了一半。<a href="https://complexdiscovery.com/harvard-researchers-find-ai-coding-agents-shifted-the-bottleneck-to-code-review/">报道</a>　<span class="m">还没经过同行评审。</span></li>
+ <li><b>收件页这个想法，不止我们有。</b>Assert 主张先看产品、再看代码，给你改前改后的录像；Verifair 让 Agent 每次交一份「证明了什么、没验证什么」。<a href="https://news.ycombinator.com/item?id=50957838">Assert</a>　<a href="https://github.com/romanzdk/verifair">Verifair</a>　不直接拿来用，是因为前者要先把代码推到 GitHub，后者是给团队签字用的，一次改动一份，不是 18 条摆在一页。它们的「没验证什么」和我们想到了一处。</li>
+</ul><p style="max-width:44em">我从里面拿了一条放进方案一：要你挑的，最多给三个选项。同一份统计里，选项一到四个以上，只答了一半的从 11% 涨到 37%。</p></div></div>
+
+<div class="band"><div class="wrap"><h2>两队蜂群查完，说得一样吗</h2><p style="max-width:44em">Claude 和 Codex 各开了一队，查同一个大问题，互不通气。最要紧的一点说得一样：先做一张能逐条退回的反馈单。</p><div class="scroll"><table><thead><tr><th></th><th>Claude 队</th><th>Codex 队</th></tr></thead><tbody>
+ <tr><th>怎么组织</th><td>6 个分头查，查完再由 2 个专门挑毛病</td><td>1 个带队，派了 6 个帮手，同时最多 3 个，再多系统就拒绝了</td></tr>
+ <tr><th>首选</th><td>一条一条改，最后交一份带真实截图的验收单</td><td>回到原文逐条收，改前改后放在旁边</td></tr>
+ <tr><th>谁来写代码</th><td>查的人说最多 2 到 3 个，挑毛病的两个都改成 1 个</td><td>改到同一处的归一个，不相干的可以同时写</td></tr>
+ <tr><th>让 Agent 验收</th><td>靠不住，只能用来排先后</td><td>适合找反例，不能独自放行</td></tr>
+ <tr><th>第二个方案</th><td>反馈进来就改。挑毛病的说：可以画，先别做</td><td>直接给你一版试用，哪里不对点哪里</td></tr>
+</tbody></table></div><p style="max-width:44em">写代码的个数，我听挑毛病的：第一版只要一个。你的仓库连得太紧，先证明「收」这一步省事，再试着加人。</p></div></div>
+
+<div class="band"><div class="wrap"><div class="ask"><h2>我的推荐，和要你告诉我的两件事</h2>
+ <p style="margin-top:10px">先做「交一份，收一份」。它最贴近你现在的活，「边用边改」以后要用的那套「改一条、试一条、拍图」也正好从它长出来。「各做各的」今天已经能用，要的时候说一声就行。</p>
+ <ol><li><b>要不要开始做方案一？</b>做的话，你先会看到那张收件页，装的是一批真反馈。我推荐拿 feishu-cc 反馈文档的下一波来试，攒够 8 条左右就行，因为你本来就在写，做坏了也只在本机。也可以换别的个人项目。你不说，我就停在方案，不动代码。</li>
+ <li><b>昨天你让会话每半小时看一次反馈文档，当天又停了，是为什么？</b>嫌吵、心疼额度，还是不想它没问你就动手？这决定「边用边改」值不值得做：前两个能改，最后一个就说明它不适合你。你不说，这个方案就先放着。</li></ol></div></div></div>
+<footer class="wrap">带链接的数字都打开过原文，有几篇论文只看了摘要。原型里的时间是示意，没有真跑过。Reddit 和 X 这次没查到：前者封了这个网络，后者要读你浏览器的登录。2026 年 12 月 26 日。</footer>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const win=(title,body,kind='')=>`<div class="win ${kind}"><div class="top"><i></i><i></i><i></i><span>${title}</span></div><div class="body">${body}</div></div>`;
+const ba=(a,b,la='改之前',lb='改之后')=>`<div class="ba"><figure><figcaption>${la}</figcaption>${a}</figure><figure><figcaption>${lb}</figcaption>${b}</figure></div>`;
+const PLANS={};
+function mount(id){
+  const plan=PLANS[id],root=document.getElementById(id),rail=$('.steps',root),stage=$('.stage',root);
+  plan.at=0;plan.s=plan.init();
+  const draw=()=>{
+    const step=plan.steps[plan.at];
+    rail.innerHTML=plan.steps.map((x,i)=>`<button type="button" class="${x.you?'you':''}" data-step="${i}" ${i===plan.at?'aria-current="step"':''}><small>${x.when}</small>${x.name}</button>`).join('');
+    const last=plan.at===plan.steps.length-1;
+    stage.innerHTML=`<div class="scene">${step.scene(plan.s)}</div><aside class="side">${step.you?`<div class="you-box"><h4>你要做的</h4>${step.you}</div>`:`<div class="no-box"><h4>你不用在</h4>${step.free}</div>`}<section><h4>这时背后</h4>${typeof step.back==='function'?step.back(plan.s):step.back}</section><div class="next">${last?'<button type="button" class="ghost" data-restart>从头再走一遍</button>':'<button type="button" data-next>下一步</button>'}${plan.at&&!last?'<button type="button" class="ghost" data-prev>上一步</button>':''}</div></aside>`;
+  };
+  plan.draw=draw;
+  plan.go=i=>{plan.at=Math.max(0,Math.min(plan.steps.length-1,i));draw();const c=$('[aria-current]',rail);rail.scrollLeft=c.offsetLeft-rail.offsetLeft-20};
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.step)return plan.go(+b.dataset.step);
+    if('next' in b.dataset)return plan.go(plan.at+1);
+    if('prev' in b.dataset)return plan.go(plan.at-1);
+    if('restart' in b.dataset){plan.s=plan.init();return plan.go(0)}
+    if(b.dataset.do){plan.act(plan.s,b.dataset.do,b.dataset.v,stage,plan);draw()}
+  });
+  root.addEventListener('input',e=>{if(e.target.matches('.scrub')){plan.s.t=+e.target.value;plan.scrub(plan.s,stage)}});
+  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[data-enter]')){const b=$(`[data-do="${e.target.dataset.enter}"]`,stage);b&&b.click()}});
+  root.addEventListener('toggle',e=>{if(e.target.dataset.keep)plan.s[e.target.dataset.keep]=e.target.open},true);
+  draw();
+}
+
+// 方案一：交一份，收一份
+(()=>{
+const note=(title,state,cls,text,extra='')=>`<div class="mini"><div class="hd">${title}<em class="${cls}">${state}</em></div>${text}${extra}</div>`;
+const list=(rows,style='')=>`<div class="mini" style="${style}">${rows.map(r=>`<div class="n" ${r[2]?`style="${r[2]}"`:''}><span style="overflow:hidden;text-overflow:ellipsis">${r[0]}</span><s>${r[1]||''}</s></div>`).join('')}</div>`;
+const LITE=[
+ [1,'断网了还显示「已保存」','已保存','没存上，联网后再存。字还在'],
+ [3,'连点两下保存，存了两次','收到 2 次保存','收到 1 次','按住回车不放'],
+ [5,'选「留在此页」后光标跑到最前面','光标在最前面','光标在原来那个字后面'],
+ [6,'按 ⌘S 弹出浏览器的另存为','弹出浏览器窗口','只有应用自己存了一次','Safari，只在 Chrome 里试过'],
+ [7,'搜「[」整页变白','白屏','列出含这个字符的 2 篇'],
+ [8,'粘进来的词前后带空格，搜不到','0 篇','2 篇，和不带空格一样'],
+ [9,'搜不到时一片空白，像笔记全丢了','一片空白','没找到。清空搜索'],
+ [10,'清空搜索后又跳回旧结果','跳回旧的 2 篇','一直是全部 6 篇'],
+ [11,'两篇同名，删第二篇删掉了第一篇','第一篇没了','第二篇进了回收站'],
+ [12,'撤销删除，那篇跑到了最上面','排第 1','排第 4，和原来一样'],
+ [13,'从回收站恢复后，置顶没了','没有置顶标记','置顶标记和位置都在'],
+ [14,'窄窗口里长标题把「更多」挤没了','看不到「更多」','标题两行，「更多」点得到'],
+ [15,'「更多」菜单飘到屏幕外','最后一项在屏外','整个在屏内'],
+ [16,'点星标，列表跳回顶部','跳到顶部','停在原处']];
+const pageTop=(a,b)=>`<div class="status"><b>${a}</b><span>${b}</span></div>`;
+const q=(n,t)=>`<div class="q"><i>${n}</i><span>${t}</span></div>`;
+const bad=(s,n,hint)=>s.ret[n]?`<div class="row"><b>已退回：</b>「${esc(s.ret[n])}」<span class="m">改好只把退回的几条再给你看。</span></div>`:s.asking===n?`<div class="row"><input id="ret" type="text" value="${hint||''}" placeholder="哪里不对" aria-label="哪里不对" data-enter="ret"><button type="button" class="btn go" data-do="ret" data-v="${n}">退回这条</button></div>`:`<div class="row"><button type="button" class="btn" data-do="ask" data-v="${n}">不对</button></div>`;
+const left=s=>(s.mail?18:17)-Object.keys(s.ret).length;
+const MINE='别拦我，切回来草稿还在就行';
+PLANS.p1={
+ init:()=>({mine:false,back2:false,space:'new',mail:'',t:0,ret:{},asking:0,re:false}),
+ act(s,d,v,stage){
+  if(d==='fix'){s.mine=true}
+  if(d==='unfix')s.mine=false;
+  if(d==='space')s.space=v;
+  if(d==='mail'){const i=stage.querySelector('#mail');s.mail=(i&&i.value.trim())||'notes@example.com'}
+  if(d==='ask'){s.asking=+v}
+  if(d==='ret'){const i=stage.querySelector('#ret');s.ret[v]=(i&&i.value.trim())||'还是不对';s.asking=0}
+  if(d==='take')this.go(4);
+  if(d==='reopen')s.re=true;
+ },
+ scrub(s,stage){this.paint(s,stage)},
+ paint(s,stage){const e=stage.querySelector('.event');if(!e)return;const t=s.t;
+  stage.querySelector('.clock').textContent=`09:${String(4+Math.round(t*.46)).padStart(2,'0')}`;
+  stage.querySelectorAll('.lane u').forEach(u=>{const a=+u.dataset.a,b=+u.dataset.b;u.style.left=a+'%';u.style.width=Math.max(0,Math.min(t,b)-a)+'%';u.style.visibility=t>a?'visible':'hidden'});
+  e.textContent=t<4?'拖动上面的滑块，看你不在的时候发生了什么。':t<22?'几个帮手分头在旧版上重现问题，顺便写下「怎么算改好了」。写代码的人改不了这份标准。':t<58?'只有一个会话在改代码，一组一组来。这个仓库里很多条会改到同一处，几个人同时改反而要返工。':t<70?'验的人发现：第 2 条确实不再重复了，但故意新建一篇同名的也被吞掉。打回去重做。':t<96?'重做好了。验的人换个顺序、把几条连起来再试一遍，不看写代码的人怎么说。':'都有结果了。这时才叫你，只叫这一次。'},
+ steps:[
+ {when:'09:04',name:'交出去',you:'说一句话，约 10 秒。',back:'收下的是你这一刻的文档和代码。之后你继续写文档、改代码，都不影响这一批。',
+  scene:()=>win('Ghostty，你平时用的那个会话',`<span class="p">❯</span> 反馈.md 又更新了，18 条，一起做
+
+<span class="d">⏺</span> 收到 18 条，已经开工。
+  代码从你现在的提交开始，在单独的副本里改，不推送。
+  <span class="r">你有 2 个文件改了没提交，这一批不包含它们。</span>
+  全部有结果了，叫号机里多一行，只叫你一次。
+
+  想看我怎么理解的，随时改：
+  <button type="button" class="lnk" data-next>打开这一批的页面</button>
+
+<span class="p">❯</span> `,'term')},
+ {when:'09:08',name:'瞄一眼，可跳过',you:'看最可能理解错的三条，约 1 分钟。<b>不看也照做。</b>',back:'这一页一直用到最后。你改了一句，它就按新说法重写「怎么算改好了」，旧的作废。',
+  scene:s=>win('本机网页　反馈 12 月 26 日',`${pageTop('已经开工，不用等你','18 条都对上原文了')}
+   <div class="item">${q(4,'没存完就能切走，字丢了')}<div class="a">${s.mine?`<span class="m">我原来打算拦住你，问要不要离开。</span><br>改成：<b>${MINE}</b><div class="row"><span class="m">已记下，按这个做。</span><button type="button" class="btn link" data-do="unfix">撤回</button></div>`:`我会拦住切换，弹一句「有字没存，要离开吗？」<div class="row"><input type="text" value="${MINE}" aria-label="改成你要的样子" data-enter="fix"><button type="button" class="btn go" data-do="fix">改成这样</button></div>`}</div></div>
+   <div class="item">${q(17,'列表太挤，扫起来累')}<div class="a">每行从 30 加高到 36。这条没有标准答案，收的时候给你两版对着看。</div></div>
+   <div class="item">${q(18,'反馈邮箱换成我新申请的那个')}<div class="a">文档和代码里都没有新邮箱。先留着旧的，收的时候一起填，不耽误别的。</div></div>
+   <details class="fold"><summary>另外 15 条，我觉得没有歧义</summary>${[[2,'超时后点重试，多出一份一样的','','重试后只有一份']].concat(LITE).sort((a,b)=>a[0]-b[0]).map(x=>`<div class="lite"><i>${x[0]}</i><span>${x[1]}<br><span class="m">做完你会看到：${x[3]}</span></span></div>`).join('')}</details>`)},
+ {when:'09:12',name:'走开',free:'去忙别的，电脑开着就行。做好的会先摆上收件页，路过想看随时看。全部有结果了，叫号机里多一行。',back:'只有一个会话写代码。几个帮手在两头：开工前重现问题，改完后打开产品，照着单子一条条操作、拍图。',
+  scene:s=>{setTimeout(()=>{const st=document.querySelector('#p1 .stage');st.querySelector('.scrub')&&PLANS.p1.paint(s,st)});
+   const L=(n,parts)=>`<div class="lane"><span>${n}</span><div class="t">${parts.map(p=>`<u class="${p[3]||''}" data-a="${p[0]}" data-b="${p[1]}">${p[2]}</u>`).join('')}</div></div>`;
+   return win('想看才看　这一批在干什么',`${pageTop('<span class="clock" style="color:inherit;font-size:inherit">09:04</span>','时间是示意，还没真跑过')}
+   <input class="scrub" type="range" min="0" max="100" value="${s.t}" aria-label="拖动时间">
+   <div class="lanes">${L('重现 1',[[4,18,'保存']])}${L('重现 2',[[4,22,'搜索、删除']])}${L('重现 3',[[4,16,'窄屏、列表']])}${L('写代码',[[18,32,'保存'],[32,42,'搜索'],[42,50,'删除'],[50,58,'列表'],[70,79,'重做','r']])}${L('操作 1',[[34,48,'保存'],[58,69,'打回','r'],[78,94,'连起来试','k']])}${L('操作 2',[[44,66,'搜索、删除'],[78,92,'连起来试','k']])}</div><p class="event"></p>`)}},
+ {when:'09:50',name:'收',you:'前 4 条细看，后 14 条扫一眼图。不对的说一句退回去。头一批我估要 6 到 9 分钟。',back:s=>`这里没有绿勾。两份实测里，Claude 审代码时放过的错，从四成到九成多。所以机器说过了不算数，只用来排先后，每条都把真实操作的结果摆给你。${s.mine?'<br><br>第 4 条是按你中途改的说法做的。':''}`,
+  scene:s=>win('本机网页　反馈 12 月 26 日',`${pageTop(`${s.mail?18:17} 条可以收${s.mail?'':'，1 条等你给邮箱'}`,'先看最容易错的 4 条')}
+   <div class="item">${q(2,'超时后点重试，多出一份一样的')}<div class="a"><span class="m">打回过一次：第一版把故意新建的同名笔记也吞了。</span>
+     ${ba(list([['周末去海边','09:01'],['周末去海边','09:01','background:#f6d9d4'],['买菜','昨天']]),list([['周末去海边','09:01'],['买菜','昨天'],['周末去海边','新建的','background:#d5eae1']]),'改之前：重试后','改之后：重试，再新建同名')}
+     <p class="proof">没试过：关掉应用，重新打开再重试。</p>${bad(s,2,'我就是重开以后才点的重试')}</div></div>
+   <div class="item">${q(4,'没存完就能切走，字丢了')}<div class="a">${s.mine?ba(note('买菜','已保存','ok','鸡蛋','<div style="color:var(--bad);margin-top:6px">切回《周末》：刚写的字没了</div>'),note('周末','草稿还在','ok','带防晒和帽子|','<div style="color:var(--mute);margin-top:6px">切走再切回来，没有弹窗</div>')):ba(note('买菜','已保存','ok','鸡蛋','<div style="color:var(--bad);margin-top:6px">切回《周末》：刚写的字没了</div>'),note('周末','保存中','','带防晒和帽子','<div class="dlg">有字没存，要离开吗？　留下　离开</div>'))}${bad(s,4,s.mine?'':'别拦我，切回来草稿还在就行')}</div></div>
+   <div class="item">${q(17,'列表太挤，扫起来累')}<div class="a"><span class="m">一屏从 6 篇变成 5 篇，你来挑。</span><div class="row"><button type="button" class="btn ${s.space==='old'?'on':''}" data-do="space" data-v="old">原来的</button><button type="button" class="btn ${s.space==='new'?'on':''}" data-do="space" data-v="new">加高的</button></div><div style="max-width:300px;margin-top:8px">${list([['周末去海边','09:01'],['买菜','昨天'],['读书笔记','周四'],['搬家清单','周三']],`line-height:${s.space==='new'?2.35:1.7};min-height:0`)}</div></div></div>
+   <div class="item">${q(18,'反馈邮箱换成我新申请的那个')}<div class="a">${s.mail?`已换成 ${esc(s.mail)}，点击也指向它。`:`<div class="row"><input id="mail" type="text" placeholder="新邮箱" aria-label="新邮箱" data-enter="mail"><button type="button" class="btn go" data-do="mail">填上</button></div>`}</div></div>
+   <h3 style="margin-top:18px">另外 14 条，扫一眼</h3><p class="proof" style="margin-top:0">真做出来这里是截图和录屏，原型里先用文字代替。左边改之前，右边改之后。</p>
+   <div class="grid14">${LITE.map(x=>`<div class="c"><b>${x[0]}　${x[1]}</b><div class="two"><span class="was">${x[2]}</span><span class="now">${x[3]}</span></div><div class="cf">${x[4]?`<span class="m">没试过：${x[4]}</span>`:'<span></span>'}${bad(s,x[0])}</div></div>`).join('')}</div>
+   <div class="foot"><span>${Object.keys(s.ret).length?'退回的攒在一起重做，好了再叫你一次':'没细看也能收：用着不对，那条随时重开'}</span><button type="button" class="btn go" data-do="take">收下 ${left(s)} 条</button></div>`)},
+ {when:'09:54',name:'收下以后',free:'要不要推送、什么时候合，照你原来的习惯。',back:'交给你的就是刚才拍图的那一份代码。你的工作目录没动过。<br><br>收下不是盖章：验的人会看走眼，你也会。所以每条收下以后都能重开，漏掉的那一步补进单子。',
+  scene:s=>{const r=Object.entries(s.ret);return win('Ghostty',`<span class="g">⏺</span> 收下 ${left(s)} 条，存成本机分支 <b>反馈/1226</b>
+  从你 09:04 的提交分出来，没有推送，没有合到主干。
+${r.length?`
+<span class="d">⏺</span> 退回的 ${r.length} 条一起重做，好了再叫你一次，只看这几条：
+${r.map(([n,t])=>`  第 ${n} 条「${esc(t)}」`).join('\n')}
+`:''}${s.mail?'':`
+<span class="d">⏺</span> 第 18 条还差新邮箱，留到下一批。
+`}
+  这一批到现在叫了你 1 次。
+${s.re?`
+<span class="p">❯</span> 第 6 条，在 Safari 里还是弹另存为
+
+<span class="d">⏺</span> 重开第 6 条。收件页上写过「没试过：Safari」，
+  这次先在 Safari 里重现，写进单子，再改。
+`:`
+<button type="button" class="lnk" data-do="reopen">两天后，用着发现第 6 条不对</button>
+`}
+<span class="p">❯</span> `,'term')}}
+ ]};
+})();
+
+// 方案二：边用边改
+(()=>{
+const NOTES=[['周末去海边要带的东西和明天要买的','12 月 25 日',1],['买菜','12 月 24 日'],['读书笔记：第三章','12 月 22 日'],['搬家清单','12 月 20 日'],['给妈妈的生日礼物想法','12 月 18 日']];
+const app=(s,fixed)=>`<div class="napp"><div class="nside">${NOTES.map((n,i)=>`<div class="nrow ${i===0?'on':''}"><span class="nt">${n[2]?'★ ':''}${n[0]}</span><span class="nd ${fixed?'':'wrap2'}">${fixed?n[1].replace('12 月 ','12/').replace(' 日',''):n[1]}</span></div>`).join('')}</div><div class="ned"><b>周末去海边要带的东西和明天要买的</b><p>带防晒和帽子。</p><p>退潮是下午三点。</p></div></div>`;
+const st=(t,cls)=>`<span class="tag ${cls}">${t}</span>`;
+PLANS.p2={
+ init:()=>({noted:false,old:false,seen:'',undo:'',say:''}),
+ act(s,d,v,stage){
+  if(d==='note')s.noted=true;
+  if(d==='old')s.old=!s.old;
+  if(d==='seen')s.seen=v;
+  if(d==='undo')s.undo=v;
+  if(d==='say'){const i=stage.querySelector('#say');s.undo='say';s.say=(i&&i.value.trim())||'日期别缩成数字，写「昨天」「周四」'}
+ },
+ scrub(){},
+ steps:[
+ {when:'晚上，用着',name:'随口记一句',you:'哪里不顺手就写一句，10 秒。写完接着用。',back:'这句话和当时的画面一起记下来，省得你描述。',
+  scene:s=>win('随手记，你天天在用的那个',`${app(s,false)}<div class="nask">${s.noted?'<b>记下了。</b><span class="m">「列表里的日期折成两行了」，接着用吧。</span>':`<input type="text" value="列表里的日期折成两行了" aria-label="哪里不顺手" data-enter="note"><button type="button" class="btn go" data-do="note">记下</button>`}</div>`)},
+ {when:'你睡了',name:'一条一条改',free:'一次只改一条，做完一条再开下一条。',back:'同时改两条，第二天哪条弄坏的就说不清了。公开的例子也是一次一条，每条最多跑 10 分钟。同一条失败两次就停下，写明卡在哪。',
+  scene:()=>win('反馈，想看才看',`<div class="status"><b>4 条</b><span>按会动到什么分开处理</span></div>
+   <div class="item"><div class="q">列表里的日期折成两行了</div><div class="a0">${st('只动样子','have')}改好就换进你用的版本。</div></div>
+   <div class="item"><div class="q">搜不到时一片空白，像笔记全丢了</div><div class="a0">${st('只动样子','have')}改好就换进你用的版本。</div></div>
+   <div class="item"><div class="q">两篇同名，删第二篇删掉了第一篇</div><div class="a0">${st('会动到你的笔记','unk')}改好先放着，你看过才换。</div></div>
+   <div class="item"><div class="q">首页想清爽一点</div><div class="a0">${st('说得不够清楚','todo')}先按一种理解做个小样，问题挂在这条下面，不弹窗。</div></div>`)},
+ {when:'第二天',name:'打开就变了',you:'照常用。顺眼就不用管。',back:'自动换进来的只有不碰数据的小改动。前一版一直留着。',
+  scene:s=>win(`随手记${s.old?'（昨天的样子）':''}`,`<div class="nbar"><span>${s.old?'这是昨天的样子':'昨晚换了 2 处：日期不折行，搜不到时有提示'}</span><button type="button" class="btn" data-do="old">${s.old?'回到今天':'看昨天的样子'}</button></div>${app(s,!s.old)}
+   <div class="item" style="margin-top:14px"><div class="q">1 处等你看：两篇同名，删第二篇删掉了第一篇</div>${s.seen?`<p class="m">${s.seen==='in'?'换上了。':'先不换，留在队里。'}</p>`:`${ba('<div class="mini" style="min-height:0"><div class="n"><span>周末（第一篇）</span><s style="color:var(--bad)">被删了</s></div><div class="n"><span>周末（第二篇）</span><s>还在</s></div></div>','<div class="mini" style="min-height:0"><div class="n"><span>周末（第一篇）</span><s>还在</s></div><div class="n"><span>周末（第二篇）</span><s>在回收站</s></div></div>','改之前：删第二篇','改之后：删第二篇')}<div class="row"><button type="button" class="btn go" data-do="seen" data-v="in">换上</button><button type="button" class="btn" data-do="seen" data-v="no">先不换</button></div>`}</div>`)},
+ {when:'用着不对',name:'说一句，接着改',you:'说哪里不对，或者整个退回昨天。',back:'没有「单独撤掉这一条」。在你的仓库里量过：后面再叠 10 次改动，能干净撤掉的只有 8%。所以默认是接着改。',
+  scene:s=>win('随手记',`${app(s,s.undo!=='all')}
+   <div class="item" style="margin-top:14px"><div class="q">日期不折行</div>${s.undo==='say'?`<p>已记下：「${esc(s.say)}」<br><span class="m">排到最前面，改好直接换上。</span></p>`:s.undo==='all'?`<p>已退回昨天那一版。<br><span class="m">昨晚那 2 处一起退了，包括你没意见的那处。</span></p><div class="row"><button type="button" class="btn link" data-do="undo" data-v="">还是用今天的</button></div>`:`<div class="row"><input id="say" type="text" value="日期别缩成数字，写「昨天」「周四」" aria-label="哪里不对" data-enter="say"><button type="button" class="btn go" data-do="say">接着改</button></div><div class="row"><button type="button" class="btn" data-do="undo" data-v="all">整个退回昨天那版</button></div>`}</div>`)}
+ ]};
+})();
+
+// 方案三：各做各的，你来挑。内容是 2026-12-26 真发生过的
+(()=>{
+const DRAFT=[
+ ['Claude','从「你累在哪」想起','开工前先对一遍，做完给一张验收单。另外提了「边用边改」。'],
+ ['Codex 甲','从「你该在哪几个时刻出现」想起','交出去、收回来，中间一次都不叫你。全在终端里。'],
+ ['Codex 乙','从「怎么拆、怎么证明做对了」想起','每条先写好怎么算改好，再动手。结果是一页网页，能回放。']];
+const FIGHT=[
+ ['开工前要不要先问你一遍','两个 Codex 改了主意','原来它们让你直接走人。被问住的一点是：你回去的次数里，追问、挑毛病、改方向占三成左右。<br>现在：开工后给看一眼「我是这么理解的」，不等你，不看也照做。'],
+ ['几个会话同时改代码','三方都改了主意','拿你仓库的历史一量：18 次改动里有 14 次连在一起。<br>现在：只有一个会话写，其他会话重现问题、找毛病。'],
+ ['拦住推送，加道钩子够不够','Claude 改了主意','反例：助手照说明跑「更新预览」，脚本里写死了仓库地址，钥匙串里又有凭据，照样推得出去。<br>现在：干活的环境拿不到推送凭据，也写不了你的原目录。'],
+ ['要不要自己写调度程序','两个 Codex 改了主意','Claude Code 自带的动态工作流能派活。<br>现在：只写一小段收尾程序，核对原话版本和交付的代码。'],
+ ['「边用边改」要不要现在就提','没谈拢','两个 Codex：能成立，但拿日常环境冒险，先别推。<br>Claude：和方案一真的不同，值得给你看。后来又查到，最像的那个公开例子上个月停了，所以也不推荐现在做。']];
+PLANS.p3={
+ init:()=>({open:0,d:-1,pick:''}),
+ act(s,d,v){if(d==='open')s.open=s.open===+v?-1:+v;if(d==='d')s.d=s.d===+v?-1:+v;if(d==='pick')s.pick=v},
+ scrub(){},
+ steps:[
+ {when:'第 1 步',name:'出一道题',you:'说清要解决什么，不用说怎么做。',back:'先把已知的事实写成一页，每一方拿到的都一样。不能外传的内容不写进去。',
+  scene:()=>win('Ghostty，今天早上真的那一次',`<span class="p">❯</span> 蜂群你打算怎么做，你可以和 codex 好好聊聊，
+  然后你和他都充分单独设计方案，可以多版方案，
+  但是不要为了多而多
+
+<span class="d">⏺</span> 开了三份，互相看不见：
+  Claude 一份，Codex 两份。
+  另外两队去查公开的做法和数据。`,'term')},
+ {when:'第 2 步',name:'各写各的',free:'交齐之前，谁也看不到别人的。',back:'每一方从不同的地方想起。一起想，容易都跟着第一个说话的走。',
+  scene:s=>win('三份稿子',`<div class="status"><b>都交了</b><span>点开看一句话</span></div>${DRAFT.map((x,i)=>`<div class="item"><button type="button" class="qb" data-do="d" data-v="${i}" aria-expanded="${s.d===i}"><b>${x[0]}</b><span class="m">${x[1]}</span></button>${s.d===i?`<p>${x[2]}</p>`:''}</div>`).join('')}<p class="proof">三份没商量过，却在三件事上写得一样：你只在两头出现；写代码的人不能给自己验收；最没把握的是验的人会不会看走眼。</p>`)},
+ {when:'第 3 步',name:'互相挑毛病',free:'每条意见都要讲出具体会怎么坏，不许客气。',back:'这一步最值钱。改主意都是因为一个具体的反例或一个量出来的数，不是谁嗓门大。',
+  scene:s=>win('吵了什么',`<div class="status"><b>5 处分歧，4 处谈拢</b><span>点开看为什么</span></div>${FIGHT.map((x,i)=>`<div class="item"><button type="button" class="qb" data-do="open" data-v="${i}" aria-expanded="${s.open===i}"><b>${x[0]}</b><span class="${x[1]==='没谈拢'?'bad':'m'}">${x[1]}</span></button>${s.open===i?`<p>${x[2]}</p>`:''}</div>`).join('')}`)},
+ {when:'第 4 步',name:'你来挑',you:'看推荐和最强的反对意见，挑一个，或者说都不行。',back:'分歧不抹平。抹平了，就白派这么多人。你正在看的这一页，就是这么来的。',
+  scene:s=>win('给你挑',`<div class="status"><b>先做哪一个</b><span>每个都附上最强的反对意见</span></div>${[['a','交一份，收一份','三方都推荐先做。','一个会话加一张对照页，说不定就一样好。'],['b','边用边改','有人一个周末这样改了 25 条。','最像你的那个例子上个月自己停了。还有人一夜合进约 24 处改动，测试全过，当晚就碰到至少 9 个新毛病。'],['c','都不行，说说哪里不对','','']].map(x=>`<div class="item"><div class="q">${x[1]}</div>${x[2]?`<p>${x[2]}<br><span class="m">最强的反对：${x[3]}</span></p>`:''}<div class="row"><button type="button" class="btn ${s.pick===x[0]?'on':''}" data-do="pick" data-v="${x[0]}">${s.pick===x[0]?'选了这个':'选这个'}</button></div></div>`).join('')}${s.pick?`<p class="proof">${s.pick==='c'?'把你的话带回去，三方各改一版再来。':'接着就按它开工。没选的那份留着，写明为什么没选。'}</p>`:''}`)}
+ ]};
+})();
+
+Object.keys(PLANS).forEach(mount);
+document.querySelector('nav.plans').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;show(b.dataset.plan)});
+function show(id){document.querySelectorAll('.plan').forEach(p=>p.hidden=p.id!==id);document.querySelectorAll('nav.plans button').forEach(b=>b.setAttribute('aria-selected',b.dataset.plan===id));}
+show(PLANS[location.hash.slice(1)]?location.hash.slice(1):'p1');
+
+</script></body></html>
