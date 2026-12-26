@@ -550,7 +550,25 @@ export interface InboundContext {
  * What the core asks an agent adapter through `agent.adapter` (spec §6.2), by `op`: about a session, to start one,
  * how to classify a slash command, or to interrupt a turn.
  */
-export type AdapterRequest = SessionRequest | LaunchRequest | ClassifyRequest | HistoryRequest | AnswerRequest
+export type AdapterRequest =
+  | SessionRequest
+  | LaunchRequest
+  | ClassifyRequest
+  | HistoryRequest
+  | AnswerRequest
+  | AskRequest
+
+/**
+ * Ask the agent's smallest model something beside the session (`ask`, spec §7.5), on the session's own account: `text`,
+ * as `system` tells it to take that. The session goes on as it is and never knows. The plugins ask through
+ * `sessions.ask`.
+ */
+export interface AskRequest {
+  readonly op: 'ask'
+  readonly sessionId: string
+  readonly system: string
+  readonly text: string
+}
 
 /**
  * Answer the slash command `text` in the chat, without the session's terminal (`answer`, spec §7.5): one that only shows
@@ -640,7 +658,7 @@ export interface ClassifyRequest {
  * `cancel`, that the turn already ended (`ended`); or, for `resume`, `spawn` and `cancel`, why it failed at once; for
  * `classify`, the command refused from Feishu, saying why in the words the notice shows, or whether it moves the
  * session; for `history`, what the transcript holds; for `answer`, what the command shows, or `true` when it is not one
- * the agent answers itself.
+ * the agent answers itself; for `ask`, what the model said.
  */
 export type AdapterAnswer =
   | true
@@ -651,6 +669,7 @@ export type AdapterAnswer =
   | { readonly movesSession: boolean }
   | { readonly history: History }
   | { readonly answer: Answer }
+  | { readonly said: string }
 
 /** What `spawn.newSession` is asked to start (spec §4.3 `spawn`): no message goes with it. */
 export interface SpawnRequest {

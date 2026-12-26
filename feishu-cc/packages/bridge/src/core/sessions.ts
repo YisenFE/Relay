@@ -104,6 +104,11 @@ export interface SessionsService {
    * command it answers itself, or cannot, the reason logged.
    */
   answer(sessionId: string, text: string): Promise<Answer | undefined>
+  /**
+   * What the smallest model of the session's agent says to `text`, taken as `system` tells it to, on the session's own
+   * account and beside the session, which goes on as it is; undefined when it said nothing, the reason logged.
+   */
+  ask(sessionId: string, system: string, text: string): Promise<string | undefined>
   get(sessionId: string): Session | undefined
   /** The sessions Feishu may be told of, by id: those not forgotten whose directory is let in (`admits`). */
   list(): readonly Session[]
@@ -250,6 +255,14 @@ export class Sessions implements SessionsService {
     if (came === true) return undefined
     if ('answer' in came) return came.answer
     this.parts.log.write('warn', 'sessions.no-answer', { session: sessionId, detail: { came } })
+    return undefined
+  }
+
+  async ask(sessionId: string, system: string, text: string): Promise<string | undefined> {
+    const { agent } = this.known(sessionId)
+    const came = await ask(this.parts, agent, { op: 'ask', sessionId, system, text })
+    if (came !== true && 'said' in came) return came.said
+    this.parts.log.write('warn', 'sessions.not-asked', { session: sessionId, detail: { came } })
     return undefined
   }
 

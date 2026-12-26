@@ -115,6 +115,19 @@ test('a process the command left in the background holding its output does not h
   })
 })
 
+test('what a run is given is on its stdin, whole; without, there is nothing to read; a command that leaves it unread is told by how it exited', async (t) => {
+  const reads = fakeClaude(t, 'cat')
+  const input = '第一行\n'.repeat(20_000)
+  const exit = await runClaude(run(reads.command, [], reads.dir, { input }))
+  assert.deepEqual(exit, { outcome: 'exited', code: 0, stdout: input, stderr: '' })
+  const without = await runClaude(run(reads.command, [], reads.dir))
+  assert.deepEqual(without, { outcome: 'exited', code: 0, stdout: '', stderr: '' })
+  const leaves = fakeClaude(t, 'exec 0<&-\necho no >&2\nexit 1')
+  const unread = await runClaude(run(leaves.command, [], leaves.dir, { input }))
+  assert.deepEqual(unread, { outcome: 'exited', code: 1, stdout: '', stderr: 'no\n' })
+  assert.equal((await runClaude(run(join(leaves.dir, 'missing'), [], leaves.dir, { input }))).outcome, 'exited')
+})
+
 test('a command that cannot be started exits with no status, saying why on stderr', async (t) => {
   const dir = scratch(t, '')
   const exit = await runClaude(run(join(dir, 'missing'), [], dir))

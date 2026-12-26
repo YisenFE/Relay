@@ -3,10 +3,11 @@
 // command, made from the account's login shell when `claude.command` is not written (spec §16.2). The tests run them
 // on fake commands and directories of their own, never on Claude Code.
 
-import { spawn } from 'node:child_process'
+import { type ChildProcessByStdio, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join } from 'node:path'
+import type { Readable, Writable } from 'node:stream'
 import type { ClaudeExit, ClaudeRun } from './plugin.ts'
 
 /** The login shell when the account names none, or cannot be read (spec §3.4). */
@@ -38,8 +39,8 @@ export function loginShell(account: () => { readonly shell: string | null } = us
 export const DRAIN_MS = 500
 
 /**
- * Runs `run.argv` in `run.cwd`, stdin /dev/null, CLAUDE_CONFIG_DIR set as `run.configDir` says, in a process group of
- * its own, the rest of its environment `env`, the bridge's own unless given. It ends with how the command exited and what it wrote; one that cannot be started exits with no status,
+ * Runs `run.argv` in `run.cwd`, `run.input` on its stdin, or /dev/null without, CLAUDE_CONFIG_DIR set as
+ * `run.configDir` says, in a process group of its own, the rest of its environment `env`, the bridge's own unless given. It ends with how the command exited and what it wrote; one that cannot be started exits with no status,
  * node's reason on its stderr. Past `run.timeoutMs` it is timed out at once, with what it wrote so far, and its whole
  * group is killed: a shell's `claude` may outlive the shell. Once the command exited it is no longer timed: it ends when
  * its output closes, or DRAIN_MS after, whatever still holds that open (a process the shell's startup files left in the
@@ -51,9 +52,11 @@ export function runClaude(run: ClaudeRun, env: NodeJS.ProcessEnv = process.env):
     const child = spawn(command, args, {
       cwd: run.cwd,
       env: environment(run.configDir, env),
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [run.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
       detached: true,
-    })
+    }) as ChildProcessByStdio<Writable | null, Readable, Readable>
+    // One that ends without reading it all breaks the pipe: how it exited says what went wrong.
+    child.stdin?.on('error', () => undefined).end(run.input)
     let stdout = ''
     let stderr = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {

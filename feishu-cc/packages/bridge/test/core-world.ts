@@ -283,8 +283,7 @@ function fakeAdapter(answers: Answers) {
           answers.classified.push(request)
           return answers.classify(request)
         }
-        if (request.op === 'history') return { history: { updates: [], lastUuid: null } }
-        if (request.op === 'answer') return ANSWERS.get(request.text) ?? true
+        if (request.op === 'history' || request.op === 'answer' || request.op === 'ask') return told(request)
         answers.asked.push(request)
         if (request.op === 'listableChanged') answers.trail.push(`told ${request.sessionId}`)
         if (request.op === 'cancel') return answers.cancel(request)
@@ -302,10 +301,17 @@ function fakeAdapter(answers: Answers) {
 }
 
 /** What the fake adapter answers without the terminal, by the command; any other it leaves to the terminal. */
-const ANSWERS: ReadonlyMap<string, AdapterAnswer> = new Map([
+const ANSWERS: ReadonlyMap<string, AdapterAnswer> = new Map<string, AdapterAnswer>([
   ['/who', { answer: { title: '谁', facts: [{ label: '名字', value: '甲' }], note: '现在' } }],
   ['/broken', { failed: 'no idea' }],
 ])
+
+/** What the fake adapter tells of a session: an empty transcript, a slash command's answer, or a model's words. */
+function told(request: Extract<AdapterRequest, { readonly op: 'history' | 'answer' | 'ask' }>): AdapterAnswer {
+  if (request.op === 'history') return { history: { updates: [], lastUuid: null } }
+  if (request.op === 'answer') return ANSWERS.get(request.text) ?? true
+  return ANSWERS.get(request.text) ?? { said: `${request.system}：${request.text}` }
+}
 
 /** A registration of `sessionId` for the fake adapter's agent. */
 export function registration(sessionId: string): Registration {

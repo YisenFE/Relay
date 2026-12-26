@@ -149,6 +149,7 @@ export const sessions = service<SessionsService>('core/sessions', {
   forget: true,
   history: true,
   answer: true,
+  ask: true,
   get: true,
   list: true,
   all: true,

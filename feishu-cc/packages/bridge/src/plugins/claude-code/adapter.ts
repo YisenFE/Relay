@@ -1,11 +1,12 @@
 // What the core asks the adapter through `agent.adapter` (spec §5.4, §6.2), dispatched by the request's `op` to the
 // function of that op. Each op's function is added to OPS by the ticket that does it: `listableChanged` (ticket 26),
-// `cancel` (28), `classify` (29), `spawn` and `resume` (30), `history` (M7), `answer`. An op with no function yet answers nothing, which the core
-// handles for each as no handler answering (the kernel gives the caller undefined).
+// `cancel` (28), `classify` (29), `spawn` and `resume` (30), `history` (M7), `answer`, `ask`. An op with no function yet
+// answers nothing, which the core handles for each as no handler answering (the kernel gives the caller undefined).
 
 import type { AdapterAnswer, AdapterRequest } from '../../host/contract.ts'
 import { cancel } from './abort.ts'
 import { answer } from './answer.ts'
+import { askAside } from './ask.ts'
 import { classify } from './classify.ts'
 import type { Generation } from './generation.ts'
 import { history } from './history.ts'
@@ -26,6 +27,7 @@ export type Ops = { readonly [K in AdapterRequest['op']]?: Op<K> }
 /** The ops the adapter answers now. */
 export const OPS: Ops = {
   answer,
+  ask: askAside,
   cancel,
   classify,
   history,

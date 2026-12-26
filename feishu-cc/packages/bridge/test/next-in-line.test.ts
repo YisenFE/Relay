@@ -13,7 +13,7 @@ import { LINES } from '../src/plugins/next-in-line/cards.ts'
 import { plugin } from '../src/plugins/next-in-line/index.ts'
 import { IOREG, presence } from '../src/plugins/next-in-line/presence.ts'
 import { RETRY_MS, SETTLE_MS, SOON_MS, TICK_MS } from '../src/plugins/next-in-line/queue.ts'
-import { ASIDE_MS, STOPPED_MS } from '../src/plugins/next-in-line/stops.ts'
+import { ASIDE_MS, ASK_MS, STOPPED_MS } from '../src/plugins/next-in-line/stops.ts'
 import { chatWorld, linkTo, quiet, registration, type Seen, seen, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
 import { AT_COMPUTER, person } from './fixtures/presence.ts'
@@ -72,6 +72,18 @@ async function queued(
   /** The cards of the topic, the first message of it left out, by their IDs. */
   const cards = (): string[] =>
     w.side().posted.flatMap(({ threadId, messageId }) => (threadId === null ? [] : messageId))
+  /** What a model is asked from now on, by session, each answered with what `say` gives; a hold keeps it waiting. */
+  const model = (say: (text: string) => string | undefined): (readonly [string, string])[] => {
+    const asked: (readonly [string, string])[] = []
+    const before = wired.answer
+    wired.answer = (request) => {
+      if (request.op !== 'ask') return before(request)
+      asked.push([request.sessionId, request.text])
+      const line = say(request.text)
+      return line === undefined ? { failed: '模型没有回答' } : { said: line }
+    }
+    return asked
+  }
   /** What the queue shows now. */
   const queue = () => w.shows(cards().at(-1) ?? assert.fail('no card of the queue'))
   /** The person leaves the computer now, and nothing is touched from then on. */
@@ -87,7 +99,7 @@ async function queued(
     Object.defineProperty(person, 'now', { configurable: true, enumerable: true, writable: true, value: AT_COMPUTER })
   }
   t.after(comesBack)
-  return { ...w, histories, pass, settle, open, stops, cards, queue, leaves, comesBack }
+  return { ...w, histories, pass, settle, open, stops, model, cards, queue, leaves, comesBack }
 }
 
 type World = Awaited<ReturnType<typeof queued>>
@@ -121,7 +133,7 @@ test('the queue has a topic of its own, whose first message leads into it, and o
   assert.match(linkOn(first, '打开叫号机'), /open_thread_id=/)
   const { title, text, buttons } = w.queue()
   assert.equal(title, '2 个会话在等你')
-  assert.match(text, /^\*\*修登录\*\*\n还差一件事：旧设备要不要强制退出？\n/)
+  assert.match(text, /^\*\*修登录\*\*\n结论 过期时间改好了。 还差一件事：旧设备要不要强制退出？\n/)
   assert.ok(text.includes(`${clockText(at)} 停下 · project`))
   assert.match(text, /\*\*project · s2\*\*\n改好了，要不要提交？\n/)
   assert.deepEqual([...buttons.keys()], ['在飞书接管'])
@@ -226,6 +238,71 @@ test('an answer of marks alone, and a transcript that cannot be read, claim noth
   w.does('s1', 'idle')
   await w.settle()
   assert.match(w.queue().text, /停下来了，等你说下一句/)
+})
+
+/** An answer too long for a line. */
+const LONG = `过期时间改成统一用毫秒了。\n\n还差一件事：旧设备要不要强制退出？\n\n- 退出：${'所有人要重新登录一次'.repeat(8)}\n- 不退：旧登录最多再活 7 天`
+
+test('a session stopped for a minute with much to read has a model say what it wants, once for a stop; its own last words are there before', async (t) => {
+  const w = await queued(t)
+  const asked = w.model(() => '要你定：旧设备强制退出吗？\n退则全员重登')
+  w.open('s1')
+  w.stops('s1', LONG)
+  await w.settle()
+  assert.match(w.queue().text, /退出：所有人要重新登录一次/)
+  assert.deepEqual(asked, [])
+  await w.pass(ASK_MS)
+  await w.settle()
+  assert.deepEqual(asked, [['s1', LONG]])
+  assert.match(w.queue().text, /\n要你定：旧设备强制退出吗？ 退则全员重登\n/)
+  assert.equal(w.side().posted.length, 2)
+  // Read again after a restart, it is the same stop: nobody pays for it twice.
+  await w.restart()
+  await w.settle()
+  await w.pass(2 * TICK_MS)
+  assert.equal(asked.length, 1)
+  assert.match(w.queue().text, /要你定：旧设备强制退出吗？/)
+  // The next stop is another one.
+  w.stops('s1', `${LONG}。再问一次`)
+  await w.settle()
+  assert.doesNotMatch(w.queue().text, /要你定/)
+  await w.pass(ASK_MS + TICK_MS)
+  assert.equal(asked.length, 2)
+})
+
+test('a model that does not answer is asked once, and the last words stay; short words, a question and an interruption need none', async (t) => {
+  const w = await queued(t)
+  const asked = w.model(() => undefined)
+  for (const id of ['s1', 's2', 's3', 's4']) w.open(id)
+  w.stops('s1', LONG)
+  w.stops('s2', '改好了，要不要提交？')
+  w.stops('s3', LONG, 'interrupted')
+  w.stops('s4', LONG)
+  w.does('s4', 'waiting', 'permission prompt')
+  await w.pass(ASK_MS + 4 * TICK_MS)
+  assert.deepEqual(
+    asked.map(([id]) => id),
+    ['s1'],
+  )
+  assert.match(w.queue().text, /退出：所有人要重新登录一次/)
+})
+
+test('a very long answer is asked about by its start and its end; what is said of a stop that is over is dropped', async (t) => {
+  const w = await queued(t)
+  const asked = w.model(() => {
+    w.does('s1', 'busy')
+    return '要你定：旧的'
+  })
+  w.open('s1')
+  w.stops('s1', `开头${'中'.repeat(9000)}结尾`)
+  await w.pass(ASK_MS + 2 * TICK_MS)
+  const text = asked[0]?.[1] ?? ''
+  assert.ok(text.startsWith('开头') && text.endsWith('结尾'))
+  assert.equal(text.length, 4000 + '\n……\n'.length)
+  assert.equal(w.queue().title, '没有会话在等你')
+  w.stops('s1', LONG)
+  await w.settle()
+  assert.doesNotMatch(w.queue().text, /要你定：旧的/)
 })
 
 test('a session nothing was ever said in is not called; a slash command changes nothing of since when one waits', async (t) => {

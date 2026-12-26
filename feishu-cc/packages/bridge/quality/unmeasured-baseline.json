@@ -208,6 +208,12 @@
     {
       "file": "src/host/contract.ts",
       "what": "true -> false",
+      "line": "ask: true,",
+      "reason": "A method of a core service's token in the host contract (spec 4.3), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the core plugin's binding fail activation, and test/core-history.test.ts calls the method through the token."
+    },
+    {
+      "file": "src/host/contract.ts",
+      "what": "true -> false",
       "line": "get: true,",
       "nth": 2,
       "reason": "A method of a core service's token in the host contract (spec 4.3), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the core plugin's binding fail activation, and test/core-tables.test.ts, test/core-entry.test.ts and test/core-delivery.test.ts call every method through the token."

@@ -50,16 +50,21 @@ export async function background(
   return { failed }
 }
 
-/** Runs `claude <args>` as the generation's command, logging it with its stderr whole (`claude-code.ran`). */
+/**
+ * Runs `claude <args>` as the generation's command, `input` on its stdin when given, logging it with its stderr whole
+ * (`claude-code.ran`), but not what it was given: that is what the person and the session said.
+ */
 export async function runCommand(
   generation: Generation,
   args: readonly string[],
   cwd: string,
   env: string | null,
+  input?: string,
 ): Promise<ClaudeExit> {
   const { claude, ports, log } = generation.parts
   const argv = [...(claude.command ?? ports.defaultCommand), ...args]
-  const exit = await ports.runClaude({ argv, cwd, configDir: env, timeoutMs: RUN_LIMIT_MS })
+  const asked = input === undefined ? {} : { input }
+  const exit = await ports.runClaude({ argv, cwd, configDir: env, timeoutMs: RUN_LIMIT_MS, ...asked })
   // A session's name begins with what the person said, which the log does not hold (spec §17): only its code goes in.
   const said = argv.map((arg, i) => (argv[i - 1] === '--name' ? arg.slice(-8) : arg))
   log.write('info', 'claude-code.ran', {

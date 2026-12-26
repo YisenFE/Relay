@@ -15,12 +15,15 @@ import {
 } from '../../host/contract.ts'
 import type { PluginCtx } from '@excitedjs/dreamux-kernel'
 import { feishu } from '../feishu/contract.ts'
+import { latestAnswer } from '../takeover/cards.ts'
 import { Board } from './board.ts'
+import { askedAbout, lineOf, SYSTEM } from './brief.ts'
 import { queueCard, rootCard } from './cards.ts'
 import type { Back } from './contract.ts'
 import {
   asStop,
   awaySince,
+  isToAsk,
   type Line,
   lineUp,
   newStop,
@@ -67,6 +70,8 @@ export class Queue {
   private readonly board: Board | undefined
   private round: { readonly at: number; readonly cancel: () => void } | undefined
   private running: boolean
+  /** The model is asked about one session at a time: each is a process that takes some ten seconds. */
+  private asking: boolean
   /** When the next round is due, for what changed while one ran. */
   private again: number | undefined
   /** The stops whose transcript is to be read, by session, each from when on: its last entries may still be coming. */
@@ -77,6 +82,7 @@ export class Queue {
   constructor(parts: Parts) {
     this.parts = parts
     this.running = false
+    this.asking = false
     const { ctx, store, clock, log, config } = parts
     const user = config.security.allowlist[0]
     this.board =
@@ -212,6 +218,40 @@ export class Queue {
       message: `叫号机：${String(line.waiting.length)} 个会话在等，${String(line.aside.length)} 个停了两小时以上`,
     })
     await board.show(queueCard(line, this.parts.clock.now()))
+    const next = this.line().waiting.find(({ stop }) => isToAsk(stop, this.parts.clock.now()))
+    if (next !== undefined && !this.asking) void this.ask(next)
+  }
+
+  /**
+   * Has the model say in a line what the session wants, which the card shows once it did; the card and the phone wait for
+   * neither. That it is asked is kept before: a bridge started again does not pay for the same twice.
+   */
+  private async ask({ session: { sessionId }, stop }: Waiting): Promise<void> {
+    this.asking = true
+    this.keep(sessionId, { ...stop, askedFor: stop.since })
+    const line = await this.briefOf(sessionId)
+    this.asking = false
+    if (this.isOver()) return
+    const now = this.stopOf(sessionId)
+    if (now?.askedFor === stop.since) this.keep(sessionId, { ...now, brief: line })
+    this.soon()
+  }
+
+  /** What the model says the session wants; null when it says nothing, or that failed. */
+  private async briefOf(sessionId: string): Promise<string | null> {
+    try {
+      return lineOf(await this.said(sessionId))
+    } catch (error) {
+      if (!this.isOver()) this.parts.log.write('warn', 'next-in-line.not-asked', { session: sessionId, error })
+      return null
+    }
+  }
+
+  private async said(sessionId: string): Promise<string | undefined> {
+    const known = this.parts.ctx.use(sessions)
+    const answer = latestAnswer(await known.history(sessionId, null))
+    if (answer === undefined || this.isOver() || !this.isAdmitted(sessionId)) return undefined
+    return known.ask(sessionId, SYSTEM, askedAbout(answer))
   }
 
   /**

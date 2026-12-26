@@ -58,7 +58,7 @@ export interface Records {
   readonly shown: (configDirs: Iterable<string>, startOf: StartOf) => ReadonlySet<string>
 }
 
-/** One run of `claude` (spec §3.4): the whole argv, the command of `claude.command` first, with stdin /dev/null. */
+/** One run of `claude` (spec §3.4): the whole argv, the command of `claude.command` first. */
 export interface ClaudeRun {
   readonly argv: readonly string[]
   readonly cwd: string
@@ -66,6 +66,8 @@ export interface ClaudeRun {
   readonly configDir: string | null
   /** Past this the run is ended, and counts as timed out (45 s, spec §3.4). */
   readonly timeoutMs: number
+  /** What it reads on stdin; /dev/null without. */
+  readonly input?: string
 }
 
 /** How a run of `claude` ended, with what it wrote. */

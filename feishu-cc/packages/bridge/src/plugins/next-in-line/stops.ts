@@ -12,6 +12,9 @@ export const ASIDE_MS = 7_200_000
 /** A session is stopped this long before it makes the phone ring: many go on by themselves, or are answered at once. */
 export const STOPPED_MS = 300_000
 
+/** The model is asked about a stop once it lasted this long: most of them are over before. */
+export const ASK_MS = 60_000
+
 /** How much of what a session wants a line shows, in characters. */
 const WANTED = 80
 
@@ -25,8 +28,14 @@ export interface Stop {
   readonly since: number
   /** When its transcript was last read for it, in ms; null before, when it is not shown. */
   readonly readAt: number | null
-  /** What it said last, the end of it; null when it said nothing, or that is not known. */
+  /** What it said last, or the end of it; null when it said nothing, or that is not known. */
   readonly said: string | null
+  /** Whether `said` is only its end. */
+  readonly isPart: boolean
+  /** The `since` the model was asked what the session wants for: once for a stop. Null before. */
+  readonly askedFor: number | null
+  /** What the model said of that; null while it said nothing. */
+  readonly brief: string | null
   /** The call it is held up on, as its terminal words it. */
   readonly held: string | null
   /** Whether nothing was ever answered in it: nobody waits there. */
@@ -36,7 +45,8 @@ export interface Stop {
 }
 
 export function newStop({ state, waitingFor }: Pick<SessionState, 'state' | 'waitingFor'>, seenAt: number): Stop {
-  return { state, waitingFor, seenAt, since: seenAt, readAt: null, said: null, held: null, blank: false, ending: null }
+  const unread = { readAt: null, said: null, isPart: false, askedFor: null, brief: null, held: null, blank: false }
+  return { state, waitingFor, seenAt, since: seenAt, ...unread, ending: null }
 }
 
 /** The stop the store gave back; undefined when it holds none. */
@@ -48,11 +58,14 @@ export function asStop(value: unknown): Stop | undefined {
 export function readInto(stop: Stop, history: History | undefined, readAt: number): Stop {
   if (history === undefined) return { ...stop, readAt }
   const answer = latestAnswer(history)
+  const since = lastAt(history) ?? stop.seenAt
   return {
     ...stop,
     readAt,
-    since: lastAt(history) ?? stop.seenAt,
-    said: answer === undefined ? null : endOf(answer),
+    since,
+    // It went on meanwhile: what was said of it before holds no more.
+    ...(stop.askedFor === since ? {} : { askedFor: null, brief: null }),
+    ...wordsOf(answer ?? ''),
     held: heldOn(history.updates.at(-1)),
     blank: answer === undefined,
     ending: stop.ending ?? history.ended ?? null,
@@ -64,6 +77,13 @@ function lastAt({ updates }: History): number | undefined {
   const ofTurns = updates.filter(({ kind }) => kind !== 'command' && kind !== 'command_output')
   const moments = ofTurns.flatMap(({ content }) => argument(content, 'at') ?? [])
   return moments.filter((at) => typeof at === 'number').at(-1)
+}
+
+/** What a line shows of `answer`: all of a short one, or the end of it. */
+function wordsOf(answer: string): Pick<Stop, 'said' | 'isPart'> {
+  if (Array.from(answer).length > WANTED) return { said: endOf(answer), isPart: true }
+  const said = excerpt(answer, WANTED)
+  return { said: said === '' ? null : said, isPart: false }
 }
 
 /** The end of an answer, in a line: what a session wants is said last. */
@@ -87,10 +107,15 @@ function textAt(value: Json, name: string): string {
 }
 
 /** What the session wants of the person, in a line. */
-export function wants({ state, waitingFor, said, held, ending }: Stop): string {
+export function wants({ state, waitingFor, said, brief: line, held, ending }: Stop): string {
   if (state !== 'idle') return heldUp(waitingFor, held)
   if (ending === 'interrupted') return '被打断了，等你说下一句'
-  return said ?? '停下来了，等你说下一句'
+  return line ?? said ?? '停下来了，等你说下一句'
+}
+
+/** Whether the model is to say what the session wants: its own words are too long for a line, and it was not asked yet. */
+export function isToAsk({ state, ending, isPart, askedFor, since }: Stop, now: number): boolean {
+  return state === 'idle' && ending !== 'interrupted' && isPart && askedFor === null && now - since >= ASK_MS
 }
 
 function heldUp(waitingFor: string | null, held: string | null): string {
