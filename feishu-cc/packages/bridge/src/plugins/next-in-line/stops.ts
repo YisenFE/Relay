@@ -142,10 +142,16 @@ export interface Waiting {
   readonly topic: Topic | undefined
   /** Whether it was taken over just now, its topic on the way. */
   readonly isComing: boolean
-  /** When it was last told that the phone rang for it in its topic, in ms; 0 for never. */
-  readonly told: number
+  /** That the phone rang for it in its topic; undefined for never. */
+  readonly told: Told | undefined
   /** What the model was asked of this stop; undefined before. */
   readonly asked: Asked | undefined
+}
+
+/** The phone rang for a session in its topic at `rangAt`, for a stop that had begun when that was told, at `toldAt`. */
+export interface Told {
+  readonly rangAt: number
+  readonly toldAt: number
 }
 
 /** That the model was asked what a session wants, once for the stop that began at `since`. */
@@ -168,9 +174,12 @@ export function lineUp(all: readonly Waiting[], now: number): Line {
   return { waiting: sorted.filter((one) => !isAside(one)), aside: sorted.filter(isAside).toReversed() }
 }
 
-/** The sessions that would have the phone ring: nothing else told the person of them. */
-export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
-  return waiting.filter((one) => now - one.stop.since >= STOPPED_MS && isUntold(one))
+/**
+ * The sessions that would have the phone ring at `now`: nothing else told the person of them, who had gone by `goneAt`;
+ * with that not known, those that may be.
+ */
+export function unheard({ waiting }: Line, now: number, goneAt?: number): readonly Waiting[] {
+  return waiting.filter((one) => now - one.stop.since >= STOPPED_MS && isUntold(one, goneAt))
 }
 
 /** The card of what a session is held up on may be there this long before the session says that it waits. */
@@ -180,9 +189,16 @@ const ASKED_MS = 10_000
  * One without a topic, unless that is on its way, or one the phone did not ring for in its topic. The person knows of
  * a turn they interrupted.
  */
-function isUntold({ topic, isComing, told, stop: { state, since, ending } }: Waiting): boolean {
-  if (ending === 'interrupted') return false
-  return topic === undefined ? !isComing : told < (state === 'idle' ? since : since - ASKED_MS)
+function isUntold({ topic, isComing, told, stop }: Waiting, goneAt: number | undefined): boolean {
+  if (stop.ending === 'interrupted') return false
+  if (topic === undefined) return !isComing
+  const from = stop.state === 'idle' ? stop.since : stop.since - ASKED_MS
+  return told === undefined || told.toldAt < from || isLeft(told, from, goneAt)
+}
+
+/** Whether they went between the ring and the stop: the answer rang as its card came, and was still written then. */
+function isLeft({ rangAt }: Told, from: number, goneAt: number | undefined): boolean {
+  return goneAt === undefined ? rangAt < from : rangAt < goneAt && goneAt < from
 }
 
 /** Whether the person is at the computer, as far as it can tell. */
@@ -209,8 +225,8 @@ export interface Away {
   readonly idleMs: number
 }
 
-/** Two looks further apart do not follow each other: the computer slept in between. */
-export const GAP_MS = 75_000
+/** Two looks further apart do not follow each other: the computer slept in between. They come every 15 s. */
+export const GAP_MS = 35_000
 
 /**
  * The time away the person is found in at `now`: `before`, which goes on until they are found at work, or a new one. A
@@ -221,12 +237,12 @@ export function awayOn(before: Away | undefined, { idleMs }: Presence, now: numb
   return { since: before?.since ?? now - idleMs, from: isNear ? before.from : now, seenAt: now, idleMs }
 }
 
-/** How long the person must be found away before that is sure: a computer that wakes shows its lock screen first. */
-export const SURE_MS = 15_000
-
-/** How long nothing is touched before nobody sits at the lock screen. */
-export const LOCKED_MS = 60_000
+/**
+ * How long the person must be found away, and nothing touched meanwhile, before that is sure: they sit at the lock
+ * screen of a computer that woke, which may count the sleep as time in which nothing was touched.
+ */
+export const SURE_MS = 60_000
 
 export function isSure({ from, seenAt, idleMs }: Away): boolean {
-  return seenAt - from >= SURE_MS && idleMs >= LOCKED_MS
+  return Math.min(seenAt - from, idleMs) >= SURE_MS
 }

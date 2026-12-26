@@ -72,11 +72,11 @@ test('away for 15 minutes with a session waiting, the phone rings once: the card
   assert.equal(w.cards().length, 3)
 })
 
-test('a locked screen is away within a minute, but a session rings only after five', async (t) => {
+test('a locked screen is soon away, but a session rings only after five minutes', async (t) => {
   const w = await left(t, {}, true)
-  await w.pass(STOPPED_MS - SEEN_MS)
+  await w.pass(STOPPED_MS - TICK_MS)
   assert.equal(w.cards().length, 1)
-  await w.pass(3 * TICK_MS)
+  await w.pass(SEEN_MS + TICK_MS)
   assert.equal(w.cards().length, 2)
 })
 
@@ -344,23 +344,53 @@ test('held up in the turn after one that was interrupted, with nothing said in i
   assert.equal(w.cards().length, 2)
 })
 
-test('the lid opened on the lock screen after a sleep: the person sits there, however long unlocking takes', async (t) => {
+test('the lid opened on the lock screen after a sleep: the person sits there, whether they type at once or not', async (t) => {
   const w = await left(t, {}, true)
-  await w.pass(STOPPED_MS + MINUTE_MS - SEEN_MS)
+  await w.pass(STOPPED_MS + SEEN_MS)
   assert.equal(w.cards().length, 2)
   for (const typing of [false, true]) {
     w.comesBack()
     await w.pass(TICK_MS)
     w.stops('s1')
     w.leaves(true)
-    // Looked at while it is locked, then asleep until the lid is opened.
-    await w.pass(STOPPED_MS - MINUTE_MS)
+    // Asleep, before it is to ring, until the lid is opened.
+    await w.pass(STOPPED_MS - SEEN_MS)
     w.clock.jump(60 * MINUTE_MS)
     if (typing) w.leaves(true)
-    await w.pass(typing ? 3 * TICK_MS : TICK_MS)
+    await w.pass(3 * TICK_MS)
   }
   w.comesBack()
   await w.pass(MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('it rang in a topic, and the desk is bumped before another session waits: the time away goes on', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  for (const sessionId of ['s1', 's2']) w.does(sessionId, 'busy')
+  w.leaves(true)
+  await w.pass(2 * MINUTE_MS)
+  w.stops('s1')
+  w.rings('s1')
+  await w.pass(10 * MINUTE_MS)
+  w.leaves(true)
+  await w.pass(5 * MINUTE_MS)
+  w.stops('s2')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 1)
+})
+
+test('interrupted, then set to work again: the end of that turn is one to ring for, though nothing says how it ended', async (t) => {
+  const w = await queued(t)
+  w.open('s1', '修登录')
+  w.does('s1', 'busy')
+  w.interrupts('s1')
+  await w.settle()
+  w.leaves(true)
+  w.stops('s1', '改好了，要不要提交？')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.match(w.queue().text, /要不要提交/)
   assert.equal(w.cards().length, 2)
 })
 
@@ -578,7 +608,7 @@ test('a setting saved while the card that rings is on its way: it is there once'
   dedupes()
   await w.pass(AWAY_MS)
   const goesOn = fakeService.hold('reply')
-  await w.pass(TICK_MS)
+  await w.pass(SEEN_MS)
   const saved = w.save(['away_after: 10m'])
   await quiet()
   goesOn()

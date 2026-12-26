@@ -31,6 +31,7 @@ import {
   newStop,
   readInto,
   type Stop,
+  type Told,
   unheard,
   type Waiting,
 } from './stops.ts'
@@ -135,13 +136,13 @@ export class Queue {
   /** The phone rang at `at` in the topic of `sessionId`, for what it now waits with. */
   rang(sessionId: string, at: number): void {
     this.bell.heard(at)
-    this.told(sessionId)
+    this.told(sessionId, at)
   }
 
-  /** The person was told of `sessionId` in its topic: as its topic is made, by the opening note. */
-  told(sessionId: string): void {
+  /** The person was told of `sessionId` in its topic at `at`: as its topic is made, by the opening note. */
+  told(sessionId: string, rangAt = this.parts.clock.now()): void {
     const { store, clock } = this.parts
-    store.set(`${TOLD}${sessionId}`, clock.now())
+    store.set(`${TOLD}${sessionId}`, { rangAt, toldAt: clock.now() })
     this.soon()
   }
 
@@ -159,6 +160,7 @@ export class Queue {
     if (stop?.state === now.state && stop.waitingFor === now.waitingFor) return
     if (now.state === 'busy') {
       this.seen.add(sessionId)
+      if (stop !== undefined) this.interrupted.delete(sessionId)
       this.asker.forget(sessionId)
       this.ended(sessionId)
     } else {
@@ -287,14 +289,14 @@ export class Queue {
    */
   private async rings(board: Board): Promise<boolean> {
     const line = this.line()
-    const due = unheard(line, this.parts.clock.now()).length
-    if (due === 0 && !board.isRenewing) return false
+    if (unheard(line, this.parts.clock.now()).length === 0 && !board.isRenewing) return false
     const where = await this.bell.whereabouts()
     if (this.isOver() || where === 'unsure') return false
-    if (where === 'there' || this.bell.heardSince(where.since)) {
+    if (where === 'there' || this.bell.heardSince(where.goneAt)) {
       board.forgo()
       return false
     }
+    const due = unheard(line, this.parts.clock.now(), where.goneAt).length
     if (due === 0) return false
     if (!this.bell.rungSince(where.since)) {
       this.bell.rung({ due, waiting: line.waiting.length })
@@ -324,7 +326,7 @@ export class Queue {
       stop,
       topic,
       isComing: topic === undefined && isNew,
-      told: Number(store.get(`${TOLD}${sessionId}`) ?? 0),
+      told: store.get(`${TOLD}${sessionId}`) as Told | undefined,
       asked: this.asker.of(sessionId, stop.since),
     }
   }

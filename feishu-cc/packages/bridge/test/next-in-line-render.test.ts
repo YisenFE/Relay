@@ -24,8 +24,8 @@ const PLUGINS = [
 
 const LONG = '这是一段很长的回答，写了很多字。'.repeat(120)
 
-/** A session taken over whose turn the person began before they left, and the hands of the test on it. */
-async function begun(t: TestContext) {
+/** A session taken over whose turn the person began as they left, unless they `stay`, and the hands of the test on it. */
+async function begun(t: TestContext, stay = false) {
   fakeService.reset()
   wired.making = topicOf
   const root = join(scratch(t, ''), 'p')
@@ -61,18 +61,22 @@ async function begun(t: TestContext) {
   await pass(2000)
   await mod({ kind: 'activity', activity: { status: 'busy' } }, { kind: 'turn.start', turnId: 't-1', promptId: 'p-1' })
   write('user', { promptId: 'p-1', turnOrigin: 'human', sentAtMs: w.clock.now(), message: { content: '修一下' } })
-  const from = w.clock.now()
-  Object.defineProperty(person, 'now', {
-    configurable: true,
-    enumerable: true,
-    get: () => ({ locked: true, idleMs: w.clock.now() - from }),
-  })
+  const leaves = (): void => {
+    const from = w.clock.now()
+    Object.defineProperty(person, 'now', {
+      configurable: true,
+      enumerable: true,
+      get: () => ({ locked: true, idleMs: w.clock.now() - from }),
+    })
+  }
+  if (!stay) leaves()
   t.after(() => {
     Object.defineProperty(person, 'now', { configurable: true, enumerable: true, writable: true, value: AT_COMPUTER })
   })
   await pass(1000)
   return {
     pass,
+    leaves,
     /** Something said, and a call that takes a minute. */
     calls: async (): Promise<void> => {
       write('assistant', { message: { content: [{ type: 'text', text: '先跑一遍测试。' }] } })
@@ -137,6 +141,19 @@ test('a long answer rings as its card comes, while it is still written: the queu
   await w.answers(LONG)
   await w.pass(20 * 60_000, 5000)
   assert.deepEqual(w.rings(), [before + 1, 0])
+})
+
+test('a long answer that rang as they sat there, and is written on after they left, is rung for by the queue', async (t) => {
+  const w = await begun(t, true)
+  await w.calls()
+  const [before] = w.rings()
+  await w.types(LONG)
+  assert.deepEqual(w.rings(), [before + 1, 0])
+  w.leaves()
+  await w.pass(120_000, 1000)
+  await w.answers(LONG)
+  await w.pass(20 * 60_000, 5000)
+  assert.deepEqual(w.rings(), [before + 1, 1])
 })
 
 test('an answer put on the card that said the turn ran rings for nobody: the queue does', async (t) => {

@@ -7,6 +7,7 @@ import type { TestContext } from 'node:test'
 import type { History, Json, SessionUpdate } from '../src/host/contract.ts'
 import { FeishuError } from '../src/plugins/feishu/contract.ts'
 import { SETTLE_MS, SOON_MS, TICK_MS } from '../src/plugins/next-in-line/queue.ts'
+import { SURE_MS } from '../src/plugins/next-in-line/stops.ts'
 import { chatWorld, quiet, registration, type Seen, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
 import { AT_COMPUTER, person } from './fixtures/presence.ts'
@@ -16,8 +17,8 @@ import { wired } from './fixtures/wired.ts'
 export const MINUTE_MS = 60_000
 export const AWAY_MS = 15 * MINUTE_MS
 
-/** What a round in which the person is first seen away, and the one that is sure of it, take. */
-export const SEEN_MS = 2 * TICK_MS
+/** What it takes from the round in which the person is first seen away to the one that is sure of it. */
+export const SEEN_MS = SURE_MS + TICK_MS
 
 /** Something of a turn in a transcript, written at `at`. */
 export function entry(kind: string, at: number, content: Readonly<Record<string, Json>>): SessionUpdate {

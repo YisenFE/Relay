@@ -19,8 +19,8 @@ export const LEAVING_MS = 60_000
 /** Whether the person is at the computer; rejects when that cannot be told. */
 export type AskPresence = () => Promise<Presence>
 
-/** Where the person is: at work; not known, or not for sure yet; or away, since the last touch. */
-export type Whereabouts = 'there' | 'unsure' | { readonly since: number }
+/** Where the person is: at work; not known, or not for sure yet; or away, since the last touch, and gone by `goneAt`. */
+export type Whereabouts = 'there' | 'unsure' | { readonly since: number; readonly goneAt: number }
 
 export interface BellParts {
   readonly store: Store
@@ -53,7 +53,8 @@ export class Bell {
     if (this.away !== undefined) this.watch()
     if (seen === undefined) return 'unsure'
     if (this.away === undefined) return 'there'
-    return isSure(this.away) ? { since: this.away.since } : 'unsure'
+    const { since } = this.away
+    return isSure(this.away) ? { since, goneAt: since + LEAVING_MS } : 'unsure'
   }
 
   private watch(): void {
@@ -73,9 +74,9 @@ export class Bell {
     return this.at(RUNG) >= since
   }
 
-  /** Whether the phone rang for a session taken over in that time away, once the person had gone. */
-  heardSince(since: number): boolean {
-    return this.at(HEARD) >= since + LEAVING_MS
+  /** Whether the phone rang for a session taken over once the person had gone, at `goneAt`. */
+  heardSince(goneAt: number): boolean {
+    return this.at(HEARD) >= goneAt
   }
 
   /** It rings from here now. */
@@ -85,9 +86,10 @@ export class Bell {
     log.write('info', 'next-in-line.rang', { detail })
   }
 
-  /** It rang at `at` for a session taken over. */
+  /** It rang at `at` for a session taken over. From then on they are looked for, if they are away: it rang once. */
   heard(at: number): void {
     this.parts.store.set(HEARD, Math.max(at, this.at(HEARD)))
+    void this.whereabouts()
   }
 
   private at(key: string): number {
