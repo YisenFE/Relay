@@ -50,7 +50,7 @@ export interface Config {
     readonly reply_notice: boolean
     /**
      * How long the keyboard and the mouse are not touched before the person is away and the phone rings for a session
-     * that waits (spec §12.3), in ms; written as `15m`, `1h`. A locked screen is away at once.
+     * that waits (spec §12.3), in ms; written as `15m`, `1h`. With the screen locked, a minute is enough.
      */
     readonly away_after: AwayAfter
   }
