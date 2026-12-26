@@ -31,18 +31,10 @@ import { Attachments } from './attachments.ts'
 import { powerEvent } from '../power/contract.ts'
 import { clickCard, clickMenu, MENU_EVENT } from './clicks.ts'
 import { announcer, Link, REFUSED_CODES } from './connection.ts'
-import {
-  feishu,
-  feishuConnection,
-  feishuInbound,
-  feishuRecalled,
-  feishuReplied,
-  type FeishuService,
-} from './contract.ts'
+import { feishu, feishuConnection, feishuInbound, feishuRecalled, type FeishuService } from './contract.ts'
 import { MESSAGE_EVENT } from './normalize.ts'
 import { SendQueue } from './queue.ts'
 import { recalled, RECALL_EVENT } from './recall.ts'
-import { replier } from './replied.ts'
 import { messageInlet } from './receive.ts'
 import { Streaming } from './stream.ts'
 
@@ -118,7 +110,7 @@ export interface FeishuPorts {
 }
 
 /** The hooks the plugin publishes (spec §5.4). */
-const PUBLISHES = [feishuConnection, feishuInbound, feishuRecalled, feishuReplied] as const
+const PUBLISHES = [feishuConnection, feishuInbound, feishuRecalled] as const
 
 /**
  * The core's services the plugin reaches: the entry, which Feishu's events go to (spec §8.5, §8.7; tickets 30, 31), and
@@ -240,7 +232,7 @@ async function start(
   })
   const queue = new SendQueue(api, clock)
   const streaming = new Streaming(clock)
-  const actions = new Actions({ queue, attachments, streaming, replied: replier(ctx, clock, log) })
+  const actions = new Actions({ queue, attachments, streaming })
   const { intake = feishuIntake, refusedCodes = REFUSED_CODES } = options
   const link = ctx.resource<Link>(
     'ws',

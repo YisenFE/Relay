@@ -1,6 +1,7 @@
 // Whether the phone is to ring for the queue (spec §12.3): is the person away from the computer, for sure, and did it
 // ring since they left. The plugin's store holds when it last did: from here (`rung`), and for a session taken over, in
-// its own topic (`heard`). A time away begins with the last touch, and ends when the person is found at work again.
+// its own topic (`heard`). A time away begins with the last touch, and ends when the person is found at work again: from
+// the first look that finds them away they are looked for every LOOK_MS, whatever else the plugin waits for.
 
 import type { AwayAfter } from '../../host/config-schema.ts'
 import type { Clock, PluginLog, Store } from '../../host/contract.ts'
@@ -8,6 +9,12 @@ import { type Away, awayOn, isSure, isThere, type Presence } from './stops.ts'
 
 const RUNG = 'rung'
 const HEARD = 'heard'
+
+/** How often the person is looked for while they are away. */
+export const LOOK_MS = 15_000
+
+/** So long after the last touch what rings is still heard at the computer: they sit and read it. */
+export const LEAVING_MS = 60_000
 
 /** Whether the person is at the computer; rejects when that cannot be told. */
 export type AskPresence = () => Promise<Presence>
@@ -30,31 +37,45 @@ export class Bell {
   private readonly parts: BellParts
   /** The time away the person was last found in; undefined once they are at work. */
   private away: Away | undefined
+  /** Cancels the next look. */
+  private next: (() => void) | undefined
 
   constructor(parts: BellParts) {
     this.parts = parts
   }
 
-  /** Whether the person was away at the latest look: they are to be looked for until they are back. */
-  get isAway(): boolean {
-    return this.away !== undefined
-  }
-
+  /** Looks where the person is, and from then on, until they are back. */
   async whereabouts(): Promise<Whereabouts> {
     const { clock, after } = this.parts
-    const seen = after === 'off' ? undefined : await this.look()
-    if (after === 'off' || (seen !== undefined && isThere(seen, after))) {
-      this.away = undefined
-      return 'there'
-    }
+    if (after === 'off') return 'there'
+    const seen = await this.look()
+    if (seen !== undefined) this.away = isThere(seen, after) ? undefined : awayOn(this.away, seen, clock.now())
+    if (this.away !== undefined) this.watch()
     if (seen === undefined) return 'unsure'
-    this.away = awayOn(this.away, seen, clock.now())
+    if (this.away === undefined) return 'there'
     return isSure(this.away) ? { since: this.away.since } : 'unsure'
   }
 
-  /** Whether the phone rang since `since`, from here or for a session taken over. */
-  rangSince(since: number): boolean {
-    return [RUNG, HEARD].some((key) => Number(this.parts.store.get(key) ?? 0) >= since)
+  private watch(): void {
+    if (this.parts.signal.aborted) return
+    this.next ??= this.parts.clock.setTimeout(() => {
+      this.next = undefined
+      void this.whereabouts()
+    }, LOOK_MS)
+  }
+
+  stop(): void {
+    this.next?.()
+  }
+
+  /** Whether it rang from here in the time away that began at `since`. */
+  rungSince(since: number): boolean {
+    return this.at(RUNG) >= since
+  }
+
+  /** Whether the phone rang for a session taken over in that time away, once the person had gone. */
+  heardSince(since: number): boolean {
+    return this.at(HEARD) >= since + LEAVING_MS
   }
 
   /** It rings from here now. */
@@ -66,7 +87,11 @@ export class Bell {
 
   /** It rang at `at` for a session taken over. */
   heard(at: number): void {
-    this.parts.store.set(HEARD, Math.max(at, Number(this.parts.store.get(HEARD) ?? 0)))
+    this.parts.store.set(HEARD, Math.max(at, this.at(HEARD)))
+  }
+
+  private at(key: string): number {
+    return Number(this.parts.store.get(key) ?? 0)
   }
 
   /** Writes down what can be told of the person here, once: what a LaunchAgent may read is not what a terminal may. */

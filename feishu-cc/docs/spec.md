@@ -843,7 +843,6 @@ feishu-cc/
 | `feishu.connection` | 整个插件的连接状态（§8.1“连接状态”）。连上是 `{ state: 'connected', at }`；断开是 `{ state: 'disconnected', at, reason }`，`reason` 是 `network`（开发包在自己重连）、`credentials`（凭据被拒）、`failed`（开发包报了致命错误，等重建）。连接状态每变一次发一次（§8.1，M5 票 07）；插件停下时不发，原来的第四种原因 `stopped`（插件在停）去掉了（2026-12-16 M5 设计评审第 8 条，§8.1；票 24 从契约的 `DISCONNECT_REASONS` 去掉了 [已测试]，`feishu-plugin.test.ts` 的 “the contract: …”） | root | `feishu` 发布，钩子对象在 `src/plugins/feishu/contract.ts` |
 | `feishu.inbound` | 归一化后的群消息。单聊的消息不从这里发，交给入口 `inbound.claim`（§8.5）；机器人自己发的消息和系统消息两边都不给（M5 票 03、09）。形状是契约里的 `GroupMessage`：和交给入口的 `Message` 一样，只少了连上的时刻（那只有入口定路径用得着），即 `messageId`、`sender`、`chatId`、`threadId`、`createTime`、`text`、`attachments`，文本和附件照 §8.5 归一化，不查白名单、不下载附件（M5 票 30）[已测试]（`packages/bridge/test/feishu-receive.test.ts` 的 “a group's message goes to feishu.inbound's subscribers as a GroupMessage, …”） | root | `feishu` 发布，钩子对象在 `src/plugins/feishu/contract.ts` |
 | `feishu.recalled` | 一条单聊消息被撤回，核心的 `delivery.withdraw` 已经处理过：`{ messageId, outcome }`，`outcome` 是 `withdrawn`、`already-sent` 或 `not-waiting`（§8.5）[已测试]（`feishu-receive.test.ts` 的 “a recall takes the message back in the core before the handler awaits anything; …”） | root | `feishu` 发布，钩子对象在 `src/plugins/feishu/contract.ts` |
-| `feishu.replied` | 机器人往一个话题里发了一条新消息：`{ messageId, threadId, at }`（`InTopic`）。手机只为新消息响，原地改的卡片不算，所以这就是那个话题上一次响的时刻；叫号机听它（§12.3）[已测试]（`feishu-queue.test.ts` 的 “reply posts to the message's reply endpoint: …”，到订阅者是 `next-in-line-bell.test.ts`） | root | `feishu` 发布，钩子对象在 `src/plugins/feishu/contract.ts` |
 | `power.event` | 电源做了什么（`PowerEvent`）：即将睡眠 `{ kind: 'willSleep' }`；唤醒 `{ kind: 'didWake', wake }`，`wake` 是 `full`（完整唤醒）或 `dark`（后台短暂唤醒）；电源来源变化 `{ kind: 'sourceChanged', source }`，`source` 是 `ac` 或 `battery`；时钟跳变 `{ kind: 'clockJumped' }`（M5 票 25 定）。现在的 `power` 插件只发 `clockJumped`，其余等电源辅助程序（§13.6） | root | `power` 发布。钩子对象是 `src/plugins/power/contract.ts` 的 `powerEvent`（`parallel`、不按键、错误策略 `report`），事件的类型也在那里；挂它的插件（`feishu`，§8.1“重建的时机”；`catchup`，§13.2）在 `optional` 里写这个钩子本身，即 `power/event`（上面“谁的钩子”“钩子的 id”）[已测试]（M5 票 25，`packages/bridge/test/feishu-wake.test.ts` 的 “the contract: power/event, an observation hook, …”、“feishu taps power/event, the hook itself in its optional: …”：没有插件发布它时 `feishu` 是 `active`、没有理由，`explain()` 里也没有没着落的插件名） |
 | `config.changed` | 变化的配置段 | root | 宿主 |
 | `inbound.state` | 入站消息的状态变化，带“是不是重播”（§4.4“在哪里提示”） | 有会话的在那个会话的 session 上；还没有会话的（等用户选择、开会话还没登记上）在 root 上 | 宿主 |
@@ -1914,15 +1913,26 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 
 ### 12.3 什么时候响
 
+- **按这个顺序保证**：离开的那段时间里有会话在等，就一定响过；人在电脑前不响；一次离开最多响一次。拿不准时宁可多响一次。
 - **条件**，都满足才响 [已测试]：
-  1. 离开电脑了：屏幕锁着而且 1 分钟没碰（`LOCKED_MS`），或者键盘鼠标 `reminder.away_after`（默认 15 分钟）没动。要连着看到至少 15 秒（`SURE_MS`）；两次看隔了 75 秒以上（`GAP_MS`）就重新数，中间电脑可能睡着了。这样合盖醒来、人坐在锁屏前输密码时不响；
-  2. 有会话停满 5 分钟（`STOPPED_MS`）、又没到两小时，而且没有别的东西替它响：没接管；接管着却还没有话题；或者接管着，但停下之后话题里没来过新消息。最后一种是真会有的：不用工具的回合开头就发出一张卡片，回答写在那张卡片上，原地改不响。被用户打断的不算；
-  3. 这次离开之后还没响过；
-  4. 这次离开之后，没有接管着的会话停下时在自己的话题里响过：那一声已经把人叫到了。响过就算，之后在手机上回掉了也算。响没响过不从转录猜，听 `feishu.replied`（§5.4）：机器人往话题里发了一条新消息，时刻不早于会话停下的时刻。
-- **同一次离开**，从最后一次碰键盘鼠标算起，到看见屏幕开着、又有人碰了为止；上一次响在这之后，就不再响（`awayOn`）[已测试]。锁着屏时桌子被碰一下不算回来；睡一觉醒来，没碰的时长不比睡前短就还是同一次，`HIDIdleTime` 算不算睡着的时间都成立。离开期间每 15 秒看一次，直到人回来。换代、重启、改“离开电脑多久后叫我”之后从头认：看最后一次碰是不是在上一次响之前，所以不会多响，桥接程序没开着的时候人回来过又走了，也认得出是新的一次。已知、接受：锁着屏被碰过、随后又换代，会当成新的一次，多响一次。
+  1. 离开电脑了：屏幕锁着而且 1 分钟没碰（`LOCKED_MS`），或者键盘鼠标 `reminder.away_after`（默认 15 分钟）没动。要连着看到至少 15 秒（`SURE_MS`）；两次看隔了 75 秒以上（`GAP_MS`）就重新数，中间电脑睡着了。这样合盖醒来、人坐在锁屏前输密码时不响；
+  2. 有会话停满 5 分钟（`STOPPED_MS`）、又没到两小时，而且没有别的东西替它响：没接管；接管着却还没有话题；或者接管着，但它的话题里没有为这次停下响过。被用户打断的（按了 Esc 或“中断”）不算，接管没接管都一样，他自己知道；
+  3. 这次离开之后叫号机还没响过；
+  4. 这次离开之后，没有接管着的会话在自己的话题里响过：那一声已经把人叫到了，之后在手机上回掉了也算。最后一次碰键盘后 1 分钟内（`LEAVING_MS`）响的不算：人多半还坐着看那条回答，算进去的话，别的会话等多久都不响。
+- **停下的时刻**：答完的，看转录里最后一段话或调用的时刻；命令的输出、`/compact` 的提示、回合结束的标记不算。停在授权、提问上的，看桥接程序看到它停住的时刻：问的可能是子代理，转录里最后一条是几小时前派它的那次调用。桥接程序这次启动后没见它跑过的，只能看转录 [已测试]。
+- **话题里响没响过**，由发消息的插件告诉叫号机（`nextInLine.rang`），不从转录猜 [已测试]（`next-in-line-render.test.ts` 用真的 `render`，`next-in-line-bell.test.ts` 用真的 `questions`）：
+  - `render` 在回合结束时说：装着回答的那条消息，发出去时上面已经有这段话，就是响过，时刻是它发出去的时刻；出错、被拒绝时另发的那条短消息也是。回答写在早就发出来的卡片上（`Working…` 那张）就不说，因为原地改不响，叫号机会替它响。
+  - `questions` 在提问、授权、计划的卡片发出去时说。卡片可能比“会话在等”先到，早 10 秒以内（`ASKED_MS`）都算。
+  - 话题刚建好时的开头那条，算告诉过人这个会话停着，但不算这次离开响过。
+  - 别的消息（送达情况、补发的说明）不说，最坏是多响一次。
+- **同一次离开**，从最后一次碰键盘鼠标算起，到看见屏幕开着、又有人碰了为止（`awayOn`）[已测试]。锁着屏时桌子被碰一下、中间睡了一觉、飞书卡住，都还是同一次。从第一次看见人不在起，`Bell` 自己每 15 秒看一次（`LOOK_MS`），不等别的事，直到人回来。这段记在内存里；换代、重启、改“离开电脑多久后叫我”之后从最后一次碰重新认，照样不会多响，桥接程序没开着的时候人回来过又走了，也认得出是新的一次。
+- **已知、接受**，都是多响一次：
+  - 锁着屏被碰过，或者睡过一觉，随后又换代或重启。睡觉那种只在 `HIDIdleTime` 不算睡着的时间时才有，算不算没有实测，要让电脑睡一次才知道。
+  - 叫号机的那一声已经在路上，人正好这时回来：平常不到一秒，飞书卡住时最长 47 秒。
+  - 从手机上发的话，回答写在早就发出来的卡片上，人其实正看着。
 - **怎么响**：把卡片在话题底部重发一张，旧的收成一行“…叫过一次，看最新的那张”。原地改的卡片不响（需求 §4.4）。通知里写几个在等、最久的是哪个、要你做什么。
-- **该响的时候飞书连不上**：旧卡片照常留着，连上了、人还没回来、还有会话在等才发；人已经回来就不发了，会话都回掉了就留给下一个停下的 [已测试]。已知、接受：那次其实发到了、只是回答丢了，人又正好在重试之前回来，话题底部会留一张不再更新的卡片。
-- **怎么知道离开了**（`presence.ts`）：`ioreg` 的 `HIDIdleTime` 是多久没碰键盘鼠标，`IOConsoleLocked` 是锁没锁屏，都不要权限，一次约 20 毫秒 [已测试]（2026-12-26 本机，解锁时是 `No`；锁屏时的值、由 LaunchAgent 拉起时能不能读，见日志 `next-in-line.presence`，还没有实测）。只在有会话够格响、有一张等着发、或者上次看时人不在，才问，15 秒一次（`TICK_MS`）。读不出来就不响，记日志 `next-in-line.no-presence`。
+- **该响的时候飞书连不上**：旧卡片照常留着，连上了、人还没回来、还有会话在等才发；人已经回来就不发了，接管着的会话先在话题里响了也不发了，会话都回掉了就留给下一个停下的 [已测试]。已知、接受：那次其实发到了、只是回答丢了，人又正好在重试之前回来，话题底部会留一张不再更新的卡片。
+- **怎么知道离开了**（`presence.ts`）：`ioreg` 的 `HIDIdleTime` 是多久没碰键盘鼠标，`IOConsoleLocked` 是锁没锁屏，都不要权限，一次约 20 毫秒 [已测试]（2026-12-26 本机，解锁时是 `No`；锁屏时的值、由 LaunchAgent 拉起时能不能读，见日志 `next-in-line.presence`，还没有实测）。只在有会话够格响、有一张等着发、或者上次看时人不在，才问，15 秒一次。读不出来就不响，记日志 `next-in-line.no-presence`。
 - **数响了几次**：每响一次记一行 `next-in-line.rang`，带够格响的几个、在等的几个。上线前的推算是一天最多 12 次，用的是会话停下的时刻，不是真的键盘鼠标。
 - **没做**：合盖睡眠时响不了；醒来后照上面的条件重新判断。
 
@@ -1949,7 +1959,7 @@ Claude Code 的写在 `src/plugins/claude-code/look.ts`，措辞从 2.1.358 的�
 
 ### 12.6 私有状态
 
-- 插件存储：`stop:<会话>` 是这次停下（在等什么、几点、最后一段话、停在哪个调用上），会话继续就删；`asked:<会话>` 是为哪次停下问过模型、它写的那句，会话继续就删；`told:<会话>` 是机器人最近一次往它的话题里发消息的时刻；这两样在会话被遗忘之后，下次启动时删；`board:<open_id>` 是话题和卡片的消息 ID、各自的 `uuid`、卡片现在的内容，和要发的下一张；`old:<消息 ID>` 是还没收成一行的旧卡片；`rung`、`heard` 是叫号机、接管着的会话上一次响的时刻。不用核心的 `cards` 表。
+- 插件存储：`stop:<会话>` 是这次停下（在等什么、几点、最后一段话、停在哪个调用上），会话继续就删；`asked:<会话>` 是为哪次停下问过模型、它写的那句，会话继续就删；`told:<会话>` 是最近一次知道它的话题里响过的时刻；这两样在会话被遗忘之后，下次启动时删；`board:<open_id>` 是话题和卡片的消息 ID、各自的 `uuid`、卡片现在的内容，和要发的下一张；`old:<消息 ID>` 是还没收成一行的旧卡片；`rung`、`heard` 是叫号机、接管着的会话上一次响的时刻。不用核心的 `cards` 表。
 
 ## 13. 离线、睡眠与补齐
 

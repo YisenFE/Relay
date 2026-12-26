@@ -38,14 +38,7 @@ function world() {
   const queue = new SendQueue(new Api(desk.fake.port, APP_ID, SECRET, clock, () => undefined), clock)
   const streaming = new Streaming(clock)
   const attachments = new Attachments('/nonexistent/feishu', clock, { write: () => undefined })
-  return {
-    clock,
-    desk,
-    queue,
-    streaming,
-    actions: new Actions({ queue, attachments, streaming, replied: () => undefined }),
-    start: clock.now(),
-  }
+  return { clock, desk, queue, streaming, actions: new Actions({ queue, attachments, streaming }), start: clock.now() }
 }
 
 /** What a test changes of a turn card: the content of its three text elements, and anything else. */

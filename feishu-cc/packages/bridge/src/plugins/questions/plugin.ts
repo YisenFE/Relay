@@ -16,6 +16,7 @@ import {
   takeover,
 } from '../../host/contract.ts'
 import { feishu } from '../feishu/contract.ts'
+import { nextInLine } from '../next-in-line/contract.ts'
 import { ACTIONS, answeredText } from './cards.ts'
 import { allow, approve, choose, deny, press, revise, submitted } from './clicks.ts'
 import { Desk, type Outcome, PASS } from './desk.ts'
@@ -31,6 +32,7 @@ export function createQuestions({ clock, log, cacheDir }: FactoryInput<never>) {
     name: 'questions',
     version: manifest.version,
     deps: [feishu, questions, sessions, bindings, takeover],
+    optional: [nextInLine],
     setup(ctx) {
       const desk = new Desk({
         clock,
@@ -40,6 +42,7 @@ export function createQuestions({ clock, log, cacheDir }: FactoryInput<never>) {
         bindings: ctx.use(bindings),
         takeover: ctx.use(takeover),
         feishu: ctx.use(feishu),
+        queue: () => ctx.use(nextInLine),
       })
       const { signal } = ctx
       const uses = { clock, signal, sessions: ctx.use(sessions), takeover: ctx.use(takeover) }

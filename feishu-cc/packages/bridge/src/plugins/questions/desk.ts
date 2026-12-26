@@ -19,6 +19,7 @@ import type {
 } from '../../host/contract.ts'
 import { textFile } from '../../ui/file.ts'
 import type { FeishuService } from '../feishu/contract.ts'
+import type { NextInLineService } from '../next-in-line/contract.ts'
 import { closedCard, isCut, openCard } from './cards.ts'
 
 export interface DeskPorts {
@@ -28,6 +29,8 @@ export interface DeskPorts {
   readonly bindings: BindingsService
   readonly takeover: TakeoverService
   readonly feishu: FeishuService
+  /** The queue, which is told that the phone rang for a session; undefined with that plugin (`next-in-line`) off. */
+  readonly queue: () => NextInLineService | undefined
   readonly cacheDir: string
 }
 
@@ -222,7 +225,7 @@ export class Desk {
 
   /** The question's id keeps Feishu from posting its card twice, should the bridge stop before it is written down. */
   private async sent(live: Live, root: string, chatId: string): Promise<void> {
-    const { feishu, cacheDir, log } = this.ports
+    const { feishu, cacheDir, clock, log, queue } = this.ports
     const { sessionId, questionId, asked, note } = live
     const options = { inThread: true, priority: 'P0' } as const
     const content = { card: openCard(questionId, asked, note) }
@@ -236,6 +239,7 @@ export class Desk {
       payload: JSON.parse(JSON.stringify(asked)) as Parameters<QuestionsService['open']>[0]['payload'],
     })
     log.write('info', 'question.sent', { session: sessionId, detail: { questionId, kind: asked.kind } })
+    queue()?.rang(sessionId, clock.now())
     // It was settled while its card was on its way.
     if (live.outcome !== undefined) this.settle(questionId, live.outcome)
     else if (asked.kind === 'plan' && isCut(asked) && this.isShown(sessionId)) {

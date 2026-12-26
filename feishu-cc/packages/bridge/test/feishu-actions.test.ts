@@ -49,7 +49,6 @@ function world(t: TestContext) {
     queue: new SendQueue(api, clock),
     attachments: new Attachments(cacheDir, clock, log),
     streaming: new Streaming(clock),
-    replied: () => undefined,
   })
   return { dir, clock, fake, lines, cacheDir, root: join(cacheDir, 'attachments'), actions }
 }

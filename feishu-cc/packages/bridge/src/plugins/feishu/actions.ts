@@ -21,7 +21,6 @@ import {
   type FeishuService,
   type HistoryPage,
   type HistorySource,
-  type InTopic,
   type Patched,
   type PatchOptions,
   type Replied,
@@ -69,8 +68,6 @@ export interface Reach {
   readonly queue: SendQueue
   readonly attachments: Attachments
   readonly streaming: Streaming
-  /** Told of each message put into a topic. */
-  readonly replied: (message: Omit<InTopic, 'at'>) => void
 }
 
 /** The actions of the `feishu` service for one generation of the plugin. */
@@ -78,13 +75,11 @@ export class Actions implements FeishuService {
   private readonly queue: SendQueue
   private readonly attachments: Attachments
   private readonly streaming: Streaming
-  private readonly replied: Reach['replied']
 
-  constructor({ queue, attachments, streaming, replied }: Reach) {
+  constructor({ queue, attachments, streaming }: Reach) {
     this.queue = queue
     this.attachments = attachments
     this.streaming = streaming
-    this.replied = replied
   }
 
   /**
@@ -102,16 +97,13 @@ export class Actions implements FeishuService {
 
   /**
    * Replies `content` to the message `messageId` in the bucket of its chat, `chatId` (spec §8.2, §8.8 `reply`): in a
-   * topic, or starting one, when `inThread`; one put into a topic is told of (`replied`). The uuid as `send`'s; a message ID that is not one name of a path is a
+   * topic, or starting one, when `inThread`. The uuid as `send`'s; a message ID that is not one name of a path is a
    * TypeError, before any request.
    */
   async reply(messageId: string, chatId: string, content: Content, options: ReplyOptions = {}): Promise<Replied> {
     const { inThread = false, priority = DEFAULT_PRIORITY, uuid = randomUUID() } = options
     const request = replyRequest(messageIdOf('reply', messageId), content, inThread, uuidOf('reply', uuid))
-    const sent = await this.queue.send(new Single(request, judgeReplied), { ...chatBucket(chatId), priority })
-    const { threadId } = sent
-    if (threadId !== null) this.replied({ messageId: sent.messageId, threadId })
-    return sent
+    return await this.queue.send(new Single(request, judgeReplied), { ...chatBucket(chatId), priority })
   }
 
   /**

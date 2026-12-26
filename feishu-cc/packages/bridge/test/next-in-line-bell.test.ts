@@ -5,20 +5,23 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { FeishuError } from '../src/plugins/feishu/contract.ts'
 import { IOREG, presence } from '../src/plugins/next-in-line/presence.ts'
 import { TICK_MS } from '../src/plugins/next-in-line/queue.ts'
 import { STOPPED_MS } from '../src/plugins/next-in-line/stops.ts'
-import { quiet, USER } from './chat-world.ts'
+import { askPath } from '@feishu-cc/mod/protocol'
+import { QUESTIONS, quiet, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
 import { person } from './fixtures/presence.ts'
-import { logLines, scratch } from './helpers.ts'
+import { logLines, scratch, until } from './helpers.ts'
 import {
   AWAY_MS,
   clockText,
   dedupes,
   entry,
+  losesAnswer,
   MINUTE_MS,
   queued,
   said,
@@ -82,7 +85,7 @@ test('at the computer nothing rings, however long a session waits, nor with away
   w.comesBack()
   await w.pass(AWAY_MS + STOPPED_MS)
   assert.equal(w.cards().length, 1)
-  person.now = new Error('ioreg 不在')
+  w.tells(new Error('ioreg 不在'))
   await w.pass(AWAY_MS)
   assert.equal(w.cards().length, 1)
   assert.ok(logLines(w.logFile).some(({ event }) => event === 'next-in-line.no-presence'))
@@ -100,12 +103,12 @@ test('a session taken over rings in its own topic: in that time away the queue d
   await w.session('s1', { name: '修登录' })
   w.open('s2')
   w.stops('s1')
-  await w.rings('s1')
+  w.rings('s1')
   await w.settle()
   w.leaves()
   await w.pass(MINUTE_MS)
   w.stops('s1', '在它的话题里响的')
-  await w.rings('s1')
+  w.rings('s1')
   w.stops('s2')
   await w.pass(AWAY_MS + SEEN_MS)
   // Answered from the phone, it waits no more: the phone rang all the same.
@@ -124,7 +127,7 @@ test('what rang in a topic before the person left does not count, nor a turn the
   await w.session('s1', { name: '修登录' })
   w.open('s2')
   w.stops('s1')
-  await w.rings('s1')
+  w.rings('s1')
   w.stops('s2')
   await w.settle()
   w.leaves()
@@ -137,11 +140,10 @@ test('what rang in a topic before the person left does not count, nor a turn the
 test('an answer written on the card its turn began with rang for nobody: the queue rings for it, and for others', async (t) => {
   const w = await queued(t)
   await w.session('s1', { name: '修登录' })
-  // They press Enter and go; the card of the turn comes seconds later, the answer is written on it.
+  w.stops('s1')
+  w.rings('s1')
   w.does('s1', 'busy')
   w.leaves()
-  await w.walk(3000)
-  await w.rings('s1')
   await w.pass(MINUTE_MS)
   w.stops('s1', '想好了：这么做')
   await w.pass(AWAY_MS + SEEN_MS)
@@ -154,7 +156,7 @@ test('/compact run in a session taken over as they leave is no answer: it stoppe
   await w.session('s1', { name: '修登录' })
   w.open('s2')
   w.stops('s1')
-  await w.rings('s1')
+  w.rings('s1')
   w.stops('s2')
   await w.settle()
   const at = w.clock.now()
@@ -182,8 +184,146 @@ test('a permission asked in the topic after a turn was interrupted and another b
   await w.pass(MINUTE_MS)
   w.histories.set('s1', { updates: [said(w.clock.now(), '先看看')], lastUuid: 'u' })
   w.does('s1', 'waiting', 'permission prompt')
-  await w.rings('s1')
+  w.rings('s1')
   await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 1)
+})
+
+test('a turn interrupted as they go is none to ring for, in a topic or without one', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  for (const sessionId of ['s1', 's2']) {
+    w.does(sessionId, 'busy')
+    w.histories.set(sessionId, { updates: [said(w.clock.now(), '做到一半')], lastUuid: 'u' })
+    w.interrupts(sessionId)
+  }
+  w.leaves(true)
+  await w.pass(AWAY_MS)
+  assert.equal(w.queue().title, '2 个会话在等你')
+  assert.equal(w.cards().length, 1)
+})
+
+test('interrupted, then answered on a card that was there while the bridge was off: the queue rings for the answer', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.stops('s1')
+  w.does('s1', 'busy')
+  w.interrupts('s1')
+  await w.settle()
+  const later = w.clock.now() + 3 * MINUTE_MS
+  w.histories.set('s1', { updates: [said(later, '新的回答，等你定')], lastUuid: 'v', ended: 'answer' })
+  w.clock.advance(5 * MINUTE_MS)
+  await w.restart()
+  await w.settle()
+  assert.match(w.queue().text, /新的回答，等你定/)
+  w.leaves(true)
+  await w.pass(STOPPED_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('a subagent asks hours after its call was made: the session stopped as it asked, and rings five minutes after', async (t) => {
+  const w = await queued(t)
+  w.open('s1', '子代理')
+  w.does('s1', 'busy')
+  w.histories.set('s1', { updates: [entry('tool_call', w.clock.now(), {})], lastUuid: 'u' })
+  w.leaves(true)
+  w.clock.advance(3 * 60 * MINUTE_MS)
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.pass(STOPPED_MS - SEEN_MS)
+  assert.deepEqual([w.queue().title, w.cards().length], ['1 个会话在等你', 1])
+  await w.pass(2 * SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('what a session was held up on before the queue was there stopped it when its transcript says', async (t) => {
+  const w = await queued(t)
+  w.open('s1', '早就停了')
+  w.histories.set('s1', { updates: [entry('tool_call', w.clock.now() - 3 * 60 * MINUTE_MS, {})], lastUuid: 'u' })
+  w.does('s1', 'busy')
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.settle()
+  assert.equal(w.queue().title, '1 个会话在等你')
+  // As on the first start with the plugin: it has nothing of the session.
+  const db = new DatabaseSync(w.store)
+  db.exec("DELETE FROM plugin_kv WHERE plugin = 'next-in-line' AND key = 'stop:s1'")
+  db.close()
+  await w.restart()
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.settle()
+  assert.equal(w.queue().title, '没有会话在等你')
+  assert.match(w.queue().text, /早就停了/)
+})
+
+test('a question asked in the topic rings there, whichever comes first, its card or that the session waits', async (t) => {
+  for (const isFirst of [true, false]) {
+    await t.test(isFirst ? 'its card' : 'that it waits', async (t2) => {
+      const w = await queued(t2, { beside: [QUESTIONS] })
+      await w.session('s1', { name: '修登录' })
+      w.does('s1', 'busy')
+      w.leaves(true)
+      await w.pass(2 * MINUTE_MS)
+      w.histories.set('s1', { updates: [entry('tool_call', w.clock.now(), {})], lastUuid: 'u' })
+      if (!isFirst) w.does('s1', 'waiting', 'input needed')
+      const { threadId } = w.via().bindings.get('s1') ?? {}
+      const question = { question: '强制退出吗？', header: '', multiSelect: false, options: [] }
+      const answered = w.asks(askPath('s1', 'q1'), { asked: { kind: 'choice', questions: [question] } })
+      await until(() => w.side().posted.some((message) => message.threadId === threadId))
+      await w.walk(3000)
+      if (isFirst) w.does('s1', 'waiting', 'input needed')
+      await w.pass(AWAY_MS)
+      assert.equal(w.queue().title, '1 个会话在等你')
+      assert.equal(w.cards().length, 1)
+      await answered
+    })
+  }
+})
+
+test('taken over from the queue as they go, a session rings no more; once it is held up on what its topic does not show, it does', async (t) => {
+  const w = await queued(t, { takeover: true })
+  w.open('s1', '一')
+  w.stops('s1', '要不要提交？')
+  await w.settle()
+  await w.presses(w.cards().at(-1) ?? '', '在飞书接管')
+  w.leaves(true)
+  await w.pass(AWAY_MS)
+  assert.equal(w.cards().length, 1)
+  w.does('s1', 'busy')
+  w.does('s1', 'waiting', 'dialog open')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('an answer that rings while they still sit there does not count for the time after they left', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.does('s2', 'busy')
+  w.does('s1', 'busy')
+  w.leaves()
+  await w.walk(10_000)
+  w.stops('s1', '答完了')
+  w.rings('s1')
+  await w.pass(20 * MINUTE_MS)
+  assert.equal(w.cards().length, 1)
+  w.stops('s2', '要不要提交？')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('an answer that rings counts though the next turn begins at once, and though another card is on its way', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.does('s1', 'busy')
+  w.leaves(true)
+  await w.pass(2 * MINUTE_MS)
+  w.stops('s1', '先这样，等后台的')
+  w.rings('s1')
+  w.does('s1', 'busy')
+  await w.pass(MINUTE_MS)
+  w.stops('s2', '要不要提交？')
+  await w.pass(STOPPED_MS + SEEN_MS)
   assert.equal(w.cards().length, 1)
 })
 
@@ -191,7 +331,7 @@ test('held up in the turn after one that was interrupted, with nothing said in i
   const w = await queued(t)
   await w.session('s1', { name: '修登录' })
   w.stops('s1')
-  await w.rings('s1')
+  w.rings('s1')
   w.does('s1', 'busy')
   w.interrupts('s1')
   await w.settle()
@@ -273,6 +413,38 @@ test('Feishu out of reach when it is to ring: it rings once it is back, but not 
   assert.equal(w.cards().length, 2)
 })
 
+test('Feishu out of reach when it is to ring, and the first to come through is an answer in a topic: it rings there alone', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.stops('s2')
+  await w.settle()
+  w.does('s1', 'busy')
+  w.leaves(true)
+  const back = outage()
+  await w.pass(STOPPED_MS + 2 * MINUTE_MS)
+  back()
+  w.stops('s1', '答完了')
+  w.rings('s1')
+  await w.pass(AWAY_MS)
+  assert.equal(w.cards().length, 1)
+})
+
+test('it rang, Feishu hangs, and the desk is bumped on the locked screen: the time away goes on', async (t) => {
+  const w = await left(t, {}, true)
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  const goesOn = fakeService.hold('patch')
+  w.open('s2')
+  w.stops('s2')
+  await w.pass(4 * MINUTE_MS)
+  w.leaves(true)
+  await w.pass(4 * MINUTE_MS)
+  goesOn()
+  await w.pass(5 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
 test('Feishu out of reach when it is to ring, and nobody waits by the time it is back: it rings for the next who does', async (t) => {
   const w = await left(t)
   const back = outage()
@@ -302,6 +474,81 @@ test('a conversation of before opened with new sessions taken over at once has n
   w.leaves()
   await w.pass(AWAY_MS + SEEN_MS)
   assert.equal(w.cards().length, 2)
+})
+
+test('they come back while nobody waits, and go again: that is another time away', async (t) => {
+  const w = await left(t)
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  w.does('s1', 'busy')
+  // It cannot be told for a while: they are looked for all the same.
+  w.tells(new Error('ioreg 不在'))
+  await w.pass(MINUTE_MS)
+  w.comesBack()
+  await w.pass(MINUTE_MS)
+  // Locked at once: no later look finds them back at the computer.
+  w.leaves(true)
+  w.stops('s1', '新的')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 3)
+})
+
+test('a ring whose answer was lost as they came back is not taken for the ring of the next time away', async (t) => {
+  const w = await left(t)
+  dedupes()
+  await w.pass(AWAY_MS)
+  losesAnswer()
+  for (let gone = 0; w.cards().length === 1 && gone < MINUTE_MS; gone += TICK_MS) await w.pass(TICK_MS)
+  assert.equal(w.cards().length, 2)
+  w.comesBack()
+  await w.pass(MINUTE_MS + TICK_MS)
+  w.leaves()
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 3)
+})
+
+test('turned off while they are away, it looks for them no more', async (t) => {
+  const w = await left(t)
+  await w.pass(AWAY_MS + SEEN_MS)
+  await w.save(['away_after: off'])
+  // The new generation looks once, for its log.
+  await quiet()
+  const before = person.asked
+  await w.pass(MINUTE_MS)
+  assert.equal(person.asked, before)
+})
+
+test('a card of what a session is held up on that came as they sat there counts, though it was there before the session said that it waits', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.does('s1', 'busy')
+  w.rings('s1')
+  await w.walk(3000)
+  w.histories.set('s1', { updates: [entry('tool_call', w.clock.now(), {})], lastUuid: 'u' })
+  w.does('s1', 'waiting', 'permission prompt')
+  await w.settle()
+  w.leaves()
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.queue().title, '1 个会话在等你')
+  assert.equal(w.cards().length, 1)
+})
+
+test('a long answer whose card came before they left takes nothing from one that rang since', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '一' })
+  await w.session('s2', { name: '二' })
+  w.open('s3')
+  for (const sessionId of ['s1', 's2', 's3']) w.does(sessionId, 'busy')
+  const before = w.clock.now()
+  w.leaves(true)
+  await w.pass(2 * MINUTE_MS)
+  w.stops('s1')
+  w.rings('s1')
+  w.stops('s2')
+  w.rings('s2', before)
+  w.stops('s3')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 1)
 })
 
 test('a setting changed from the phone after it rang brings no second ring', async (t) => {

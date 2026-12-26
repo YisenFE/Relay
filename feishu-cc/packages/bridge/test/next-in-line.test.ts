@@ -410,7 +410,7 @@ test('a session forgotten leaves nothing behind', async (t) => {
   w.model(() => '要你定')
   await w.session('s1')
   w.stops('s1', LONG)
-  await w.rings('s1')
+  w.rings('s1')
   await w.pass(ASK_MS + 2 * TICK_MS)
   const kept = (): string[] => {
     const db = new DatabaseSync(w.store, { readOnly: true })

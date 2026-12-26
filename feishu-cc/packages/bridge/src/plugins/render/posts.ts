@@ -16,6 +16,8 @@ export interface TextPost {
   readonly offset: number
   /** Whether the turn went on after it was shown as its answer, which it stays. */
   kept: boolean
+  /** When its message was sent, this text on it; left out for one that was there before the text. */
+  sentAt?: number
 }
 
 /** A card of what Claude did: the blocks from `block` up to `to`. */

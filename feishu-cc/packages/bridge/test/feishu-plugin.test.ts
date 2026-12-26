@@ -23,7 +23,6 @@ import {
   feishuConnection,
   feishuInbound,
   feishuRecalled,
-  feishuReplied,
   PRIORITIES,
 } from '../src/plugins/feishu/contract.ts'
 import { plugin } from '../src/plugins/feishu/index.ts'
@@ -125,7 +124,7 @@ test('the secret is written to neither the log nor the status', async (t) => {
   assert.ok(log.includes(MISSING), 'the log does have the reason the first read failed')
 })
 
-test('the plugin publishes feishu/connection, feishu/inbound, feishu/recalled and feishu/replied, observation hooks the kernel takes as such', async (t) => {
+test('the plugin publishes feishu/connection, feishu/inbound and feishu/recalled, observation hooks the kernel takes as such', async (t) => {
   const w = world(t, {})
   keychain.put(APP_ID, SECRET)
   await w.start()
@@ -136,7 +135,6 @@ test('the plugin publishes feishu/connection, feishu/inbound, feishu/recalled an
       ['feishu/connection', 'parallel', false, 'report'],
       ['feishu/inbound', 'parallel', false, 'report'],
       ['feishu/recalled', 'parallel', false, 'report'],
-      ['feishu/replied', 'parallel', false, 'report'],
     ],
   )
 })
@@ -385,13 +383,13 @@ test("index.ts makes the plugin on its real ports, without activating it: named 
   assert.deepEqual([made.name, made.version], ['feishu', manifest.version])
   assert.ok('setup' in made && typeof made.setup === 'function', 'its setup, never called here, reads the keychain')
   assert.ok('publishes' in made && 'provides' in made && 'deps' in made && 'optional' in made)
-  assert.deepEqual(made.publishes, [feishuConnection, feishuInbound, feishuRecalled, feishuReplied])
+  assert.deepEqual(made.publishes, [feishuConnection, feishuInbound, feishuRecalled])
   assert.deepEqual(made.deps, [inbound, delivery], 'what the intake hands events to: the entry, and a recall delivery')
   assert.deepEqual(made.provides, [feishu], 'declared; each generation binds it in its setup()')
   assert.deepEqual(made.optional, [powerEvent], 'the hook itself, which each generation taps in its setup()')
 })
 
-test('the contract: the feishu service with its actions, the priorities first to last, P1 by default, FeishuError of five kinds with a Feishu code, and the four hooks with their ids', () => {
+test('the contract: the feishu service with its actions, the priorities first to last, P1 by default, FeishuError of five kinds with a Feishu code, and the three hooks with their ids', () => {
   assert.deepEqual(
     [feishu.id, feishu.methods],
     ['feishu', ['download', 'history', 'patch', 'react', 'reply', 'send', 'stream', 'unreact', 'upload']],
@@ -409,8 +407,8 @@ test('the contract: the feishu service with its actions, the priorities first to
   const stopped = new FeishuError('stopped', '插件在停')
   assert.equal(stopped.code, undefined, 'no code when Feishu gave none')
   assert.deepEqual(
-    [feishuConnection.id, feishuInbound.id, feishuRecalled.id, feishuReplied.id],
-    ['feishu/connection', 'feishu/inbound', 'feishu/recalled', 'feishu/replied'],
+    [feishuConnection.id, feishuInbound.id, feishuRecalled.id],
+    ['feishu/connection', 'feishu/inbound', 'feishu/recalled'],
   )
   assert.deepEqual(DISCONNECT_REASONS, ['network', 'credentials', 'failed'])
   const changes: ConnectionChange[] = [

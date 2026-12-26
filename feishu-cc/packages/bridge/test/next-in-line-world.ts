@@ -10,6 +10,7 @@ import { SETTLE_MS, SOON_MS, TICK_MS } from '../src/plugins/next-in-line/queue.t
 import { chatWorld, quiet, registration, type Seen, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
 import { AT_COMPUTER, person } from './fixtures/presence.ts'
+import { shows } from './fixtures/shows.ts'
 import { wired } from './fixtures/wired.ts'
 
 export const MINUTE_MS = 60_000
@@ -30,9 +31,15 @@ export function said(at: number, text: string): SessionUpdate {
 /** A bridge with the plugin, its sessions' transcripts the test's own. */
 export async function queued(
   t: TestContext,
-  { reminder = [] as readonly string[], takeover = false, paired = true, dirs = ['/'] as readonly string[] } = {},
+  {
+    reminder = [] as readonly string[],
+    takeover = false,
+    paired = true,
+    dirs = ['/'] as readonly string[],
+    beside = [] as readonly string[],
+  } = {},
 ) {
-  const w = await chatWorld(t, { reminder: ['reply_notice: true', ...reminder], takeover, paired, dirs })
+  const w = await chatWorld(t, { reminder: ['reply_notice: true', ...reminder], takeover, paired, dirs, beside })
   const histories = new Map<string, History>()
   wired.answer = (request) => {
     if (request.op === 'classify') return { movesSession: false }
@@ -57,11 +64,10 @@ export async function queued(
     w.via().sessions.upsert({ ...registration(sessionId, name), cwd })
     w.via().sessions.setLiveness(sessionId, 'attached')
   }
-  /** The bot puts a message into the topic of `sessionId`, as the plugins that show a session do: the phone rings. */
-  const rings = async (sessionId: string): Promise<void> => {
-    const { rootMessageId, chatId } = w.via().bindings.get(sessionId) ?? assert.fail(`${sessionId} has no topic`)
-    await fakeService.service().reply(rootMessageId, chatId, { text: '回答' }, { inThread: true })
-    await quiet()
+  /** The phone rang at `at` in the topic of `sessionId` for what it waits with, as the plugins that show it there tell. */
+  const rings = (sessionId: string, at = w.clock.now()): void => {
+    const rang = shows.rang ?? assert.fail('nothing shows the sessions')
+    rang(sessionId, at)
   }
   /** The session runs, then stops, the last thing in its transcript `text`, said now. */
   const stops = (sessionId: string, text = '测试都通过了', ended?: History['ended']): void => {
@@ -104,14 +110,34 @@ export async function queued(
       get: () => ({ locked, idleMs: w.clock.now() - from - asleep() }),
     })
   }
+  /** From now on it is told `value` of the person. */
+  const tells = (value: typeof person.now): void => {
+    Object.defineProperty(person, 'now', { configurable: true, enumerable: true, writable: true, value })
+  }
   const comesBack = (): void => {
-    Object.defineProperty(person, 'now', { configurable: true, enumerable: true, writable: true, value: AT_COMPUTER })
+    tells(AT_COMPUTER)
   }
   /** The settings are saved, those of `reminder` and the directories let in. */
   const save = (lines: readonly string[], into: readonly string[] = dirs): Promise<void> =>
     w.reload({ allowlist: [USER], newDirs: [], reminder: ['reply_notice: true', ...lines], dirs: [...into] })
   t.after(comesBack)
-  return { ...w, save, rings, interrupts, histories, pass, settle, open, stops, model, cards, queue, leaves, comesBack }
+  return {
+    ...w,
+    save,
+    rings,
+    interrupts,
+    histories,
+    pass,
+    settle,
+    open,
+    stops,
+    model,
+    cards,
+    queue,
+    leaves,
+    tells,
+    comesBack,
+  }
 }
 
 export type World = Awaited<ReturnType<typeof queued>>

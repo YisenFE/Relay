@@ -160,7 +160,7 @@ export function createRender({ config, store, clock, log, cacheDir, current }: I
         bindings: ctx.use(bindings),
         sync: ctx.use(sync),
         takeover: ctx.use(takeover),
-        back: (sessionId: string) => ctx.use(nextInLine)?.back(sessionId),
+        queue: () => ctx.use(nextInLine),
       }
       const { display, reminder } = config
       const parts: RenderParts = { ...services, store, clock, log, display, reminder, signal: ctx.signal }

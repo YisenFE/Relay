@@ -38,8 +38,8 @@ export interface RenderParts {
   readonly bindings: BindingsService
   readonly sync: SyncService
   readonly takeover: TakeoverService
-  /** The way back to the queue (`next-in-line`); none with that plugin off. */
-  readonly back: NextInLineService['back']
+  /** The queue: the way back to it, and where it is told that the phone rang; undefined with that plugin off. */
+  readonly queue: () => NextInLineService | undefined
   readonly store: Store
   readonly clock: Clock
   readonly log: PluginLog
@@ -629,7 +629,7 @@ export class SessionCards {
       opens: index === 0,
       closes: next === undefined,
       late: late ? spanOf(read) : undefined,
-      back: ending === 'answer' && !late ? this.parts.back(this.sessionId) : undefined,
+      back: ending === 'answer' && !late ? this.parts.queue()?.back(this.sessionId) : undefined,
       bare: false,
     }
     const end = endOf(read, post, next)
@@ -710,6 +710,7 @@ export class SessionCards {
       turn.sheets[index] = sent
       turn.touched = true
       post.messageId = sent.messageId
+      if (post.kind === 'text') post.sentAt = this.parts.clock.now()
       this.save(turn)
       return
     }
@@ -754,15 +755,13 @@ export class SessionCards {
     return binding
   }
 
-  /** The last a turn brings: a message that it failed, for the phone to ring; and the turns before it are let go. */
+  /**
+   * The last a turn brings: a message that it failed, for the phone to ring; the queue is told when the phone rang for
+   * its end; and the turns before it are let go.
+   */
   private async finish(turn: LiveTurn, ending: Ending): Promise<void> {
-    const latest = [...this.turns.values()].at(-1) === turn
-    const text = NOTICES[ending]
-    if (this.parts.reminder.reply_notice && latest && !turn.saved.late && text !== undefined) {
-      const { rootMessageId, chatId } = this.topic()
-      const uuid = `done-${turn.promptId}`.slice(0, 50)
-      await this.unlessRefused(this.parts.feishu.reply(rootMessageId, chatId, { text }, { inThread: true, uuid }))
-    }
+    const rangAt = ending === 'answer' ? answeredAt(turn.saved.posts) : await this.failed(turn, NOTICES[ending])
+    if (rangAt !== undefined) this.parts.queue()?.rang(this.sessionId, rangAt)
     turn.saved.finished = true
     this.save(turn)
     for (const [promptId, other] of this.turns) {
@@ -771,6 +770,16 @@ export class SessionCards {
       this.before.delete(promptId)
       this.parts.store.delete(savedKey(this.sessionId, promptId))
     }
+  }
+
+  /** Says with `text` that the turn failed; when the phone rang for it, undefined when it did not. */
+  private async failed(turn: LiveTurn, text: string | undefined): Promise<number | undefined> {
+    const latest = [...this.turns.values()].at(-1) === turn
+    if (!this.parts.reminder.reply_notice || !latest || turn.saved.late || text === undefined) return undefined
+    const { rootMessageId, chatId } = this.topic()
+    const uuid = `done-${turn.promptId}`.slice(0, 50)
+    const reply = this.parts.feishu.reply(rootMessageId, chatId, { text }, { inThread: true, uuid })
+    return (await this.unlessRefused(reply)) && this.parts.clock.now()
   }
 
   private async unlessRefused<T>(call: Promise<T>): Promise<T | undefined> {
@@ -862,6 +871,12 @@ function endingOf({ interrupted, reason }: CompletedTurn['ended']): Ending {
 const NOTICES: Partial<Record<Ending, string>> = {
   error: '出错停下了，等你处理',
   refusal: 'Claude 拒绝了这次请求，等你输入',
+}
+
+/** When the phone rang for the answer, which the last card holds; undefined for one written on a card that was there. */
+function answeredAt(posts: readonly Post[]): number | undefined {
+  const last = posts.at(-1)
+  return last?.kind === 'text' ? last.sentAt : undefined
 }
 
 /** When what a card shows late was written. */

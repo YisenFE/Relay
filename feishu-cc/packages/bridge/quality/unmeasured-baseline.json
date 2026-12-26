@@ -492,8 +492,15 @@
     {
       "file": "src/plugins/next-in-line/contract.ts",
       "what": "true -> false",
-      "line": "export const nextInLine = service<NextInLineService>('next-in-line', { back: true })",
-      "reason": "The one method of the next-in-line service's token (spec 12.4), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; test/render.test.ts has the render plugin call it."
+      "line": "export const nextInLine = service<NextInLineService>('next-in-line', { back: true, rang: true })",
+      "reason": "A method of the next-in-line service's token (spec 12.3, 12.4), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; test/render.test.ts has the render plugin call both."
+    },
+    {
+      "file": "src/plugins/next-in-line/contract.ts",
+      "what": "true -> false",
+      "line": "export const nextInLine = service<NextInLineService>('next-in-line', { back: true, rang: true })",
+      "nth": 2,
+      "reason": "A method of the next-in-line service's token (spec 12.3, 12.4), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; test/render.test.ts has the render plugin call both."
     }
   ]
 }

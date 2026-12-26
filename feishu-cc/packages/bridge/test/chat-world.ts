@@ -41,8 +41,13 @@ export const CATCHUP = [
 
 /** What makes the topics: the `takeover` plugin as it ships, or a fixture that only answers `topic.create`. */
 const TAKEOVER = fileURLToPath(new URL('../src/plugins/takeover', import.meta.url))
-/** The `next-in-line` plugin, told by the test whether the person is at the computer (fixtures/presence.ts). */
-const NEXT_IN_LINE = fileURLToPath(new URL('fixtures/next-in-line-plugins/next-in-line', import.meta.url))
+/**
+ * The `next-in-line` plugin, told by the test whether the person is at the computer (fixtures/presence.ts), and one that
+ * tells it for the test that the phone rang in a topic (fixtures/shows.ts).
+ */
+const NEXT_IN_LINE = ['next-in-line', 'shows'].map((name) =>
+  fileURLToPath(new URL(`fixtures/next-in-line-plugins/${name}`, import.meta.url)),
+)
 const MAKER = fileURLToPath(new URL('fixtures/wiring-plugins/maker', import.meta.url))
 
 /** The `questions` plugin as it ships. */
@@ -192,7 +197,7 @@ export async function chatWorld(
 ) {
   const root = join(scratch(t, ''), 'plugins')
   mkdirSync(root)
-  const queue = reminder === undefined ? [] : [NEXT_IN_LINE]
+  const queue = reminder === undefined ? [] : NEXT_IN_LINE
   for (const dir of [...PLUGINS, takeover ? TAKEOVER : MAKER, ...queue, ...beside]) standIn(root, dir)
   const settings = settingsOf(paired, newDirs, reminder, dirs)
   const w = world(t, settings, [root])

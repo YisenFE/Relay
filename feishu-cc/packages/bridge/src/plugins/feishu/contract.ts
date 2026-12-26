@@ -255,14 +255,6 @@ export interface Recall {
   readonly outcome: Withdrawn['outcome']
 }
 
-/** A message the bot put into a topic: a new one, which the phone rings for, and not a card changed in place. */
-export interface InTopic {
-  readonly messageId: string
-  readonly threadId: string
-  /** When Feishu had it, in ms on the plugin's clock. */
-  readonly at: number
-}
-
 /** The connection to Feishu changed (spec §5.4): an observation hook on root, the plugin's own. */
 export const feishuConnection = hook.parallel<[change: ConnectionChange]>('feishu/connection')
 
@@ -271,6 +263,3 @@ export const feishuInbound = hook.parallel<[message: GroupMessage]>('feishu/inbo
 
 /** A message was recalled, and the core was told (spec §5.4): an observation hook on root, the plugin's own. */
 export const feishuRecalled = hook.parallel<[recall: Recall]>('feishu/recalled')
-
-/** The bot put a message into a topic (spec §5.4): an observation hook on root, the plugin's own. */
-export const feishuReplied = hook.parallel<[message: InTopic]>('feishu/replied')

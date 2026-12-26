@@ -27,7 +27,9 @@ export interface Stop {
   readonly waitingFor: string | null
   /** When the bridge saw it stop, in ms. */
   readonly seenAt: number
-  /** When the last thing in its transcript was written, once that is read; until then, `seenAt`. */
+  /** Whether it had stopped before the bridge saw it: since when, only its transcript says. */
+  readonly isFound: boolean
+  /** When the last thing of its turn was written, once that is read; until then, and for one held up, `seenAt`. */
   readonly since: number
   /** When its transcript was last read for it, in ms; null before, when it is not shown. */
   readonly readAt: number | null
@@ -43,9 +45,10 @@ export interface Stop {
   readonly ending: NonNullable<History['ended']> | null
 }
 
-export function newStop({ state, waitingFor }: Pick<SessionState, 'state' | 'waitingFor'>, seenAt: number): Stop {
+export function newStop(now: Pick<SessionState, 'state' | 'waitingFor'>, seenAt: number, isFound: boolean): Stop {
+  const { state, waitingFor } = now
   const unread = { readAt: null, said: null, isPart: false, held: null, blank: false }
-  return { state, waitingFor, seenAt, since: seenAt, ...unread, ending: null }
+  return { state, waitingFor, seenAt, isFound, since: seenAt, ...unread, ending: null }
 }
 
 /** The stop the store gave back; undefined when it holds none. */
@@ -57,23 +60,31 @@ export function asStop(value: unknown): Stop | undefined {
 export function readInto(stop: Stop, history: History | undefined, readAt: number): Stop {
   if (history === undefined) return { ...stop, readAt }
   const answer = latestAnswer(history)
+  const since = sinceOf(stop, history)
+  // Read before, and written on since: another turn ended while the bridge was away.
+  const isAnother = stop.readAt !== null && since > stop.since
   return {
     ...stop,
     readAt,
-    since: lastAt(history) ?? stop.seenAt,
+    since,
     ...wordsOf(answer ?? ''),
     held: heldOn(history.updates.at(-1)),
     blank: answer === undefined,
-    ending: stop.ending ?? history.ended ?? null,
+    ending: (isAnother ? null : stop.ending) ?? history.ended ?? null,
   }
 }
 
-/** What a slash command leaves in a transcript, `/compact` its notice: no turn, and nobody waits for longer by it. */
-const OF_COMMANDS = ['command', 'command_output', 'notice']
+/** What a session is held up on may be a subagent's, of which its transcript has nothing: it stopped as it was seen to. */
+function sinceOf({ state, isFound, seenAt }: Stop, history: History): number {
+  return state === 'idle' || isFound ? (lastAt(history) ?? seenAt) : seenAt
+}
+
+/** What is said and done in a turn. A command's lines, `/compact`'s notice and the mark of a turn's end come after. */
+const OF_TURNS = ['message_chunk', 'tool_call', 'tool_call_update']
 
 /** When the last thing of a turn in the transcript was written; undefined when it does not say. */
 function lastAt({ updates }: History): number | undefined {
-  const ofTurns = updates.filter(({ kind }) => !OF_COMMANDS.includes(kind))
+  const ofTurns = updates.filter(({ kind }) => OF_TURNS.includes(kind))
   const moments = ofTurns.flatMap(({ content }) => argument(content, 'at') ?? [])
   return moments.filter((at) => typeof at === 'number').at(-1)
 }
@@ -117,14 +128,6 @@ export function isToAsk({ stop: { state, ending, isPart, since }, asked }: Waiti
   return state === 'idle' && ending !== 'interrupted' && isPart && asked === undefined && now - since >= ASK_MS
 }
 
-/**
- * Whether the phone rang in the session's own topic for this stop: a message came there after it, its answer or what it
- * is held up on. One that came before, such as the card of a turn that runs, says nothing of it.
- */
-export function isTold({ topic, told, stop }: Waiting): boolean {
-  return topic !== undefined && told !== null && told >= stop.since
-}
-
 function heldUp(waitingFor: string | null, held: string | null): string {
   if (waitingFor === 'permission prompt') return held === null ? '停在确认框上，等你允许或拒绝' : `等你批准：${held}`
   if (waitingFor === 'input needed') return held === null ? '问了你一个问题，等你回答' : `问你：${held}`
@@ -139,8 +142,8 @@ export interface Waiting {
   readonly topic: Topic | undefined
   /** Whether it was taken over just now, its topic on the way. */
   readonly isComing: boolean
-  /** When the bot last put a message into its topic, in ms; null when that is not known. */
-  readonly told: number | null
+  /** When it was last told that the phone rang for it in its topic, in ms; 0 for never. */
+  readonly told: number
   /** What the model was asked of this stop; undefined before. */
   readonly asked: Asked | undefined
 }
@@ -170,10 +173,16 @@ export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
   return waiting.filter((one) => now - one.stop.since >= STOPPED_MS && isUntold(one))
 }
 
-/** One without a topic, unless that is on its way; or one whose answer was written on a card that was there already. */
-function isUntold(one: Waiting): boolean {
-  if (one.topic === undefined) return !one.isComing
-  return one.told !== null && one.stop.ending !== 'interrupted' && !isTold(one)
+/** The card of what a session is held up on may be there this long before the session says that it waits. */
+const ASKED_MS = 10_000
+
+/**
+ * One without a topic, unless that is on its way, or one the phone did not ring for in its topic. The person knows of
+ * a turn they interrupted.
+ */
+function isUntold({ topic, isComing, told, stop: { state, since, ending } }: Waiting): boolean {
+  if (ending === 'interrupted') return false
+  return topic === undefined ? !isComing : told < (state === 'idle' ? since : since - ASKED_MS)
 }
 
 /** Whether the person is at the computer, as far as it can tell. */
@@ -200,17 +209,16 @@ export interface Away {
   readonly idleMs: number
 }
 
-/** Two looks further apart do not follow each other: the computer slept in between, or the bridge was busy. */
+/** Two looks further apart do not follow each other: the computer slept in between. */
 export const GAP_MS = 75_000
 
 /**
- * The time away the person is found in at `now`: `before`, which goes on, or a new one. A touch on a locked screen ends
- * none: somebody passed. Over a sleep it goes on when it is untouched for as long as before, or longer.
+ * The time away the person is found in at `now`: `before`, which goes on until they are found at work, or a new one. A
+ * touch on a locked screen ends none: somebody passed.
  */
 export function awayOn(before: Away | undefined, { idleMs }: Presence, now: number): Away {
   const isNear = before !== undefined && now - before.seenAt <= GAP_MS
-  const goesOn = isNear || (before !== undefined && idleMs >= before.idleMs)
-  return { since: goesOn ? before.since : now - idleMs, from: isNear ? before.from : now, seenAt: now, idleMs }
+  return { since: before?.since ?? now - idleMs, from: isNear ? before.from : now, seenAt: now, idleMs }
 }
 
 /** How long the person must be found away before that is sure: a computer that wakes shows its lock screen first. */

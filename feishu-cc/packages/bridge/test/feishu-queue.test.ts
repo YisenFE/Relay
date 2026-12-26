@@ -36,16 +36,8 @@ function world(cacheDir = '/nonexistent/feishu') {
   const desk = new Desk(clock)
   const queue = new SendQueue(new Api(desk.fake.port, APP_ID, SECRET, clock, () => undefined), clock)
   const attachments = new Attachments(cacheDir, clock, { write: () => undefined })
-  const replied: { readonly messageId: string; readonly threadId: string }[] = []
-  const actions = new Actions({
-    queue,
-    attachments,
-    streaming: new Streaming(clock),
-    replied: (message) => {
-      replied.push(message)
-    },
-  })
-  return { clock, desk, queue, actions, replied, start: clock.now() }
+  const actions = new Actions({ queue, attachments, streaming: new Streaming(clock) })
+  return { clock, desk, queue, actions, start: clock.now() }
 }
 
 /** A card whose `n` tells it apart. */
@@ -97,8 +89,8 @@ test("send posts a message to a user by open_id or to a chat by chat_id, as text
   )
 })
 
-test("reply posts to the message's reply endpoint: with inThread, reply_in_thread true, resolving with the topic's ID, and told as put there; without, reply_in_thread false, no topic, and nothing told", async () => {
-  const { desk, actions, replied } = world()
+test("reply posts to the message's reply endpoint: with inThread, reply_in_thread true, resolving with the topic's ID; without, reply_in_thread false and no topic", async () => {
+  const { desk, actions } = world()
   assert.deepEqual(await actions.reply('om_root', 'oc_a', { text: 'first' }, { inThread: true, uuid: 'u-1' }), {
     messageId: 'om_1',
     chatId: 'oc_r',
@@ -124,7 +116,6 @@ test("reply posts to the message's reply endpoint: with inThread, reply_in_threa
       ],
     ],
   )
-  assert.deepEqual(replied, [{ messageId: 'om_1', threadId: 'omt_1' }])
 })
 
 test('patch puts a card in place with a PATCH of the message, its content the card as JSON and no uuid; it resolves sent', async () => {
