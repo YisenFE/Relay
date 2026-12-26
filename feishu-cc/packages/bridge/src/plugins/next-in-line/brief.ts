@@ -1,5 +1,5 @@
 // What a session wants of the person, said in one line by a small model (spec §12.5): what is asked of it, and what is
-// taken of its answer.
+// taken of its answer. Pure functions; asker.ts asks.
 
 import { brief } from '../../ui/card.ts'
 

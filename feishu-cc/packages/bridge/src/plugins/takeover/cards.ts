@@ -5,7 +5,7 @@ import { basename } from 'node:path'
 import type { History, Session, SessionUpdate, Takeover } from '../../host/contract.ts'
 import { brief, button, card, type Element, markdown, note, plain, row, type Tone } from '../../ui/card.ts'
 import type { Card } from '../feishu/contract.ts'
-import { cutText, shownText, TABLES } from '../render/text.ts'
+import { bytesOf, cutText, shownText, TABLES } from '../render/text.ts'
 import { textAt } from './parts.ts'
 
 /** How the plugin's buttons are named: the keys it answers `card.action` by. */
@@ -105,10 +105,17 @@ export function openingCard(session: Session, { answer = '', first = '', bare = 
 
 function latestOf(answer: string, bare: boolean): Element[] {
   if (answer.trim() === '') return []
-  const end = cutText(answer, 0, ROOM)
+  const end = bare ? bareEnd(answer) : cutText(answer, 0, ROOM)
   const shown = bare ? plain(answer.slice(0, end)) : shownText(answer, 0, end)
   const rest = end < answer.length ? [note('没放完，后面的点上面那张卡片的“完整记录”看。')] : []
   return [note('最近一次回答'), markdown(shown), ...rest]
+}
+
+/** Where `answer` without its Markdown is cut to fit: each mark made harmless takes the room of several. */
+function bareEnd(answer: string): number {
+  let end = answer.length
+  while (bytesOf(plain(answer.slice(0, end))) > ROOM.bytes) end = Math.floor(end * 0.8)
+  return end
 }
 
 /** The latest thing the assistant said in `history`; undefined when it said nothing. */

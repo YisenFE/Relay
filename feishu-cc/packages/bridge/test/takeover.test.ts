@@ -233,6 +233,15 @@ test('the takeover note has the whole latest answer, as it is written; without i
   assert.match(await noteOf('s-2'), /&#42;&#42;要不要提交&#42;&#42;/)
   says('一行话。\n'.repeat(4000))
   assert.match(await noteOf('s-3'), /没放完，后面的点上面那张卡片的“完整记录”看/)
+  // Each mark made harmless takes the room of several: it still fits the 30 KB Feishu takes.
+  says('| `a_b` | **x** | [c] |\n'.repeat(900))
+  fakeService.refuse('reply', 230099)
+  assert.match(await noteOf('s-4'), /没放完/)
+  // Refused either way, the topic comes without it.
+  says('**要不要提交**？')
+  fakeService.refuse('reply', 230099)
+  fakeService.refuse('reply', 230099)
+  assert.match(await noteOf('s-5'), /在这个话题里发消息，就是对它说话/)
 })
 
 test('/feishu off, 停止接管 and 重新接管: the header card shows the state, the topic stays the same', async (t) => {

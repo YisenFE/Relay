@@ -42,7 +42,7 @@ export function rootCard(topic?: Topic): Card {
 export function queueCard({ waiting, aside }: Line, now: number): Card {
   const title = waiting.length === 0 ? '没有会话在等你' : `${String(waiting.length)} 个会话在等你`
   const [first] = waiting
-  const longest = first === undefined ? '' : `。最久的是「${nameOf(first.session)}」：${wants(first.stop)}`
+  const longest = first === undefined ? '' : `。最久的是「${nameOf(first.session)}」：${wants(first)}`
   return card(
     [
       ...(waiting.length === 0 ? [note('哪个会话停下来等你，会自己出现在这里。')] : linesOf(waiting, now)),
@@ -58,15 +58,17 @@ function linesOf(all: readonly Waiting[], now: number): Element[] {
   return more > 0 ? [...lines, note(`还有 ${String(more)} 个，前面的回掉了就排上来`)] : lines
 }
 
-function lineOf({ session, stop, takenOver, topic }: Waiting, now: number): Element {
+function lineOf(one: Waiting, now: number): Element {
+  const { session, stop, topic, isComing } = one
   const { sessionId, cwd, name } = session
   // Without a name of its own a session is called by its directory.
   const where = name === null ? '' : ` · ${plain(basename(cwd))}`
   const when = `<font color='grey'>${stoppedText(stop.since, now)}${where}</font>`
-  const words = `**${plain(nameOf(session))}**\n${plain(wants(stop))}\n${when}`
-  if (!takenOver) return listed(markdown(words), [button('在飞书接管', TAKEOVER.on, { sessionId })])
-  if (topic === undefined) return markdown(`${words}\n<font color='grey'>正在建它的话题…</font>`)
-  return listed(markdown(words), [topicButton('进话题', topic, 'primary')])
+  const words = `**${plain(nameOf(session))}**\n${plain(wants(one))}\n${when}`
+  if (topic !== undefined) return listed(markdown(words), [topicButton('进话题', topic, 'primary')])
+  if (isComing) return markdown(`${words}\n<font color='grey'>正在建它的话题…</font>`)
+  // One taken over whose topic did not come gets it by the same button.
+  return listed(markdown(words), [button('在飞书接管', TAKEOVER.on, { sessionId })])
 }
 
 /** `17:54 停下`, with the day when that is not today. */

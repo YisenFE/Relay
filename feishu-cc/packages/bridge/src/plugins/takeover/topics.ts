@@ -74,14 +74,17 @@ export class Topics {
     // Made again after a crash, the topic of a form's card gets no second note: Feishu knows the first by its uuid.
     const options = { inThread: true, priority: 'P1', uuid: `topic-${messageId}` } as const
     const service = this.parts.ctx.use(feishu)
-    const post = (bare: boolean): Promise<Replied> =>
-      service.reply(messageId, header.chatId ?? user, { card: openingCard(session, { ...opening, bare }) }, options)
-    const replied = await post(false).catch((error: unknown) => {
-      // Without its note there is no topic: Markdown Feishu will not have must not stand in the way.
+    const post = (said: Opening): Promise<Replied> =>
+      service.reply(messageId, header.chatId ?? user, { card: openingCard(session, said) }, options)
+    // Without its note there is no topic: what Feishu will not have must not stand in the way.
+    const without = (said: Opening) => (error: unknown) => {
       if (!refused(error)) throw error
       this.parts.log.write('warn', 'takeover.opening-refused', { session: session.sessionId, error })
-      return post(true)
-    })
+      return post(said)
+    }
+    const replied = await post(opening)
+      .catch(without({ ...opening, bare: true }))
+      .catch(without({ first: opening.first }))
     const chatId = header.chatId ?? replied.chatId
     if (replied.threadId === null || chatId === null) throw new Error('Feishu gave no topic for the opening note')
     return { chatId, rootMessageId: messageId, threadId: replied.threadId }

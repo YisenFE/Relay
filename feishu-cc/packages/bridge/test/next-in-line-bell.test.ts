@@ -1,0 +1,231 @@
+// When the phone rings for 叫号机 (spec §12.3), on the real core and the fake Feishu (test/next-in-line-world.ts): once for
+// a time away in which a session waits that nothing else tells of, and never at the computer. And how it is told whether
+// the person is there (src/plugins/next-in-line/presence.ts).
+
+import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { FeishuError } from '../src/plugins/feishu/contract.ts'
+import { IOREG, presence } from '../src/plugins/next-in-line/presence.ts'
+import { TICK_MS } from '../src/plugins/next-in-line/queue.ts'
+import { STOPPED_MS } from '../src/plugins/next-in-line/stops.ts'
+import { quiet, USER } from './chat-world.ts'
+import { fakeService } from './fake-feishu-service.ts'
+import { person } from './fixtures/presence.ts'
+import { logLines, scratch } from './helpers.ts'
+import { AWAY_MS, dedupes, MINUTE_MS, queued, said, SEEN_MS, type World } from './next-in-line-world.ts'
+
+/** One session waits, its card there, and the person leaves. */
+async function left(t: TestContext, options: Parameters<typeof queued>[1] = {}, locked = false): Promise<World> {
+  const w = await queued(t, options)
+  w.open('s1', '修登录')
+  w.stops('s1', '旧设备要不要强制退出？')
+  await w.settle()
+  w.leaves(locked)
+  return w
+}
+
+test('away for 15 minutes with a session waiting, the phone rings once: the card is sent anew and the one before shrinks to a line', async (t) => {
+  const w = await left(t)
+  await w.pass(AWAY_MS - TICK_MS)
+  assert.equal(w.cards().length, 1)
+  await w.pass(SEEN_MS)
+  const [before = '', card = ''] = w.cards()
+  assert.equal(w.cards().length, 2)
+  assert.match(w.shows(before).text, /叫过一次，看最新的那张/)
+  assert.equal(w.shows(before).buttons.size, 0)
+  assert.equal(w.shows(card).title, '1 个会话在等你')
+  const content = JSON.stringify(w.side().posted.at(-1)?.content)
+  assert.match(content, /1 个会话在等你。最久的是「修登录」：旧设备要不要强制退出？/)
+  // Another stops, and the bridge starts anew, in the same time away.
+  w.open('s2')
+  w.stops('s2')
+  await w.pass(AWAY_MS)
+  await w.restart()
+  await w.pass(AWAY_MS)
+  assert.equal(w.cards().length, 2)
+  assert.match(w.shows(card).text, /修登录/)
+  const [rang] = logLines(w.logFile).filter(({ event }) => event === 'next-in-line.rang')
+  assert.deepEqual(
+    [rang?.['detail']].map((detail) => (detail as { due: number }).due),
+    [1],
+  )
+  // Back, and away again.
+  w.comesBack()
+  await w.pass(SEEN_MS)
+  w.leaves()
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 3)
+})
+
+test('a locked screen is away at once, but a session rings only after five minutes', async (t) => {
+  const w = await left(t, {}, true)
+  await w.pass(STOPPED_MS - SEEN_MS)
+  assert.equal(w.cards().length, 1)
+  await w.pass(3 * TICK_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('at the computer nothing rings, however long a session waits, nor with away_after off, nor when it cannot be told', async (t) => {
+  const w = await left(t)
+  w.comesBack()
+  await w.pass(AWAY_MS + STOPPED_MS)
+  assert.equal(w.cards().length, 1)
+  person.now = new Error('ioreg 不在')
+  await w.pass(AWAY_MS)
+  assert.equal(w.cards().length, 1)
+  assert.ok(logLines(w.logFile).some(({ event }) => event === 'next-in-line.no-presence'))
+})
+
+test('with away_after off nothing rings, nor is the person looked for', async (t) => {
+  const w = await left(t, { reminder: ['away_after: off'] })
+  const before = person.asked
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.deepEqual([w.cards().length, person.asked], [1, before])
+})
+
+test('a session taken over rings in its own topic: in that time away the queue does not ring, answered or not', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.stops('s1')
+  await w.settle()
+  w.leaves()
+  await w.pass(MINUTE_MS)
+  w.stops('s1', '在它的话题里响的')
+  w.stops('s2')
+  await w.pass(AWAY_MS + SEEN_MS)
+  // Answered from the phone, it waits no more: the phone rang all the same.
+  w.does('s1', 'busy')
+  await w.pass(AWAY_MS)
+  assert.equal(w.cards().length, 1)
+  w.comesBack()
+  await w.pass(TICK_MS)
+  w.leaves()
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('what rang in a topic before the person left does not count, nor a turn they interrupted as they went', async (t) => {
+  const w = await queued(t)
+  await w.session('s1', { name: '修登录' })
+  w.open('s2')
+  w.stops('s1')
+  w.stops('s2')
+  await w.settle()
+  w.leaves()
+  await w.walk(50)
+  w.stops('s1', '做到一半', 'interrupted')
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('the lid opened on the lock screen after a sleep: the person sits there, nothing rings', async (t) => {
+  const w = await left(t, {}, true)
+  w.clock.jump(60 * MINUTE_MS)
+  await w.pass(TICK_MS)
+  w.comesBack()
+  await w.pass(MINUTE_MS)
+  assert.equal(w.cards().length, 1)
+})
+
+test('Feishu out of reach when it is to ring: it rings once it is back, but not when the person is by then', async (t) => {
+  const outage = (): void => {
+    const { side } = fakeService
+    const reply = side.reply.bind(side)
+    side.reply = () => {
+      throw new FeishuError('transient', '连不上飞书')
+    }
+    back = () => {
+      side.reply = reply
+    }
+  }
+  let back = (): void => undefined
+  const w = await left(t)
+  outage()
+  await w.pass(AWAY_MS + 5 * MINUTE_MS)
+  // The card there goes on showing the queue meanwhile.
+  assert.equal(w.queue().title, '1 个会话在等你')
+  w.comesBack()
+  await w.pass(MINUTE_MS + TICK_MS)
+  back()
+  await w.pass(5 * MINUTE_MS)
+  assert.equal(w.cards().length, 1)
+  w.leaves()
+  outage()
+  await w.pass(AWAY_MS + 5 * MINUTE_MS)
+  back()
+  await w.pass(2 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('a conversation of before opened with new sessions taken over at once has no topic yet: it can be entered, and rings', async (t) => {
+  const w = await queued(t, { takeover: true })
+  await w.reload({ allowlist: [USER], newDirs: [], reminder: ['reply_notice: true'], dirs: ['/'], defaultNew: true })
+  w.histories.set('s1', { updates: [said(w.clock.now(), '要不要提交？')], lastUuid: 'u' })
+  w.open('s1', '旧会话')
+  w.via().sessions.setState('s1', { state: 'idle', waitingFor: null, promptId: null })
+  await w.settle()
+  await w.pass(MINUTE_MS)
+  assert.equal(w.via().takeover.get('s1')?.enabled, true)
+  assert.deepEqual([...w.queue().buttons.keys()], ['在飞书接管'])
+  w.leaves()
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('a setting changed from the phone after it rang brings no second ring', async (t) => {
+  const w = await left(t)
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  await w.save(['away_after: 30m'])
+  await w.pass(30 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+})
+
+test('back and away again while the bridge was off is another time away', async (t) => {
+  const w = await left(t)
+  await w.pass(AWAY_MS + SEEN_MS)
+  assert.equal(w.cards().length, 2)
+  w.clock.advance(60 * MINUTE_MS)
+  w.leaves()
+  w.clock.advance(AWAY_MS)
+  await w.restart()
+  w.stops('s1', '新的')
+  await w.pass(STOPPED_MS + SEEN_MS)
+  assert.equal(w.cards().length, 3)
+})
+
+test('a setting saved while the card that rings is on its way: it is there once', async (t) => {
+  const w = await left(t)
+  dedupes()
+  await w.pass(AWAY_MS)
+  const goesOn = fakeService.hold('reply')
+  await w.pass(TICK_MS)
+  const saved = w.save(['away_after: 10m'])
+  await quiet()
+  goesOn()
+  await saved
+  await w.pass(30 * MINUTE_MS)
+  assert.equal(w.cards().length, 2)
+  assert.equal(fakeService.calls('reply').length, 3)
+  assert.match(w.shows(w.cards()[0] ?? '').text, /看最新的那张/)
+})
+
+/** An executable of the test's own in place of `ioreg`, which says `root` of the console and `input` of the keyboard. */
+function ioreg(t: TestContext, root: string, input: string): string {
+  const path = join(scratch(t, ''), 'ioreg')
+  writeFileSync(path, `#!/bin/sh\nif [ "$2" = Root ]; then echo '${root}'; else echo '${input}'; fi\n`, { mode: 0o755 })
+  return path
+}
+
+test('ioreg says how long nothing was touched, and whether the screen is locked, when it does; without the first it is an error', async (t) => {
+  assert.equal(IOREG, '/usr/sbin/ioreg')
+  const idle = '      "HIDIdleTime" = 30070995166'
+  assert.deepEqual(await presence(ioreg(t, '"IOConsoleLocked" = No', idle)), { locked: false, idleMs: 30_070 })
+  assert.deepEqual(await presence(ioreg(t, '"IOConsoleLocked" = Yes', idle)), { locked: true, idleMs: 30_070 })
+  assert.deepEqual(await presence(ioreg(t, '', idle)), { locked: null, idleMs: 30_070 })
+  await assert.rejects(presence(ioreg(t, '', '')), /does not say/)
+  await assert.rejects(presence(join(scratch(t, ''), 'none')), /ioreg failed/)
+})

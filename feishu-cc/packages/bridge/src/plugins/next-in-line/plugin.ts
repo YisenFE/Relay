@@ -1,13 +1,14 @@
 // The `next-in-line` plugin's constructor (spec §12), 叫号机: which sessions wait for the person, on one card in a topic of
-// its own, each with the way into its topic. This file wires; the work is in queue.ts (who waits, and when the phone
-// rings), board.ts (the topic and its card) and stops.ts (the rules).
+// its own, each with the way into its topic. This file wires; the work is in queue.ts (who waits), board.ts (the topic and its
+// card), bell.ts (when the phone rings), asker.ts (what a session wants, in a line) and stops.ts (the rules).
 
 import { type CardAnswer, type FactoryInput, host } from '../../host/contract.ts'
 import { provide } from '@excitedjs/dreamux-kernel'
 import manifest from '../../../package.json' with { type: 'json' }
+import type { AskPresence } from './bell.ts'
 import { pastReminder } from './cards.ts'
 import { nextInLine } from './contract.ts'
-import { type AskPresence, DEPS, Queue } from './queue.ts'
+import { DEPS, Queue } from './queue.ts'
 
 /** The buttons of the plugin before this one, on cards still in the chat. */
 const PAST = ['idle-reminder.snooze', 'idle-reminder.mute', 'idle-reminder.choose', 'idle-reminder.threshold']

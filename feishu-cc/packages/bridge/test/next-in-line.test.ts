@@ -1,119 +1,38 @@
 // The `next-in-line` plugin (spec §12), 叫号机, as the person sees it, on the real core and the fake Feishu
-// (test/chat-world.ts): who is on its card and in what order, how one gets from there into a session's topic, and when
-// the phone rings. And how it tells whether the person is at the computer (src/plugins/next-in-line/presence.ts).
+// (test/next-in-line-world.ts): who is on its card, for what and in what order, how one gets from there into a session's
+// topic, and what becomes of the topic and the card when Feishu refuses or cannot be reached. When the phone rings is in
+// next-in-line-bell.test.ts.
 
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { test, type TestContext } from 'node:test'
+import { test } from 'node:test'
 import { defaults } from '../src/host/config-schema.ts'
-import type { FactoryInput, History, Json, SessionUpdate } from '../src/host/contract.ts'
+import type { FactoryInput, Json } from '../src/host/contract.ts'
 import { FeishuError } from '../src/plugins/feishu/contract.ts'
 import { LINES } from '../src/plugins/next-in-line/cards.ts'
 import { plugin } from '../src/plugins/next-in-line/index.ts'
-import { IOREG, presence } from '../src/plugins/next-in-line/presence.ts'
-import { RETRY_MS, SETTLE_MS, SOON_MS, TICK_MS } from '../src/plugins/next-in-line/queue.ts'
-import { ASIDE_MS, ASK_MS, STOPPED_MS } from '../src/plugins/next-in-line/stops.ts'
-import { chatWorld, linkTo, quiet, registration, type Seen, seen, USER } from './chat-world.ts'
+import { RETRY_MS, SOON_MS, TICK_MS } from '../src/plugins/next-in-line/queue.ts'
+import { ASIDE_MS, ASK_MS, COMING_MS } from '../src/plugins/next-in-line/stops.ts'
+import { linkTo, quiet, seen, USER } from './chat-world.ts'
 import { fakeService } from './fake-feishu-service.ts'
-import { AT_COMPUTER, person } from './fixtures/presence.ts'
 import { wired } from './fixtures/wired.ts'
-import { logLines, scratch, until } from './helpers.ts'
+import { until } from './helpers.ts'
+import {
+  AWAY_MS,
+  clockText,
+  dedupes,
+  entry,
+  linkOn,
+  losesAnswer,
+  MINUTE_MS,
+  queued,
+  said,
+  SEEN_MS,
+  type World,
+} from './next-in-line-world.ts'
 
-const MINUTE_MS = 60_000
-const AWAY_MS = 15 * MINUTE_MS
-
-/** Something of a turn in a transcript, written at `at`. */
-function entry(kind: string, at: number, content: Readonly<Record<string, Json>>): SessionUpdate {
-  return { kind, uuid: `${kind}-${String(at)}`, promptId: 'p-1', committed: true, content: { ...content, at } }
-}
-
-function said(at: number, text: string): SessionUpdate {
-  return entry('message_chunk', at, { role: 'assistant', text })
-}
-
-/** A bridge with the plugin, its sessions' transcripts the test's own. */
-async function queued(
-  t: TestContext,
-  { reminder = [] as readonly string[], takeover = false, paired = true, dirs = ['/'] as readonly string[] } = {},
-) {
-  const w = await chatWorld(t, { reminder: ['reply_notice: true', ...reminder], takeover, paired, dirs })
-  const histories = new Map<string, History>()
-  wired.answer = (request) => {
-    if (request.op === 'classify') return { movesSession: false }
-    if (request.op !== 'history') return undefined
-    return { history: histories.get(request.sessionId) ?? { updates: [], lastUuid: null } }
-  }
-  /** Time passes, one round of the plugin after another. */
-  const pass = async (ms: number): Promise<void> => {
-    for (let gone = 0; gone < ms; gone += TICK_MS) {
-      await w.walk(Math.min(TICK_MS, ms - gone))
-      await quiet()
-    }
-  }
-  /** What a change brings is on the card. */
-  const settle = async (): Promise<void> => {
-    for (const ms of [SOON_MS, SETTLE_MS, SOON_MS]) {
-      await w.walk(ms)
-      await quiet()
-    }
-  }
-  const open = (sessionId: string, name: string | null = null, cwd = '/home/u/project'): void => {
-    w.via().sessions.upsert({ ...registration(sessionId, name), cwd })
-    w.via().sessions.setLiveness(sessionId, 'attached')
-  }
-  /** The session runs, then stops, the last thing in its transcript `text`, said now. */
-  const stops = (sessionId: string, text = '测试都通过了', ended?: History['ended']): void => {
-    w.does(sessionId, 'busy')
-    const updates = [said(w.clock.now(), text)]
-    histories.set(sessionId, { updates, lastUuid: 'u', ...(ended === undefined ? {} : { ended }) })
-    w.does(sessionId, 'idle')
-  }
-  /** The cards of the topic, the first message of it left out, by their IDs. */
-  const cards = (): string[] =>
-    w.side().posted.flatMap(({ threadId, messageId }) => (threadId === null ? [] : messageId))
-  /** What a model is asked from now on, by session, each answered with what `say` gives; a hold keeps it waiting. */
-  const model = (say: (text: string) => string | undefined): (readonly [string, string])[] => {
-    const asked: (readonly [string, string])[] = []
-    const before = wired.answer
-    wired.answer = (request) => {
-      if (request.op !== 'ask') return before(request)
-      asked.push([request.sessionId, request.text])
-      const line = say(request.text)
-      return line === undefined ? { failed: '模型没有回答' } : { said: line }
-    }
-    return asked
-  }
-  /** What the queue shows now. */
-  const queue = () => w.shows(cards().at(-1) ?? assert.fail('no card of the queue'))
-  /** The person leaves the computer now, and nothing is touched from then on. */
-  const leaves = (locked = false): void => {
-    const from = w.clock.now()
-    Object.defineProperty(person, 'now', {
-      configurable: true,
-      enumerable: true,
-      get: () => ({ locked, idleMs: w.clock.now() - from }),
-    })
-  }
-  const comesBack = (): void => {
-    Object.defineProperty(person, 'now', { configurable: true, enumerable: true, writable: true, value: AT_COMPUTER })
-  }
-  t.after(comesBack)
-  return { ...w, histories, pass, settle, open, stops, model, cards, queue, leaves, comesBack }
-}
-
-type World = Awaited<ReturnType<typeof queued>>
-
-/** The link the button `label` of a card opens. */
-function linkOn({ buttons }: Seen, label: string): string {
-  const link = buttons.get(label)
-  return typeof link === 'string' ? link : assert.fail(`${label} opens no link`)
-}
-
-/** The clock's time of day at `at`, as a line has it. */
-function clockText(at: number): string {
-  const date = new Date(at)
-  return [date.getHours(), date.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':')
+/** How many topics were made: each has a first message in the main chat. */
+function roots(w: World): number {
+  return w.side().posted.filter(({ threadId }) => threadId === null).length
 }
 
 test('the queue has a topic of its own, whose first message leads into it, and one card there: who waits, for what, since when, the longest first', async (t) => {
@@ -176,6 +95,24 @@ test('"在飞书接管" takes the session over; once its topic is there, "进话
   assert.ok(bound)
   const link = linkOn(w.shows(card), '进话题')
   assert.ok(link.includes(`open_thread_id=${bound.threadId}`), link)
+})
+
+test('one taken over whose topic did not come has the button that makes it', async (t) => {
+  const w = await queued(t, { takeover: true })
+  w.open('s1', '修登录')
+  w.stops('s1')
+  await w.settle()
+  const card = w.cards()[0] ?? ''
+  fakeService.next('send', new FeishuError('transient', '连不上飞书'))
+  await w.presses(card, '在飞书接管')
+  await w.settle()
+  assert.match(w.shows(card).text, /正在建它的话题/)
+  await w.pass(COMING_MS + TICK_MS)
+  assert.deepEqual([...w.shows(card).buttons.keys()], ['在飞书接管'])
+  await w.presses(card, '在飞书接管')
+  await until(() => w.via().bindings.get('s1') !== undefined)
+  await w.settle()
+  assert.deepEqual([...w.shows(card).buttons.keys()], ['进话题'])
 })
 
 test('a session taken over is entered with one tap', async (t) => {
@@ -262,6 +199,18 @@ test('a session stopped for a minute with much to read has a model say what it w
   await w.pass(2 * TICK_MS)
   assert.equal(asked.length, 1)
   assert.match(w.queue().text, /要你定：旧设备强制退出吗？/)
+  // Nor when a dialog is opened and closed, or the terminal, which leave the stop as it was.
+  w.does('s1', 'waiting', 'dialog open')
+  await w.settle()
+  w.does('s1', 'idle')
+  await w.pass(2 * TICK_MS)
+  w.via().sessions.setLiveness('s1', 'detached')
+  await w.settle()
+  w.open('s1')
+  w.via().sessions.setState('s1', { state: 'idle', waitingFor: null, promptId: null })
+  await w.pass(ASK_MS + 2 * TICK_MS)
+  assert.equal(asked.length, 1)
+  assert.match(w.queue().text, /要你定：旧设备强制退出吗？/)
   // The next stop is another one.
   w.stops('s1', `${LONG}。再问一次`)
   await w.settle()
@@ -340,7 +289,7 @@ test('a session stopped for two hours is folded away, and has no phone ring; one
   assert.equal(w.queue().title, '没有会话在等你')
   assert.match(data(), /停了两小时以上的 2 个/)
   w.leaves()
-  await w.pass(AWAY_MS + 2 * TICK_MS)
+  await w.pass(AWAY_MS + SEEN_MS)
   assert.equal(w.cards().length, 1)
 })
 
@@ -356,94 +305,6 @@ test('a long queue shows its first lines and says how many more there are', asyn
   assert.equal(title, `${String(LINES + 3)} 个会话在等你`)
   assert.match(text, /还有 3 个，前面的回掉了就排上来/)
   assert.doesNotMatch(text, new RegExp(`会话${String(LINES)}\\b`))
-})
-
-/** One session waits, its card there, and the person leaves. */
-async function left(t: TestContext, options: Parameters<typeof queued>[1] = {}, locked = false): Promise<World> {
-  const w = await queued(t, options)
-  w.open('s1', '修登录')
-  w.stops('s1', '旧设备要不要强制退出？')
-  await w.settle()
-  w.leaves(locked)
-  return w
-}
-
-test('away for 15 minutes with a session waiting, the phone rings once: the card is sent anew and the one before shrinks to a line', async (t) => {
-  const w = await left(t)
-  await w.pass(AWAY_MS - TICK_MS)
-  assert.equal(w.cards().length, 1)
-  await w.pass(2 * TICK_MS)
-  const [before = '', card = ''] = w.cards()
-  assert.equal(w.cards().length, 2)
-  assert.match(w.shows(before).text, /叫过一次，看最新的那张/)
-  assert.equal(w.shows(before).buttons.size, 0)
-  assert.equal(w.shows(card).title, '1 个会话在等你')
-  const content = JSON.stringify(w.side().posted.at(-1)?.content)
-  assert.match(content, /1 个会话在等你。最久的是「修登录」：旧设备要不要强制退出？/)
-  // Another stops, and the bridge starts anew, in the same time away.
-  w.open('s2')
-  w.stops('s2')
-  await w.pass(AWAY_MS)
-  await w.restart()
-  await w.pass(AWAY_MS)
-  assert.equal(w.cards().length, 2)
-  assert.match(w.shows(card).text, /修登录/)
-  const [rang] = logLines(w.logFile).filter(({ event }) => event === 'next-in-line.rang')
-  assert.deepEqual(
-    [rang?.['detail']].map((detail) => (detail as { due: number }).due),
-    [1],
-  )
-  // Back, and away again.
-  w.comesBack()
-  await w.pass(2 * TICK_MS)
-  w.leaves()
-  await w.pass(AWAY_MS + 2 * TICK_MS)
-  assert.equal(w.cards().length, 3)
-})
-
-test('a locked screen is away at once, but a session rings only after five minutes', async (t) => {
-  const w = await left(t, {}, true)
-  await w.pass(STOPPED_MS - 2 * TICK_MS)
-  assert.equal(w.cards().length, 1)
-  await w.pass(3 * TICK_MS)
-  assert.equal(w.cards().length, 2)
-})
-
-test('at the computer nothing rings, however long a session waits, nor with away_after off, nor when it cannot be told', async (t) => {
-  const w = await left(t)
-  w.comesBack()
-  await w.pass(AWAY_MS + STOPPED_MS)
-  assert.equal(w.cards().length, 1)
-  person.now = new Error('ioreg 不在')
-  await w.pass(AWAY_MS)
-  assert.equal(w.cards().length, 1)
-  assert.ok(logLines(w.logFile).some(({ event }) => event === 'next-in-line.no-presence'))
-})
-
-test('with away_after off nothing rings, nor is the person looked for', async (t) => {
-  const w = await left(t, { reminder: ['away_after: off'] })
-  const before = person.asked
-  await w.pass(AWAY_MS + 2 * TICK_MS)
-  assert.deepEqual([w.cards().length, person.asked], [1, before])
-})
-
-test('a session taken over rings in its own topic: not again in the queue, for itself or, when that was in this time away, for others', async (t) => {
-  const w = await queued(t)
-  await w.session('s1', { name: '修登录' })
-  w.stops('s1')
-  await w.settle()
-  w.leaves()
-  await w.pass(AWAY_MS + 2 * TICK_MS)
-  assert.equal(w.cards().length, 1)
-  // One that is not taken over stops after it, and the answer of the other came before the person left.
-  w.open('s2')
-  w.stops('s2')
-  w.stops('s1')
-  await w.pass(AWAY_MS)
-  assert.equal(w.cards().length, 1)
-  w.does('s1', 'busy')
-  await w.pass(2 * TICK_MS)
-  assert.equal(w.cards().length, 2)
 })
 
 test('the bridge started again goes on with the same topic and card, and reads what the sessions went through meanwhile', async (t) => {
@@ -497,29 +358,84 @@ test('Feishu out of reach: the topic, the card and what becomes of the one befor
   assert.equal(new Set(uuids).size, 1)
   w.leaves()
   fakeService.next('patch', down)
-  await w.pass(AWAY_MS + RETRY_MS + 2 * TICK_MS)
+  await w.pass(AWAY_MS + RETRY_MS + SEEN_MS)
   assert.equal(w.cards().length, 2)
   assert.match(w.shows(w.cards()[0] ?? '').text, /看最新的那张/)
 })
 
-test('a card Feishu will not have changed is followed by a new one; a topic recalled, by a new topic', async (t) => {
+test('a card that can be changed no more is followed by a new one; a topic recalled, by a new topic', async (t) => {
   const w = await queued(t)
   w.open('s1', '修登录')
   w.stops('s1')
   await w.settle()
-  const refusal = new FeishuError('permanent', '太久了，不能改')
-  fakeService.next('patch', refusal)
+  // Sent 14 days ago.
+  fakeService.refuse('patch', 230031)
   w.stops('s1', '第二次')
   await w.settle()
   assert.equal(w.cards().length, 2)
   assert.match(w.queue().text, /第二次/)
-  fakeService.next('patch', refusal)
-  fakeService.next('reply', new FeishuError('permanent', '消息已撤回'))
+  fakeService.refuse('patch', 230011)
+  fakeService.refuse('reply', 230011)
   w.stops('s1', '第三次')
   await w.settle()
   await w.pass(RETRY_MS + TICK_MS)
-  assert.equal(w.side().posted.filter(({ threadId }) => threadId === null).length, 2)
+  assert.equal(roots(w), 2)
   assert.match(w.queue().text, /第三次/)
+})
+
+test('refused for anything else, the topic and its card stay, and the card shows the queue once Feishu takes it', async (t) => {
+  const w = await queued(t)
+  w.open('s1', '修登录')
+  w.stops('s1')
+  await w.settle()
+  for (const code of [99991663, 230099]) fakeService.refuse('patch', code)
+  w.stops('s1', '第二次')
+  await w.settle()
+  await w.pass(2 * (RETRY_MS + TICK_MS))
+  assert.deepEqual([roots(w), w.cards().length], [1, 1])
+  assert.match(w.queue().text, /第二次/)
+})
+
+test('a send whose answer is lost: the message is there once, and shows the queue as it is by the time that is known', async (t) => {
+  const w = await queued(t)
+  dedupes()
+  w.open('s1', '修登录')
+  w.stops('s1')
+  losesAnswer()
+  await w.settle()
+  w.does('s1', 'busy')
+  await w.pass(RETRY_MS + TICK_MS)
+  assert.equal(w.cards().length, 1)
+  assert.equal(w.queue().title, '没有会话在等你')
+})
+
+test('a directory taken out of Feishu while the card is on its way: its session is not on the card that stays', async (t) => {
+  const w = await queued(t)
+  dedupes()
+  w.open('s1', '机密', '/home/u/secret')
+  w.open('s2', '别的')
+  w.stops('s1')
+  w.stops('s2')
+  const goesOn = fakeService.hold('reply')
+  await w.settle()
+  const saved = w.save([], ['/home/u/project'])
+  await quiet()
+  goesOn()
+  await saved
+  await w.settle()
+  await w.pass(RETRY_MS)
+  assert.equal(w.queue().title, '1 个会话在等你')
+  assert.doesNotMatch(w.queue().text, /机密/)
+})
+
+test('the first message gets its way into the topic, though Feishu was out of reach just then', async (t) => {
+  const w = await queued(t)
+  fakeService.next('patch', new FeishuError('transient', '连不上飞书'))
+  await w.settle()
+  const [root] = w.side().posted
+  assert.equal(w.shows(root?.messageId ?? '').buttons.size, 0)
+  await w.pass(RETRY_MS + TICK_MS)
+  assert.match(linkOn(w.shows(root?.messageId ?? ''), '打开叫号机'), /open_thread_id=/)
 })
 
 test('a first message Feishu takes no reply to is not sent over and over; one it will not have changed does not matter', async (t) => {
@@ -531,7 +447,7 @@ test('a first message Feishu takes no reply to is not sent over and over; one it
   await w.pass(TICK_MS)
   fakeService.next('patch', new FeishuError('permanent', '不让改'))
   await w.pass(RETRY_MS)
-  assert.equal(w.side().posted.filter(({ threadId }) => threadId === null).length, 1)
+  assert.equal(roots(w), 1)
   assert.equal(w.queue().title, '1 个会话在等你')
 })
 
@@ -579,23 +495,6 @@ test('a session renamed is called by its new name', async (t) => {
   w.via().sessions.rename('s1', '新名字')
   await w.settle()
   assert.match(w.queue().text, /\*\*新名字\*\*/)
-})
-
-/** An executable of the test's own in place of `ioreg`, which says `root` of the console and `input` of the keyboard. */
-function ioreg(t: TestContext, root: string, input: string): string {
-  const path = join(scratch(t, ''), 'ioreg')
-  writeFileSync(path, `#!/bin/sh\nif [ "$2" = Root ]; then echo '${root}'; else echo '${input}'; fi\n`, { mode: 0o755 })
-  return path
-}
-
-test('ioreg says how long nothing was touched, and whether the screen is locked, when it does; without the first it is an error', async (t) => {
-  assert.equal(IOREG, '/usr/sbin/ioreg')
-  const idle = '      "HIDIdleTime" = 30070995166'
-  assert.deepEqual(await presence(ioreg(t, '"IOConsoleLocked" = No', idle)), { locked: false, idleMs: 30_070 })
-  assert.deepEqual(await presence(ioreg(t, '"IOConsoleLocked" = Yes', idle)), { locked: true, idleMs: 30_070 })
-  assert.deepEqual(await presence(ioreg(t, '', idle)), { locked: null, idleMs: 30_070 })
-  await assert.rejects(presence(ioreg(t, '', '')), /does not say/)
-  await assert.rejects(presence(join(scratch(t, ''), 'none')), /ioreg failed/)
 })
 
 test('index.ts makes the plugin on the real command, without starting it', () => {

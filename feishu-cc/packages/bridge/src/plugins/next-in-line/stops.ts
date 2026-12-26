@@ -15,6 +15,9 @@ export const STOPPED_MS = 300_000
 /** The model is asked about a stop once it lasted this long: most of them are over before. */
 export const ASK_MS = 60_000
 
+/** How long the topic of a session taken over may take to come; then it may be asked for again. */
+export const COMING_MS = 30_000
+
 /** How much of what a session wants a line shows, in characters. */
 const WANTED = 80
 
@@ -32,10 +35,6 @@ export interface Stop {
   readonly said: string | null
   /** Whether `said` is only its end. */
   readonly isPart: boolean
-  /** The `since` the model was asked what the session wants for: once for a stop. Null before. */
-  readonly askedFor: number | null
-  /** What the model said of that; null while it said nothing. */
-  readonly brief: string | null
   /** The call it is held up on, as its terminal words it. */
   readonly held: string | null
   /** Whether nothing was ever answered in it: nobody waits there. */
@@ -45,7 +44,7 @@ export interface Stop {
 }
 
 export function newStop({ state, waitingFor }: Pick<SessionState, 'state' | 'waitingFor'>, seenAt: number): Stop {
-  const unread = { readAt: null, said: null, isPart: false, askedFor: null, brief: null, held: null, blank: false }
+  const unread = { readAt: null, said: null, isPart: false, held: null, blank: false }
   return { state, waitingFor, seenAt, since: seenAt, ...unread, ending: null }
 }
 
@@ -58,13 +57,10 @@ export function asStop(value: unknown): Stop | undefined {
 export function readInto(stop: Stop, history: History | undefined, readAt: number): Stop {
   if (history === undefined) return { ...stop, readAt }
   const answer = latestAnswer(history)
-  const since = lastAt(history) ?? stop.seenAt
   return {
     ...stop,
     readAt,
-    since,
-    // It went on meanwhile: what was said of it before holds no more.
-    ...(stop.askedFor === since ? {} : { askedFor: null, brief: null }),
+    since: lastAt(history) ?? stop.seenAt,
     ...wordsOf(answer ?? ''),
     held: heldOn(history.updates.at(-1)),
     blank: answer === undefined,
@@ -106,16 +102,24 @@ function textAt(value: Json, name: string): string {
   return typeof found === 'string' ? found : ''
 }
 
-/** What the session wants of the person, in a line. */
-export function wants({ state, waitingFor, said, brief: line, held, ending }: Stop): string {
+/** What the session wants of the person, in a line: the model's, once it said it. */
+export function wants({ stop: { state, waitingFor, said, held, ending }, asked }: Waiting): string {
   if (state !== 'idle') return heldUp(waitingFor, held)
   if (ending === 'interrupted') return '被打断了，等你说下一句'
-  return line ?? said ?? '停下来了，等你说下一句'
+  return asked?.line ?? said ?? '停下来了，等你说下一句'
 }
 
 /** Whether the model is to say what the session wants: its own words are too long for a line, and it was not asked yet. */
-export function isToAsk({ state, ending, isPart, askedFor, since }: Stop, now: number): boolean {
-  return state === 'idle' && ending !== 'interrupted' && isPart && askedFor === null && now - since >= ASK_MS
+export function isToAsk({ stop: { state, ending, isPart, since }, asked }: Waiting, now: number): boolean {
+  return state === 'idle' && ending !== 'interrupted' && isPart && asked === undefined && now - since >= ASK_MS
+}
+
+/**
+ * Whether the stop, as its transcript now has it, had the phone ring if the session has a topic: its answer, or what it
+ * is held up on, came there as a message. `before` is the stop as it was known: one read again is no news.
+ */
+export function isHeard(before: Stop, { since, blank, ending }: Stop): boolean {
+  return !blank && ending !== 'interrupted' && (before.readAt === null || before.since !== since)
 }
 
 function heldUp(waitingFor: string | null, held: string | null): string {
@@ -128,9 +132,19 @@ function heldUp(waitingFor: string | null, held: string | null): string {
 export interface Waiting {
   readonly session: Session
   readonly stop: Stop
-  readonly takenOver: boolean
-  /** Its topic; undefined for one that never had any. */
+  /** Its topic; undefined for one that is not taken over, or has none yet. */
   readonly topic: Topic | undefined
+  /** Whether it was taken over just now, its topic on the way. */
+  readonly isComing: boolean
+  /** What the model was asked of this stop; undefined before. */
+  readonly asked: Asked | undefined
+}
+
+/** That the model was asked what a session wants, once for the stop that began at `since`. */
+export interface Asked {
+  readonly since: number
+  /** What it said; null while it said nothing. */
+  readonly line: string | null
 }
 
 /** Who waits for the person: those called, the longest waiting first; and those set aside, the latest first. */
@@ -154,17 +168,12 @@ export interface Presence {
   readonly idleMs: number
 }
 
-/** Since when the person is away: the last touch, once the screen is locked or `after` went by; undefined at the computer. */
+/** Since when the person looks away: the last touch, once the screen is locked or `after` went by; undefined at the computer. */
 export function awaySince({ locked, idleMs }: Presence, after: number, now: number): number | undefined {
   return locked === true || idleMs >= after ? now - idleMs : undefined
 }
 
-/** The sessions that would have the phone ring: nothing else tells the person of one that is not taken over. */
+/** The sessions that would have the phone ring: nothing else tells the person of one that has no topic. */
 export function unheard({ waiting }: Line, now: number): readonly Waiting[] {
-  return waiting.filter(({ takenOver, stop }) => !takenOver && now - stop.since >= STOPPED_MS)
-}
-
-/** Whether the phone rang since `away` for a session taken over, whose every answer does, in its own topic. */
-export function rangSince({ waiting }: Line, away: number): boolean {
-  return waiting.some(({ takenOver, stop }) => takenOver && stop.since >= away)
+  return waiting.filter(({ topic, isComing, stop }) => !topic && !isComing && now - stop.since >= STOPPED_MS)
 }

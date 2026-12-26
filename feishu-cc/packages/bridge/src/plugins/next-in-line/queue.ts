@@ -1,9 +1,9 @@
-// The sessions that wait for the person, and when the phone rings for them (spec §12). The plugin's store holds, under
-// `stop:<session>`, the stop of each session that waits, from the moment the bridge saw it, so that a restarted bridge
-// goes on with it; under `rung`, that the phone rang since the person left the computer; and what the board keeps
-// (board.ts). One round of work at a time: it reads the transcripts of the new stops, rings when that is due, and has
-// the card show the queue. A change asks for a round soon; else one comes every TICK_MS, as time alone sets a session
-// aside, or makes a ring due.
+// The sessions that wait for the person (spec §12). The plugin's store holds, under `stop:<session>`, the stop of each,
+// from the moment the bridge saw it, so that a restarted bridge goes on with it; and what the others keep there: the
+// board, where the queue is shown (board.ts), the bell, when the phone is to ring (bell.ts), and the asker, which has a
+// model say what a session wants (asker.ts). One round of work at a time: it reads the transcripts of the new stops,
+// has the card show the queue, sent anew when it is to ring, and has the model asked. A change asks for a round soon;
+// else one comes every TICK_MS, as time alone sets a session aside, or makes a ring due.
 
 import {
   bindings,
@@ -14,21 +14,21 @@ import {
   takeover,
 } from '../../host/contract.ts'
 import type { PluginCtx } from '@excitedjs/dreamux-kernel'
+import type { Topic } from '../../ui/card.ts'
 import { feishu } from '../feishu/contract.ts'
-import { latestAnswer } from '../takeover/cards.ts'
+import { Asker } from './asker.ts'
+import { type AskPresence, Bell } from './bell.ts'
 import { Board } from './board.ts'
-import { askedAbout, lineOf, SYSTEM } from './brief.ts'
 import { queueCard, rootCard } from './cards.ts'
 import type { Back } from './contract.ts'
 import {
   asStop,
-  awaySince,
+  COMING_MS,
+  isHeard,
   isToAsk,
   type Line,
   lineUp,
   newStop,
-  type Presence,
-  rangSince,
   readInto,
   type Stop,
   unheard,
@@ -48,13 +48,9 @@ export const SETTLE_MS = 2000
 export const SOON_MS = 200
 
 const STOP = 'stop:'
-const RUNG = 'rung'
 
 /** The services the plugin calls. */
 export const DEPS = [sessions, bindings, takeover, feishu] as const
-
-/** Whether the person is at the computer; rejects when that cannot be told. */
-export type AskPresence = () => Promise<Presence>
 
 export interface Parts extends Pick<
   FactoryInput<'security' | 'reminder'>,
@@ -68,10 +64,10 @@ export class Queue {
   private readonly parts: Parts
   /** Undefined before pairing: there is nobody to show it to. */
   private readonly board: Board | undefined
+  private readonly bell: Bell
+  private readonly asker: Asker
   private round: { readonly at: number; readonly cancel: () => void } | undefined
   private running: boolean
-  /** The model is asked about one session at a time: each is a process that takes some ten seconds. */
-  private asking: boolean
   /** When the next round is due, for what changed while one ran. */
   private again: number | undefined
   /** The stops whose transcript is to be read, by session, each from when on: its last entries may still be coming. */
@@ -82,13 +78,21 @@ export class Queue {
   constructor(parts: Parts) {
     this.parts = parts
     this.running = false
-    this.asking = false
-    const { ctx, store, clock, log, config } = parts
+    const { ctx, store, clock, log, config, presence } = parts
+    const { signal } = ctx
+    this.bell = new Bell({ store, clock, log, presence, after: config.reminder.away_after, signal })
+    this.asker = new Asker({
+      ctx,
+      store,
+      log,
+      isAdmitted: (sessionId) => this.isAdmitted(sessionId),
+      done: () => {
+        this.soon()
+      },
+    })
     const user = config.security.allowlist[0]
     this.board =
-      user === undefined
-        ? undefined
-        : new Board({ feishu: ctx.use(feishu), store, clock, log, user, signal: ctx.signal })
+      user === undefined ? undefined : new Board({ feishu: ctx.use(feishu), store, clock, log, user, signal })
   }
 
   /** Whether this generation is over: its store and services answer no more. Asked anew after every wait. */
@@ -103,8 +107,9 @@ export class Queue {
   start(): void {
     if (this.isOver()) return
     for (const [sessionId] of this.stops()) this.unread.set(sessionId, 0)
+    this.asker.sweep()
     this.look()
-    void this.tellPresence()
+    void this.bell.tell()
   }
 
   stop(): void {
@@ -123,8 +128,10 @@ export class Queue {
   observe(sessionId: string, now: Pick<SessionState, 'state' | 'waitingFor'>): void {
     const stop = this.stopOf(sessionId)
     if (stop?.state === now.state && stop.waitingFor === now.waitingFor) return
-    if (now.state === 'busy') this.ended(sessionId)
-    else {
+    if (now.state === 'busy') {
+      this.asker.forget(sessionId)
+      this.ended(sessionId)
+    } else {
       this.keep(sessionId, { ...newStop(now, this.parts.clock.now()), ending: this.endingOf(sessionId) })
       this.readLater(sessionId)
     }
@@ -211,47 +218,15 @@ export class Queue {
 
   private async work(board: Board): Promise<void> {
     for (const [sessionId, from] of this.unread) await this.read(sessionId, from)
-    if (!this.isOver()) await this.ring(board)
+    const rings = !this.isOver() && (await this.rings(board))
     if (this.isOver()) return
     const line = this.line()
     this.parts.report({
       message: `叫号机：${String(line.waiting.length)} 个会话在等，${String(line.aside.length)} 个停了两小时以上`,
     })
-    await board.show(queueCard(line, this.parts.clock.now()))
-    const next = this.line().waiting.find(({ stop }) => isToAsk(stop, this.parts.clock.now()))
-    if (next !== undefined && !this.asking) void this.ask(next)
-  }
-
-  /**
-   * Has the model say in a line what the session wants, which the card shows once it did; the card and the phone wait for
-   * neither. That it is asked is kept before: a bridge started again does not pay for the same twice.
-   */
-  private async ask({ session: { sessionId }, stop }: Waiting): Promise<void> {
-    this.asking = true
-    this.keep(sessionId, { ...stop, askedFor: stop.since })
-    const line = await this.briefOf(sessionId)
-    this.asking = false
-    if (this.isOver()) return
-    const now = this.stopOf(sessionId)
-    if (now?.askedFor === stop.since) this.keep(sessionId, { ...now, brief: line })
-    this.soon()
-  }
-
-  /** What the model says the session wants; null when it says nothing, or that failed. */
-  private async briefOf(sessionId: string): Promise<string | null> {
-    try {
-      return lineOf(await this.said(sessionId))
-    } catch (error) {
-      if (!this.isOver()) this.parts.log.write('warn', 'next-in-line.not-asked', { session: sessionId, error })
-      return null
-    }
-  }
-
-  private async said(sessionId: string): Promise<string | undefined> {
-    const known = this.parts.ctx.use(sessions)
-    const answer = latestAnswer(await known.history(sessionId, null))
-    if (answer === undefined || this.isOver() || !this.isAdmitted(sessionId)) return undefined
-    return known.ask(sessionId, SYSTEM, askedAbout(answer))
+    await board.show(queueCard(line, this.parts.clock.now()), rings)
+    const next = this.isOver() ? undefined : this.line().waiting.find((one) => isToAsk(one, this.parts.clock.now()))
+    if (next !== undefined) this.asker.ask(next)
   }
 
   /**
@@ -268,52 +243,33 @@ export class Queue {
     const history = await this.parts.ctx.use(sessions).history(sessionId, null)
     if (this.isOver() || this.unread.get(sessionId) !== from) return
     this.unread.delete(sessionId)
-    const stop = this.stopOf(sessionId)
-    if (stop !== undefined) this.keep(sessionId, readInto(stop, history, this.parts.clock.now()))
+    const before = this.stopOf(sessionId)
+    if (before === undefined) return
+    const stop = readInto(before, history, this.parts.clock.now())
+    this.keep(sessionId, stop)
+    if (this.topicOf(sessionId) !== undefined && isHeard(before, stop)) this.bell.heard(stop.since)
   }
 
   /**
-   * Has the card sent anew when the person is away and somebody waits whom nothing else tells of, once until they are
-   * back. That it did is kept before it is sent, as a setting changed meanwhile replaces this generation.
+   * Whether the card is to be sent anew now, for the phone to ring: the person is away, somebody waits whom nothing else
+   * tells of, and it did not ring since they left. That it rings is kept before it is sent, as a setting changed
+   * meanwhile replaces this generation; one that could not be sent before they came back is not sent.
    */
-  private async ring(board: Board): Promise<void> {
-    const { config, store, clock } = this.parts
-    const after = config.reminder.away_after
-    const rung = store.get(RUNG) !== undefined
-    if (after === 'off' || (!rung && unheard(this.line(), clock.now()).length === 0)) return
-    const seen = await this.seen()
-    if (this.isOver() || seen === undefined) return
-    const away = awaySince(seen, after, clock.now())
-    if (away === undefined) store.delete(RUNG)
-    else if (!rung) this.ringSince(board, away, seen)
-  }
-
-  /** The person is away since `away`, and the phone did not ring from here yet. */
-  private ringSince(board: Board, away: number, seen: Presence): void {
-    const { store, clock, log } = this.parts
+  private async rings(board: Board): Promise<boolean> {
     const line = this.line()
-    const due = unheard(line, clock.now()).length
-    if (due === 0 || rangSince(line, away)) return
-    store.set(RUNG, clock.now())
-    board.renew()
-    log.write('info', 'next-in-line.rang', { detail: { due, waiting: line.waiting.length, ...seen } })
-  }
-
-  /** Whether the person is there; undefined when that cannot be told: then nothing rings. */
-  private async seen(): Promise<Presence | undefined> {
-    try {
-      return await this.parts.presence()
-    } catch (error) {
-      if (!this.isOver()) this.parts.log.write('warn', 'next-in-line.no-presence', { error })
-      return undefined
+    const due = unheard(line, this.parts.clock.now()).length
+    if (due === 0 && !board.isRenewing) return false
+    const where = await this.bell.whereabouts()
+    if (this.isOver() || where === 'unsure') return false
+    if (where === 'there') {
+      board.forgo()
+      return false
     }
-  }
-
-  /** Writes down what can be told of the person here, once: what a LaunchAgent may read is not what a terminal may. */
-  private async tellPresence(): Promise<void> {
-    const seen = await this.seen()
-    if (seen !== undefined && !this.isOver())
-      this.parts.log.write('info', 'next-in-line.presence', { detail: { ...seen } })
+    if (!board.isRenewing && !this.bell.rangSince(where.since)) {
+      this.bell.rung({ due, waiting: line.waiting.length })
+      board.renew()
+    }
+    return board.isRenewing
   }
 
   private line(): Line {
@@ -327,10 +283,18 @@ export class Queue {
   }
 
   private waiting(session: Session, stop: Stop): Waiting {
-    const { ctx } = this.parts
+    const { ctx, clock } = this.parts
     const { sessionId } = session
-    const takenOver = ctx.use(takeover).get(sessionId)?.enabled === true
-    return { session, stop, takenOver, topic: ctx.use(bindings).get(sessionId) }
+    const topic = this.topicOf(sessionId)
+    const taken = ctx.use(takeover).get(sessionId)
+    const isNew = taken?.enabled === true && clock.now() - taken.since < COMING_MS
+    return { session, stop, topic, isComing: topic === undefined && isNew, asked: this.asker.of(sessionId, stop.since) }
+  }
+
+  /** The topic of a session taken over, once it has one. */
+  private topicOf(sessionId: string): Topic | undefined {
+    const { ctx } = this.parts
+    return ctx.use(takeover).get(sessionId)?.enabled === true ? ctx.use(bindings).get(sessionId) : undefined
   }
 
   /** Whether Feishu may be told of the session (`security.dirs`); not of one the core does not know. */
