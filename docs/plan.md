@@ -8,15 +8,14 @@
 
 新会话从这里开始。先后按「不定下来会卡住多少后面的事」排，一次聊一件。聊定的写进对应的文档，再从这里删掉。
 
-### feishu-cc 有一个小修复等用户装，另有两样要用户看
+### feishu-cc 装的是最新的，有两样要用户看
 
-2026-12-25 07:45 起跑的是 `533b7b6`，反馈文档第二波的第 10 到 18 条都在里面，做了什么在 `feishu-cc/docs/requirements.md` 第 7 节同日一段。同一天又修了第 19 条（请教 advisor 没得到答复，飞书显示蓝点，终端是红点），提交 `60080af`，还没装。装法：
+2026-12-26 06:03 起跑的是 `148ccdb`，反馈文档的第 10 到 19 条都在里面，做了什么在 `feishu-cc/docs/requirements.md` 第 7 节。再要装新的，装法：
 
 ```
 ~/Developer/personal/Relay-worktrees/installed/feishu-cc/packages/bridge/src/cli/feishu-cc.ts install
 ```
 
-- **开着的会话会自己换上新插件**。这次改了桥接程序和插件之间的协议，换上之前，终端底下会提示版本不一致；一直提示就重开那个会话。
 - **只有用户试得了**：点终端底下的「飞书已接管 · 打开话题」，看能不能进那个话题。
 - **样子只在网页版的浅色模式看过**：过程卡片的浅灰点、绿点和小字，手机和深色模式要用户看一眼。
 - **装没装上**，看 `ls -l ~/.local/bin/feishu-cc` 指到的那份在哪个提交：`git -C ~/Developer/personal/Relay-worktrees/installed log -1`。
