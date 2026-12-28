@@ -529,17 +529,21 @@ test('what an instance held when another took the session is not run when it tak
   const clock = new FakeClock()
   const bridge = referenceBridge(clock)
   const a = await open(clock, bridge.transport, 100, { instanceId: 'i-a', activity: { status: 'busy' } })
-  bridge.enqueue('s-1', { kind: 'submit', id: 'c-1', text: 'held by a' })
+  a.instance.turnStarted('t-1', undefined, 'p-1')
+  bridge.enqueue('s-1', { kind: 'slash', id: 'c-1', name: 'cost', args: '' })
   await clock.advance(1000)
-  await open(clock, bridge.transport, 200, { instanceId: 'i-b', activity: { status: 'busy' } })
+  await open(clock, bridge.transport, 200, {
+    instanceId: 'i-b',
+    activity: { status: 'waiting', waitingFor: 'permission prompt' },
+  })
   a.host.activityNow = { status: 'idle' }
   a.instance.activityChanged(a.host.activityNow)
   await clock.advance(0)
-  assert.deepEqual(a.host.submitted, [], 'a dropped what it held when it stood by')
+  assert.deepEqual(a.host.commands, [], 'a dropped what it held when it stood by')
   void a.instance.promptSubmitted({ kind: 'composer' })
   await clock.advance(0)
   assert.equal(bridge.instanceOf('s-1'), 'i-a')
-  assert.deepEqual(a.host.submitted, ['held by a'], 'listed to a again by the bridge, as one not confirmed')
+  assert.deepEqual(a.host.commands, ['/cost'], 'listed to a again by the bridge, as one not confirmed')
   const starts = bridge.of('start').map((entry) => entry.body as { instanceId: string; decision: string })
   assert.deepEqual(
     starts.map((start) => [start.instanceId, start.decision]),
@@ -665,15 +669,16 @@ test('a reload while a command is held: the new load takes the session, and the 
   const bridge = referenceBridge(clock)
   const state: ProcessState = { kept: undefined }
   const old = await open(clock, bridge.transport, 100, { instanceId: 'i-old', activity: { status: 'busy' }, state })
-  bridge.enqueue('s-1', { kind: 'submit', id: 'c-1', text: 'held by the old load' })
+  old.instance.turnStarted('t-1', undefined, 'p-1')
+  bridge.enqueue('s-1', { kind: 'slash', id: 'c-1', name: 'cost', args: '' })
   await clock.advance(1000)
   const fresh = await open(clock, bridge.transport, 100, { instanceId: 'i-new', state, startedAt: CLOCK_START })
   old.host.activityNow = { status: 'idle' }
   old.instance.activityChanged(old.host.activityNow)
   await clock.advance(60_000)
   assert.equal(bridge.instanceOf('s-1'), 'i-new')
-  assert.deepEqual(old.host.submitted, [])
-  assert.deepEqual(fresh.host.submitted, ['held by the old load'])
+  assert.deepEqual(old.host.commands, [])
+  assert.deepEqual(fresh.host.commands, ['/cost'])
   const starts = bridge.of('start').map((entry) => entry.body as { instanceId: string; decision: string })
   assert.deepEqual(
     starts.map((start) => [start.instanceId, start.decision]),

@@ -670,13 +670,13 @@ test('the host built from $ submits, runs and aborts through it, and reads the s
   assert.deepEqual(await host.submit('hello'), { entered: true })
   assert.deepEqual(await host.submit('refused'), { entered: false, reason: 'a Stop stands' })
   assert.deepEqual(engine.submitted, [
-    { text: 'hello', asUser: true },
-    { text: 'refused', asUser: true },
+    { text: 'hello', asUser: true, wait: false },
+    { text: 'refused', asUser: true, wait: false },
   ])
   await host.submit('/Users/a/b.txt 帮我看看')
   assert.deepEqual(
     engine.submitted.at(-1),
-    { text: '`/Users/a/b.txt` 帮我看看', asUser: true },
+    { text: '`/Users/a/b.txt` 帮我看看', asUser: true, wait: false },
     'no text begins with /',
   )
   assert.equal(await host.runCommand('cost', ''), 'ran')

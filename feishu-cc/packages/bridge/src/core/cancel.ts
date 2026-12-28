@@ -6,8 +6,8 @@
 
 import { withdrawAll } from './changes.ts'
 import { takenBack } from './decide.ts'
-import { sessionFacts } from './inbound-rows.ts'
-import type { AdapterAnswer, Cancelled } from './model.ts'
+import { inboundRow, sessionFacts } from './inbound-rows.ts'
+import type { AdapterAnswer, Cancelled, Inbound, Session } from './model.ts'
 import type { Parts } from './parts.ts'
 import { readSession } from './sessions.ts'
 import { ask } from './spawn.ts'
@@ -20,20 +20,50 @@ import { ask } from './spawn.ts'
  * interruption, `ended` when the turn ended meanwhile, `unreachable` otherwise.
  */
 export async function cancel(parts: Parts, sessionId: string, promptId: string): Promise<Cancelled> {
-  const accepted = parts.commits.run(() => accept(parts, sessionId, promptId))
+  const accepted = parts.commits.run(() => {
+    const agent = accept(parts, sessionId, promptId)
+    if (typeof agent === 'string') withdrawAll(parts, sessionId, 'rejected', { code: 'interrupted' })
+    return agent
+  })
+  return interrupted(parts, accepted, sessionId, promptId)
+}
+
+/**
+ * Has the message `key` run now (spec §4.3 "M6 的改动" `runNow`): a prompt handed to the terminal as `attempt`, that
+ * waits there for the turn running to take it, runs as that turn is interrupted. As `cancel` on the session's current
+ * turn, but nothing is taken back, now or at that turn's end; `ended` too when the message no longer waits there.
+ */
+export async function runNow(parts: Parts, key: string, attempt: number): Promise<Cancelled> {
+  const row = inboundRow(parts, key)
+  if (row === undefined || !isHandedIn(row, attempt)) return { outcome: 'ended' }
+  const promptId = sessionOf(parts, row.sessionId)?.promptId ?? null
+  if (promptId === null) return { outcome: 'ended' }
+  const accepted = parts.commits.run(() => accept(parts, row.sessionId, promptId))
+  return interrupted(parts, accepted, row.sessionId, promptId)
+}
+
+function isHandedIn(row: Inbound, attempt: number): row is Inbound & { readonly sessionId: string } {
+  return row.state === 'submitting' && row.kind === 'prompt' && row.attempt === attempt && row.sessionId !== null
+}
+
+/** Asks the adapter `accepted` names to interrupt the turn, whose end then takes nothing back; or says why not. */
+async function interrupted(
+  parts: Parts,
+  accepted: string | Cancelled,
+  sessionId: string,
+  promptId: string,
+): Promise<Cancelled> {
   if (typeof accepted !== 'string') return accepted
   parts.cancelled.set(sessionId, promptId)
   return answered(accepted, await ask(parts, accepted, { op: 'cancel', sessionId, promptId }))
 }
 
 /**
- * In the open transaction, in this order: the agent of the session, once what nobody confirmed is taken back; or why
- * the cancel is not accepted, with nothing taken back.
+ * In the open transaction, in this order: the agent of the session, whose turn can be interrupted; or why it cannot.
  */
 function accept(parts: Parts, sessionId: string, promptId: string): string | Cancelled {
-  const found = parts.db.prepare('SELECT * FROM sessions WHERE session_id = ?').get(sessionId)
-  if (found === undefined) return { outcome: 'ended' }
-  const session = readSession(found)
+  const session = sessionOf(parts, sessionId)
+  if (session === undefined) return { outcome: 'ended' }
   const facts = sessionFacts(parts, sessionId)
   const back = takenBack(facts)
   if (back !== undefined) return { outcome: 'refused', reason: back.reason }
@@ -43,8 +73,12 @@ function accept(parts: Parts, sessionId: string, promptId: string): string | Can
   if (!facts.reported) return unreachable(`the adapter of ${session.agent} has not reported session ${sessionId} yet`)
   if (session.holding !== 'answering')
     return unreachable(`the holder of session ${sessionId} is not answering (${session.holding ?? 'not reported'})`)
-  withdrawAll(parts, sessionId, 'rejected', { code: 'interrupted' })
   return session.agent
+}
+
+function sessionOf(parts: Parts, sessionId: string): Session | undefined {
+  const found = parts.db.prepare('SELECT * FROM sessions WHERE session_id = ?').get(sessionId)
+  return found === undefined ? undefined : readSession(found)
 }
 
 /** What the core answers for the adapter's `answer` to the cancel it was asked, as the adapter of `agent`. */

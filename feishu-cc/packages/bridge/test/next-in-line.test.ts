@@ -150,6 +150,12 @@ test('what a session is held up on is said: the call to allow, the question, a d
   w.stops('s1', '做到一半', 'interrupted')
   await w.settle()
   assert.match(w.queue().text, /被打断了，等你说下一句/)
+  const words = 'API Error: Connection lost mid-response.'
+  w.does('s1', 'busy')
+  w.histories.set('s1', { updates: [said(w.clock.now(), words)], lastUuid: 'u', ended: 'error' })
+  w.does('s1', 'idle')
+  await w.settle()
+  assert.match(w.queue().text, /出错停下了，不会自己恢复：API Error: Connection lost mid-response/)
   // `$.turn.abort` leaves no mark in the transcript: it looks answered; the mod says so, before "idle" or after.
   for (const idleFirst of [true, false]) {
     w.stops('s1')

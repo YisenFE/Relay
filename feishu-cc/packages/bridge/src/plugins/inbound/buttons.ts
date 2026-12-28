@@ -5,6 +5,7 @@
 
 import type {
   BindingsService,
+  Cancelled,
   CardAction,
   CardAnswer,
   DeliveryService,
@@ -44,13 +45,32 @@ function admitted({ sessions }: ButtonParts, { sessionId }: Inbound): boolean {
 }
 
 /** What a card says once its button was pressed; "不发了" on a message that may have run cancels nothing. */
-function doneText(name: Press, row: Inbound): string {
+function doneText(name: Exclude<Press, 'now'>, row: Inbound): string {
   if (name === 'discard') return row.state === 'unknown' ? '好，不再发送。' : '已取消，不会执行。'
   return name === 'resend' ? '已重新发送。' : '已接管并发送。'
 }
 
+/**
+ * "立即发送": the turn running is interrupted, and the terminal runs the message next, as Ctrl+Enter does there. The card
+ * stays, and says so once the message ran.
+ */
+export async function pressNow(parts: ButtonParts, action: CardAction): Promise<CardAnswer> {
+  const row = pressed(parts.inbound, 'now', action)
+  if (row === undefined) return CHANGED
+  const { outcome } = await parts.delivery.runNow(row.key, row.attempt)
+  parts.log.write('info', 'button.pressed', { detail: { key: row.key, press: 'now', outcome } })
+  return { toast: NOW[outcome] }
+}
+
+const NOW: Readonly<Record<Cancelled['outcome'], NonNullable<CardAnswer['toast']>>> = {
+  sent: { kind: 'info', text: '正在停下手头的事，马上执行这句话' },
+  ended: { kind: 'info', text: '手头的事刚结束，这句话马上执行' },
+  refused: { kind: 'warning', text: '这个会话已经停止接管，请到终端里处理' },
+  unreachable: { kind: 'warning', text: '终端现在连不上，没能立即发送。过 10 秒再试' },
+}
+
 /** Presses the button `press` of the card `action` names. */
-export function press(parts: ButtonParts, name: Press, action: CardAction): CardAnswer {
+export function press(parts: ButtonParts, name: Exclude<Press, 'now'>, action: CardAction): CardAnswer {
   const row = pressed(parts.inbound, name, action)
   if (row === undefined) return CHANGED
   if (name === 'discard') {

@@ -5,10 +5,10 @@
 
 import {
   brief,
-  button,
   card,
   type CardOptions,
   type Element,
+  interruptButton,
   listed,
   markdown,
   note,
@@ -153,7 +153,7 @@ export type Stops = Readonly<{ sessionId: string; promptId: string }>
 
 /** The same with what ends the turn, as the terminal has its "esc to interrupt" there. */
 export function runningLine(stops: Stops | undefined): Element {
-  return stops === undefined ? RUNNING : listed(RUNNING, [button('中断', 'render.cancel', stops)])
+  return stops === undefined ? RUNNING : listed(RUNNING, [interruptButton('render.cancel', stops)])
 }
 
 function lastOf({ closes, opens, turn, ending }: View): Element[] {

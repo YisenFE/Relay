@@ -9,7 +9,7 @@
 // that changes it, so a second press changes nothing. M6 ticket 23 added `stuck`, which only raises `inbound.stuck`
 // (spec §4.3 "M6 的改动").
 
-import { cancel } from './cancel.ts'
+import { cancel, runNow } from './cancel.ts'
 import { takenBack } from './decide.ts'
 import {
   commandId,
@@ -124,6 +124,12 @@ export interface DeliveryService {
    * the terminal: the turn's end comes as `turn.completed`.
    */
   cancel(sessionId: string, promptId: string): Promise<Cancelled>
+  /**
+   * "立即发送" on a prompt that is `submitting` as `attempt`, which waits in the terminal for the running turn to take it:
+   * that turn is interrupted, and the terminal runs the message next. As `cancel`, but every other message stays where
+   * it is. `ended` also when the message no longer waits, or no turn runs.
+   */
+  runNow(key: string, attempt: number): Promise<Cancelled>
 }
 
 export class Delivery implements DeliveryService {
@@ -231,6 +237,10 @@ export class Delivery implements DeliveryService {
 
   cancel(sessionId: string, promptId: string): Promise<Cancelled> {
     return cancel(this.parts, sessionId, promptId)
+  }
+
+  runNow(key: string, attempt: number): Promise<Cancelled> {
+    return runNow(this.parts, key, attempt)
   }
 
   /**

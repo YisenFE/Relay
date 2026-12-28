@@ -28,6 +28,12 @@
     {
       "file": "src/host/contract.ts",
       "what": "true -> false",
+      "line": "runNow: true,",
+      "reason": "A method of a core service's token in the host contract (spec 4.3), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the core plugin's binding fail activation, and test/core-cancel.test.ts calls runNow through the token."
+    },
+    {
+      "file": "src/host/contract.ts",
+      "what": "true -> false",
       "line": "claim: true,",
       "reason": "A method of a core service's token in the host contract (spec 4.3), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the core plugin's binding fail activation, and test/core-tables.test.ts, test/core-entry.test.ts, test/core-delivery.test.ts and test/core-spawn.test.ts call every method through the token."
     },
@@ -482,6 +488,12 @@
       "what": "true -> false",
       "line": "unreact: true,",
       "reason": "A method of the feishu service's token in the feishu plugin's contract (spec 8.8), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the feishu plugin's binding fail activation, test/feishu-plugin.test.ts checks the token's methods, and test/inbound.test.ts has the inbound plugin call unreact through it."
+    },
+    {
+      "file": "src/plugins/feishu/contract.ts",
+      "what": "true -> false",
+      "line": "isGroup: true,",
+      "reason": "A method of the feishu service's token in the feishu plugin's contract (spec 8.8), in a top-level constant, which crapper does not score, so mutator drops the site. The kernel's service() reads only the keys of the method map (its type allows only true as a value), so the mutant is equivalent; a key dropped or misspelt makes the feishu plugin's binding fail activation, test/feishu-plugin.test.ts checks the token's methods, and test/group.test.ts has the group plugin call isGroup through it."
     },
     {
       "file": "src/plugins/feishu/contract.ts",

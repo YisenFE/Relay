@@ -39,6 +39,7 @@ import type { PluginReport } from './reports.ts'
 import type { AdminStatus } from './server.ts'
 
 export type { BindingsService } from '../core/bindings.ts'
+export { pathOf } from '../core/inbound.ts'
 export { commandId } from '../core/inbound-rows.ts'
 export { NOT_ADMITTED } from '../core/takeover.ts'
 export type { Card, CardFilter, CardsService, NewCard } from '../core/cards.ts'
@@ -193,6 +194,7 @@ export const delivery = service<DeliveryService>('core/delivery', {
   takeoverAndSend: true,
   queue: true,
   cancel: true,
+  runNow: true,
 })
 
 export const spawn = service<SpawnService>('core/spawn', { newSession: true, resume: true })

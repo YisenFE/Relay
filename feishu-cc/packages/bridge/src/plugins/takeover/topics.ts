@@ -75,7 +75,12 @@ export class Topics {
     const options = { inThread: true, priority: 'P1', uuid: `topic-${messageId}` } as const
     const service = this.parts.ctx.use(feishu)
     const post = (said: Opening): Promise<Replied> =>
-      service.reply(messageId, header.chatId ?? user, { card: openingCard(session, said) }, options)
+      service.reply(
+        messageId,
+        header.chatId ?? user,
+        { card: openingCard(session, { ...said, inGroup: header.chatId === null }) },
+        options,
+      )
     // Without its note there is no topic: what Feishu will not have must not stand in the way.
     const without = (said: Opening) => (error: unknown) => {
       if (!refused(error)) throw error
@@ -93,14 +98,16 @@ export class Topics {
   /**
    * Puts the header card of `session` in place of `form`, or sends it when there is none or Feishu does not take that.
    * What is put on a form's card is not recorded as shown: the message it was for may still write on it until the topic
-   * is bound, which has the card put there once more (`refresh`).
+   * is bound, which has the card put there once more (`refresh`). Until then the form may be in a group, which only the
+   * binding tells, so it is the header card of a group.
    */
   private async header(user: string, session: Session, form: string | null = null): Promise<Header> {
     const { ctx, store, log } = this.parts
-    const card = headerCard(session, ctx.use(takeover).get(session.sessionId))
+    const taken = ctx.use(takeover).get(session.sessionId)
+    const card = headerCard(session, taken)
     if (form !== null) {
       try {
-        await ctx.use(feishu).patch(form, card, { priority: 'P1' })
+        await ctx.use(feishu).patch(form, headerCard(session, taken, true), { priority: 'P1' })
         return { messageId: form, chatId: null }
       } catch (error) {
         if (!refused(error)) throw error
@@ -151,7 +158,8 @@ export class Topics {
     const session = ctx.use(sessions).get(sessionId)
     if (binding === undefined || session === undefined) return
     const key = `${HEADER}${binding.rootMessageId}`
-    const card = this.admitted(session) ? headerCard(session, ctx.use(takeover).get(sessionId)) : hiddenCard()
+    const inGroup = ctx.use(feishu).isGroup(binding.chatId)
+    const card = this.admitted(session) ? headerCard(session, ctx.use(takeover).get(sessionId), inGroup) : hiddenCard()
     const text = JSON.stringify(card)
     if (store.get(key) === text) return
     store.set(key, text)
@@ -163,6 +171,19 @@ export class Topics {
         throw error
       }
     })
+  }
+
+  /** Whether the session's topic is in a group, where others read it. */
+  isInGroup(sessionId: string): boolean {
+    const { ctx } = this.parts
+    const binding = ctx.use(bindings).get(sessionId)
+    return binding !== undefined && ctx.use(feishu).isGroup(binding.chatId)
+  }
+
+  /** Says `text` in the one-to-one chat. */
+  async sayAlone(text: string): Promise<void> {
+    const { ctx, user } = this.parts
+    if (user !== undefined) await ctx.use(feishu).send({ user }, { text })
   }
 
   /** Says `text` in the session's topic; nothing when it has none. */

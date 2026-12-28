@@ -162,6 +162,27 @@ test('cancel accepted, then another prompt id is written: the record goes, so th
 
 // --- Esc in the terminal -------------------------------------------------------------------------------------------
 
+test('runNow: the turn is interrupted for the message the terminal has, and nothing is taken back, then or at the turn’s end', async (t) => {
+  const { w } = await answered(t, () => true)
+  assert.deepEqual(await w.via.delivery.runNow('om_a', 1), { outcome: 'sent' })
+  assert.deepEqual(cancels(w), [{ op: 'cancel', sessionId: 's1', promptId: 'p1' }])
+  w.via.sessions.setState('s1', ABORTED)
+  await settle()
+  assert.deepEqual(
+    ['om_a', ...UNCONFIRMED].map((key) => row(w, key).state),
+    ['submitting', 'sent', 'sent'],
+  )
+})
+
+test('runNow: ended, with the adapter not asked, for a message the terminal does not have, another attempt of it, and once no turn runs', async (t) => {
+  const { w } = await answered(t, () => true)
+  assert.deepEqual(await w.via.delivery.runNow('om_b', 1), { outcome: 'ended' })
+  assert.deepEqual(await w.via.delivery.runNow('om_a', 2), { outcome: 'ended' })
+  w.via.sessions.setState('s1', { state: 'busy', waitingFor: null, promptId: null })
+  assert.deepEqual(await w.via.delivery.runNow('om_a', 1), { outcome: 'ended' })
+  assert.deepEqual(cancels(w), [])
+})
+
 test('Esc: a turn the core did not interrupt ends interrupted: what nobody confirmed is rejected "interrupted", as before', async (t) => {
   const { w } = await running(t)
   w.via.sessions.setState('s1', ABORTED)

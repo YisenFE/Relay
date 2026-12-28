@@ -392,7 +392,7 @@ test("index.ts makes the plugin on its real ports, without activating it: named 
 test('the contract: the feishu service with its actions, the priorities first to last, P1 by default, FeishuError of five kinds with a Feishu code, and the three hooks with their ids', () => {
   assert.deepEqual(
     [feishu.id, feishu.methods],
-    ['feishu', ['download', 'history', 'patch', 'react', 'reply', 'send', 'stream', 'unreact', 'upload']],
+    ['feishu', ['download', 'history', 'isGroup', 'patch', 'react', 'reply', 'send', 'stream', 'unreact', 'upload']],
   )
   assert.deepEqual([PRIORITIES, DEFAULT_PRIORITY], [['P0', 'P1', 'P2'], 'P1'])
   assert.deepEqual(FEISHU_ERROR_KINDS, ['transient', 'permanent', 'streaming', 'too-large', 'stopped'])

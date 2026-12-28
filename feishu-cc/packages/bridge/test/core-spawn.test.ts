@@ -609,6 +609,20 @@ test('"重新发送" on a message whose session never registered starts another;
   assert.deepEqual([row(w).state, row(w).sessionId], ['sent', 'snew'])
 })
 
+test('that others read the form’s card is kept over the launch, its failure and "重新发送"; a form of one’s own says nothing of it', async (t) => {
+  const w = await coreWorld(t)
+  await w.via.inbound.claimSpawn(form({ shared: true }))
+  await settle()
+  assert.equal(spawnOf(w).shared, true)
+  w.clock.advance(SPAWN_MS)
+  assert.deepEqual([row(w).state, spawnOf(w).shared], ['failed', true])
+  assert.deepEqual(await w.via.delivery.resend(KEY, 1), { outcome: 'done', state: 'queued' })
+  await settle()
+  assert.deepEqual([spawnOf(w).name, spawnOf(w).shared], [named(KEY, 2), true])
+  await w.via.inbound.claimSpawn(form({ cardId: 'om_form2' }))
+  assert.equal(w.via.inbound.get('spawn:om_form2')?.spawn?.shared, undefined)
+})
+
 test('the earlier session registering while "重新发送" is in interception is not recognised', async (t) => {
   const gate: { hold?: Promise<void> } = {}
   let release: () => void = () => assert.fail('nothing held')

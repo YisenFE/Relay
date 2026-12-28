@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { type TestContext, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { donePath, POLL_HOLD_MS, type PollRequest, pollPath, startPath } from '@feishu-cc/mod/protocol'
+import { donePath, eventsPath, POLL_HOLD_MS, type PollRequest, pollPath, startPath } from '@feishu-cc/mod/protocol'
 import { SLASH_STUCK_MS, SUBMIT_STUCK_MS } from '../src/plugins/claude-code/stuck.ts'
 import { registrationOf, ROOT, type World, world } from './claude-code-world.ts'
 import { sessionHeard } from './fixtures/session-heard.ts'
@@ -75,6 +75,31 @@ test('stuck: a submit the polls still say runs a minute after its execute is tol
   w.clock.advance(5 * MINUTE)
   await again.answer
   assert.deepEqual(await stuck(w), [['s-1', 'om_1', 1, MINUTE]], 'once')
+})
+
+test('stuck: a submit that waits for the turn running is not told, however long; it is timed from the first poll after that ends', async (t) => {
+  const w = await started(t)
+  const events = eventsPath('s-1')
+  await w.call(events, {
+    instanceId: 'i-1',
+    events: [{ kind: 'turn.start', seq: 1, turnId: 't-1', promptId: 'p-1' }],
+  })
+  const id = await executed(w, 'om_1')
+  const held = await polled(w, [id])
+  w.clock.advance(30 * MINUTE)
+  await held.answer
+  const during = await polled(w, [id])
+  assert.deepEqual(await stuck(w), [])
+  await w.call(events, {
+    instanceId: 'i-1',
+    events: [{ kind: 'turn.complete', seq: 2, turnId: 't-1', reason: 'answer' }],
+  })
+  w.clock.advance(POLL_HOLD_MS)
+  await during.answer
+  const after = await polled(w, [id])
+  w.clock.advance(MINUTE)
+  await after.answer
+  assert.deepEqual(await stuck(w), [['s-1', 'om_1', 1, MINUTE]])
 })
 
 test('stuck: a slash command is told at five minutes, not at one', async (t) => {

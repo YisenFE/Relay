@@ -454,7 +454,11 @@ for (const side of [FAKE, REAL]) {
         ],
       )
       await s.group({ id: 'om_in_group', sender: USER, chatId: GROUP, threadId: null, text: '群里说的', at: now })
-      assert.deepEqual(receiving.heard, [
+      const heard = receiving.heard.map(({ bots: _bots, connectedAt, ...rest }) => ({
+        ...rest,
+        live: connectedAt <= now,
+      }))
+      assert.deepEqual(heard, [
         {
           messageId: 'om_in_group',
           sender: USER,
@@ -463,6 +467,7 @@ for (const side of [FAKE, REAL]) {
           createTime: now,
           text: '群里说的',
           attachments: [],
+          live: true,
         },
       ])
       assert.equal(row('om_in_group'), undefined, 'the core registers no group message')

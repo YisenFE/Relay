@@ -523,6 +523,7 @@ function readSpawn(value: unknown): Spawn {
     name: textOrNull(value, 'name'),
     startedAt: integerOrNull(value, 'startedAt'),
     ticket: textOrNull(value, 'ticket'),
+    ...(field(value, 'shared') === true ? { shared: true } : {}),
   }
 }
 

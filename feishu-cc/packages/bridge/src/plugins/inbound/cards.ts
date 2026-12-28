@@ -25,12 +25,18 @@ export const ACTIONS: Readonly<Record<Press, string>> = {
   resend: 'inbound.resend',
   discard: 'inbound.discard',
   takeover: 'inbound.takeover',
+  now: 'inbound.now',
 }
 
 /** The action of a choice's button (`Answer.choices`), whose click carries the session and the command to send. */
 export const CHOOSE = 'inbound.choose'
 
-const LABELS: Readonly<Record<Press, string>> = { resend: '重新发送', discard: '不发了', takeover: '接管并发送' }
+const LABELS: Readonly<Record<Press, string>> = {
+  resend: '重新发送',
+  discard: '不发了',
+  takeover: '接管并发送',
+  now: '立即发送',
+}
 
 /** How much of a message the card of its wait quotes: a line beside the button on a phone. */
 const GLANCED = 18
@@ -67,13 +73,14 @@ export function noticeCard(message: Inbound): Card {
 
 /**
  * The small card under a message that waits: what for (`line`) and which message, and beside them the button that
- * takes the message back.
+ * takes the message back; `now`, for one handed in, that has it run at once; none for null.
  */
-export function waitingCard(message: Inbound, line: string): Card {
+export function waitingCard(message: Inbound, line: string, offer: 'discard' | 'now' | null = 'discard'): Card {
   const { key, attempt } = message
   const said = `${plain(line)}\n<font color='grey'>${plain(quote(message, GLANCED))}</font>`
-  const cancel = button('取消发送', ACTIONS.discard, { key, attempt })
-  return card([listed(small(said), [cancel])], { summary: line })
+  const label = offer === 'discard' ? '取消发送' : LABELS.now
+  const buttons = offer === null ? [] : [button(label, ACTIONS[offer], { key, attempt })]
+  return card([listed(small(said), buttons)], { summary: line })
 }
 
 /** How much of what a slash command printed its card shows, in characters. */
@@ -91,12 +98,17 @@ export function resultCard(message: Inbound, transcribed = ''): Card | undefined
       message,
       '这个命令在终端里打开了一个界面，只能到电脑上操作（按 Esc 关掉）。关掉之前，在这里发的话不会执行。',
     )
-  return result?.outcome === 'ran' ? printedCard(message, `${result.text ?? ''}${transcribed}`) : undefined
+  return result?.outcome === 'ran' ? printedCard(message, printedBy(message, transcribed)) : undefined
 }
 
-/** What `message` printed, its terminal colours taken out; a line that it ran, when it printed nothing. */
-function printedCard(message: Inbound, text: string): Card {
-  const printed = stripVTControlCharacters(text).trim()
+/** What the slash command `message` printed, its terminal colours taken out. */
+export function printedBy({ result }: Inbound, transcribed = ''): string {
+  const own = result?.outcome === 'ran' ? (result.text ?? '') : ''
+  return stripVTControlCharacters(`${own}${transcribed}`).trim()
+}
+
+/** `printed`, which `message` did; a line that it ran, when it printed nothing. */
+function printedCard(message: Inbound, printed: string): Card {
   if (printed === '') return lineCard(message, '已执行。')
   const summary = `${message.text}：${brief(printed, QUOTED)}`
   if (!printed.includes('\n') && printed.length <= PRINTED)

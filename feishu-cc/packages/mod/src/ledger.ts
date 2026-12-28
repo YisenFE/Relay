@@ -16,11 +16,13 @@ export interface Unreadable {
 export type Task = Command | Unreadable
 
 /**
- * The two lanes commands run in. `session`: a submit or a slash command goes into the conversation, so one at a time,
- * in the bridge's order, and only while the session is idle: one confirmed while busy would sit in Claude Code's queue,
- * where a reload of the mod loses track of it (measured: the queued prompt still enters after the reload, and neither
- * load can report it). `immediate`: an abort, or a command that is only answered, never waits behind the session lane,
- * however long a slash command there runs.
+ * The two lanes commands run in. `session`: a submit or a slash command goes into the conversation, in the bridge's
+ * order, as if typed in the terminal. A submit goes in whatever Claude does, unless the session waits on the person:
+ * Claude Code has it wait for the tool calls under way. The price: a reload of the mod meanwhile loses track of it
+ * (measured: the queued prompt still enters after the reload, and neither load can report it). A slash command runs
+ * once no turn of the conversation does, and alone. That a session is `busy` does not say a turn runs: it is while a
+ * background agent runs too, for hours maybe. `immediate`: an abort, or a command that is only answered, never waits
+ * behind the session lane, however long a slash command there runs.
  */
 export type Lane = 'session' | 'immediate'
 
@@ -58,7 +60,7 @@ type Entry =
       readonly due?: boolean
     }
   | { readonly phase: 'awaiting'; readonly sessionId: string; readonly id: string; readonly after: number }
-  | { readonly phase: 'running'; readonly sessionId: string; readonly id: string }
+  | { readonly phase: 'running'; readonly sessionId: string; readonly id: string; readonly kind: Task['kind'] }
   | { readonly phase: 'finished'; readonly sessionId: string; readonly id: string; readonly result: CommandResult }
 
 type Askable = Extract<Entry, { readonly task: Task }>
@@ -190,14 +192,21 @@ export class Ledger {
   }
 
   /**
-   * The session lane's next command, now confirming; none while the session is not idle. Strictly in order: nothing
-   * goes ahead of a command whose start is out or got no answer, which may yet run, until its backoff lets it be asked
-   * again, nor of a place kept for a new attempt. Held ones wait only while commands are taken (`taking`).
+   * The session lane's next command, now confirming; none that may not run now (Lane), `resting` saying that no
+   * turn of the conversation does though the session is busy (rest.ts). Strictly in order: nothing goes ahead of a
+   * command whose start is out or got no answer, which may yet run, until its backoff lets it be asked again, nor of a place kept for a new attempt. Held ones wait only while commands are taken (`taking`).
    */
-  claimNext(activity: Activity, taking: boolean): Claim | undefined {
-    if (activity.status !== 'idle') return undefined
+  claimNext(activity: Activity, resting: boolean, taking: boolean): Claim | undefined {
+    if (activity.status === 'waiting') return undefined
     const head = [...this.entries.values()].find((item) => headOfLane(item, taking))
-    return head !== undefined && askableIn(head, 'session', taking) ? this.confirm(head) : undefined
+    if (head === undefined || !askableIn(head, 'session', taking)) return undefined
+    const alone = activity.status === 'idle' || resting
+    return head.task.kind === 'submit' || (alone && !this.isSubmitting()) ? this.confirm(head) : undefined
+  }
+
+  /** Whether a submit has not entered yet: what comes after it in the lane is to come after it in the conversation. */
+  private isSubmitting(): boolean {
+    return [...this.entries.values()].some((entry) => entry.phase === 'running' && entry.kind === 'submit')
   }
 
   /** Every immediate command waiting, now confirming; held ones only while commands are taken (`taking`). */
@@ -243,12 +252,13 @@ export class Ledger {
 
   running(id: string): void {
     const entry = this.entries.get(id)
-    if (entry !== undefined) this.entries.set(id, { phase: 'running', sessionId: entry.sessionId, id })
+    if (entry === undefined || !('task' in entry)) return
+    this.entries.set(id, { phase: 'running', sessionId: entry.sessionId, id, kind: entry.task.kind })
   }
 
   finished(id: string, result: CommandResult): void {
     const entry = this.entries.get(id)
-    if (entry?.phase === 'running') this.entries.set(id, { ...entry, phase: 'finished', result })
+    if (entry?.phase === 'running') this.entries.set(id, { phase: 'finished', sessionId: entry.sessionId, id, result })
   }
 
   unreported(): Unreported[] {

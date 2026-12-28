@@ -152,7 +152,7 @@
 //     again; or another member holds the session, or none does), send no new submit or slash command: answer each in
 //     Feishu as not run, saying that a dialog is open in the terminal, to close it there and send again, or pointing to
 //     where the question can be answered. Commands listed before are not affected: the mod's session lane holds them
-//     until the session is idle again. Aborts are not held up.
+//     until the session no longer waits. Aborts are not held up.
 //  7. Reconciling. A registration's `unfinished` lists every command the instance confirmed and has not reported:
 //     `confirming` (its start went out and the answer did not come back), `running`, `finished` with its result
 //     (taken as reported, 6). Every command the bridge holds as confirmed by this same instance, unknown ones included,
@@ -213,8 +213,8 @@
 //     answer or was given up, so arriving in order means handled in order. Rule 5 (a start asked again ran nothing)
 //     and rule 7 (what a registration does not list was never started) both count on it: a start overtaken by its own
 //     retry would run twice, and a registration handled after a later start would queue that command again.
-//     What the bridge may count on for order: the mod runs a session's submits and slash commands one at a time, in the
-//     order the holder's polls list them (4), and asks about one only once each listed before it was confirmed,
+//     What the bridge may count on for order: the mod hands Claude Code a session's submits and slash commands in the
+//     order the holder's polls list them (4), a slash command alone, and asks about one only once each listed before it was confirmed,
 //     answered `void` with nothing in `again`, or listed no more. Answered `void` with an `again`, it keeps the place
 //     for that attempt until a poll lists it there, or a poll sent after the answer does not list it (it was not this
 //     instance's, or it was withdrawn); a command whose start got no answer keeps its place until it is asked again. A
@@ -225,10 +225,11 @@
 //     sees both from outside. Count from the moment the bridge answered `execute`: a command still listed in the polls'
 //     `running` since then has not returned in the terminal. Judge by `running`, not by how long the command has been
 //     confirmed: a confirmed command whose answer was lost is not running, and stays confirmed until the mod asks again,
-//     which it does for a session-lane command only once the session is idle (a whole turn, maybe). A submit returns as soon as its prompt entered the
-//     session, normally within seconds; a slash command may run for minutes (/compact). Past a minute for a submit, or
-//     a few for a slash command, tell the person in Feishu that the terminal has not finished it. The mod's session
-//     lane takes nothing else meanwhile, so messages for the session wait as behind a running turn (1): the terminal
+//     which it does for a slash command only once no turn runs (a whole turn, maybe). A submit returns as soon as its prompt entered the
+//     session: at once with no turn running, else when the tool calls under way end, which may take long and is no
+//     fault of the terminal's; a slash command may run for minutes (/compact). Past a minute for a submit with the
+//     session not busy, or a few for a slash command, tell the person in Feishu that the terminal has not finished it.
+//     The mod's session lane takes nothing else while a slash command runs, so messages for the session wait as behind a running turn (1): the terminal
 //     still answers its polls, so this is not a holder that does not answer, and the 30 s limit does not apply; the
 //     person may withdraw them (8).
 // 16. Loads. Each instance sends its `loadSeq`: the larger of the process's previous load's plus one and the wall
@@ -548,8 +549,9 @@ export type RegistrationResponse = Read<typeof registrationResponse>
 
 /**
  * What the bridge asks of the session; each is confirmed with `start` before it runs. `submit`: a message, entered as
- * the person's own prompt once the session is idle. `slash`: `/name args`, run once the session is idle. `abort`: end
- * the turn `turnId`, if it is still running, at once.
+ * the person's own prompt, as their Enter in the terminal would: in the running turn once the tool calls under way end,
+ * or at once with none running. `slash`: `/name args`, run once no turn runs. `abort`: end the turn `turnId`, if it is
+ * still running, at once.
  */
 export const command = union('kind', {
   submit: { id: name, text },
@@ -583,8 +585,8 @@ const delivered: Reader<Delivered> = readCommand
 
 /**
  * `POST /sessions/{id}/poll`, from every member's newest instance. `role`: what it believes it is. `takeover`: whether
- * it shows the session as taken over. `topicUrl`: the topic's link, as it was given it. `held`: the commands it has and has not seen confirmed (a submit kept while the
- * session is busy, one whose start is out). `running`: the commands it confirmed that have not returned in the terminal
+ * it shows the session as taken over. `topicUrl`: the topic's link, as it was given it. `held`: the commands it has and has not seen confirmed (a slash command kept while
+ * a turn runs, one whose start is out). `running`: the commands it confirmed that have not returned in the terminal
  * yet (rule 15). Rule 4 says when to answer.
  */
 export const pollRequest = object({

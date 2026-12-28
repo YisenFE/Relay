@@ -33,6 +33,7 @@ import {
   type Target,
   type UploadKind,
 } from './contract.ts'
+import type { Groups } from './groups.ts'
 import {
   chatBucket,
   judgeReacted,
@@ -68,6 +69,7 @@ export interface Reach {
   readonly queue: SendQueue
   readonly attachments: Attachments
   readonly streaming: Streaming
+  readonly groups: Pick<Groups, 'has'>
 }
 
 /** The actions of the `feishu` service for one generation of the plugin. */
@@ -75,11 +77,17 @@ export class Actions implements FeishuService {
   private readonly queue: SendQueue
   private readonly attachments: Attachments
   private readonly streaming: Streaming
+  private readonly groups: Pick<Groups, 'has'>
 
-  constructor({ queue, attachments, streaming }: Reach) {
+  constructor({ queue, attachments, streaming, groups }: Reach) {
     this.queue = queue
     this.attachments = attachments
     this.streaming = streaming
+    this.groups = groups
+  }
+
+  isGroup(chatId: string): boolean {
+    return this.groups.has(chatId)
   }
 
   /**

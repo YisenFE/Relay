@@ -11,7 +11,7 @@
 // (test/fake-feishu-service.ts), so that it hands a message on as the plugin does.
 
 import { type Claimed, inbound, type Message } from '../../host/contract.ts'
-import { feishuInbound } from './contract.ts'
+import { feishuInbound, type GroupMessage } from './contract.ts'
 import { type Normalized, readMessage } from './normalize.ts'
 import type { FeishuCtx, FeishuEvent, Inlet, IntakeParts } from './plugin.ts'
 import { published } from './publish.ts'
@@ -35,7 +35,7 @@ async function received(ctx: FeishuCtx, parts: IntakeParts, event: FeishuEvent, 
   const read = readMessage(event)
   if (read === undefined) return
   if (read.p2p) await handOn(ctx, parts, { ...read.message, connectedAt })
-  else void publish(ctx, parts, read.message)
+  else void publish(ctx, parts, { ...read.message, connectedAt, bots: read.bots })
 }
 
 /**
@@ -80,11 +80,13 @@ async function replied(parts: IntakeParts, message: Normalized, text: string): P
 }
 
 /**
- * Tells the subscribers of feishu.inbound of the group's `message` through the generation's `ctx`, bounded (publish.ts):
+ * Remembers the chat of `message` as a group (groups.ts), and tells the subscribers of feishu.inbound of it through the
+ * generation's `ctx`, bounded (publish.ts):
  * settles once they took it, or once it was given up, never rejecting; a call that fails is logged as
  * `message.publish-failed`. The inlet does not wait for it: Feishu is answered at once.
  */
-export function publish(ctx: FeishuCtx, parts: IntakeParts, message: Normalized): Promise<void> {
+export function publish(ctx: FeishuCtx, parts: IntakeParts, message: GroupMessage): Promise<void> {
+  parts.groups.heard(message.chatId)
   const call = (signal: AbortSignal) => ctx.call(feishuInbound.with({ signal }), message)
   const detail = { messageId: message.messageId, chatId: message.chatId }
   return published(parts.clock, parts.log, feishuInbound.id, call, { event: 'message.publish-failed', detail })

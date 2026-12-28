@@ -29,6 +29,6 @@ export async function rewritten(
 }
 
 /** An attachment as its message says it: the path it was saved at, and the name the person knows it by, if any. */
-function attached({ name }: Attachment, path: string): string {
+export function attached({ name }: Attachment, path: string): string {
   return name === null ? `（附件：${path}）` : `（附件 ${name}：${path}）`
 }

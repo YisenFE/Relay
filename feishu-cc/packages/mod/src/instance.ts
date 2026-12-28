@@ -139,6 +139,7 @@ export class Instance {
    * submits included, so two processes left open never take a session from each other on their own.
    */
   promptSubmitted(origin: PromptOrigin): Promise<void> {
+    this.commands.turnBegins()
     if (origin.kind !== 'composer') return Promise.resolve()
     const use = this.uses.used(this.host.now())
     this.afterUse(use).catch((error: unknown) => {
@@ -150,6 +151,7 @@ export class Instance {
   /** `turn.start`: only the main loop's turns are the session's (a subagent's carry `agentId`). */
   turnStarted(turnId: string, agentId: string | undefined, promptId: string | undefined): void {
     if (agentId !== undefined) return
+    this.commands.turnBegins()
     this.turn = promptId === undefined ? { turnId } : { turnId, promptId }
     this.report({ kind: 'turn.start', ...this.turn })
   }
@@ -168,6 +170,7 @@ export class Instance {
     if (agentId !== undefined) return
     if (this.turn?.turnId === turnId) this.turn = undefined
     this.report({ kind: 'turn.complete', turnId, reason })
+    this.commands.turnEnded()
     this.measure()
   }
 
@@ -199,6 +202,7 @@ export class Instance {
     this.link.rebound()
     this.outbox.leave()
     this.commands.dropHeld()
+    this.commands.sessionMoved()
     this.newLoop()
   }
 

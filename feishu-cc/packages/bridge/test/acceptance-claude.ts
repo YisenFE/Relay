@@ -138,6 +138,7 @@ export function claudeConfig(configDir: string, command: readonly string[] | und
     '  inbound: false # the run reads what becomes of a message from the core, and expects nothing in the topic',
     '  main-chat: false',
     '  next-in-line: false',
+    '  group: false',
     '  new-session: false',
     '  settings: false',
     '  catchup: false',

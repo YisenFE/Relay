@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import type { Inbound, Reason, WaitFor } from '../src/host/contract.ts'
 import { awaitsPick, unsupported } from '../src/plugins/inbound/contract.ts'
 import { quote } from '../src/plugins/inbound/cards.ts'
-import { personWait, pressesOf, WAITING, whyOf } from '../src/plugins/inbound/words.ts'
+import { guarded, personWait, pressesOf, WAITING, whyOf } from '../src/plugins/inbound/words.ts'
 
 const ROW: Inbound = {
   key: 'om_1',
@@ -101,4 +101,14 @@ test('what the session waits for, in words; what a message without text is quote
   const spawn = { agent: 'a', cwd: '/w', progress: 'launching', name: 'n', startedAt: 1, ticket: null } as const
   const opening = { ...ROW, state: 'discarded', sessionId: null, originCard: 'om_card', spawn } as const
   assert.equal(awaitsPick(opening), false, 'a form’s message waits for its session, not for a pick')
+})
+
+test('for others to read: why no session could be opened or gone on with keeps its own words back; anything else is told as it is', () => {
+  for (const code of ['spawn-failed', 'resume-failed'] as const) {
+    const told = guarded({ ...ROW, reason: { code, text: '目录 /home/u/work 不存在' } })
+    assert.ok(told)
+    assert.match(whyOf(told), /没有执行：原因发在单聊里了。处理好再重新发送。$/)
+  }
+  assert.equal(guarded({ ...ROW, reason: REASONS['agent-refused'] }), undefined)
+  assert.equal(guarded({ ...ROW, reason: null }), undefined)
 })

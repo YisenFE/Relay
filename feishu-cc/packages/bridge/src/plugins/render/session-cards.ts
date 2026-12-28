@@ -23,6 +23,7 @@ import type {
 } from '../../host/contract.ts'
 import { timeOfDay } from '../../host/contract.ts'
 import type { Config } from '../../host/config-schema.ts'
+import { brief } from '../../ui/card.ts'
 import type { Card, FeishuService } from '../feishu/contract.ts'
 import type { NextInLineService } from '../next-in-line/contract.ts'
 import { endOf, extend, type Plan, type Post, type ProcessPost, type TextPost } from './posts.ts'
@@ -386,10 +387,13 @@ export class SessionCards {
 
   private read(turn: LiveTurn): Turn {
     const whole = turn.turn(this.before.get(turn.promptId) ?? this.tasks)
-    if (this.parts.display.granularity !== 'text_only') return whole
+    if (this.granularity() !== 'text_only') return whole
+    // What was typed on the computer is not for a group to read.
+    const input = this.inGroup() ? undefined : whole.input
     // Each keeps its place, by which a card names what it shows.
     return {
       ...whole,
+      input,
       blocks: whole.blocks.map((block) => (block.kind === 'text' ? block : { kind: 'text', text: '' })),
     }
   }
@@ -629,7 +633,7 @@ export class SessionCards {
       opens: index === 0,
       closes: next === undefined,
       late: late ? spanOf(read) : undefined,
-      back: ending === 'answer' && !late ? this.parts.queue()?.back(this.sessionId) : undefined,
+      back: ending === 'answer' && !late && !this.inGroup() ? this.parts.queue()?.back(this.sessionId) : undefined,
       bare: false,
     }
     const end = endOf(read, post, next)
@@ -652,7 +656,7 @@ export class SessionCards {
       opens: index === 0,
       followedBy: followerOf(posts.slice(index + 1)),
       late: late ? spanOf(read) : undefined,
-      granularity: this.parts.display.granularity,
+      granularity: this.granularity(),
       stops: turn.typing.text === '' ? { sessionId: this.sessionId, promptId: turn.promptId } : undefined,
       bare: false,
     }
@@ -749,6 +753,20 @@ export class SessionCards {
     return patchedSheet(feishu, messageId, false)
   }
 
+  /** How much of a turn is shown: in a group, where others read it, never what Claude does on the computer. */
+  private granularity(): RenderParts['display']['granularity'] {
+    return this.inGroup() ? 'text_only' : this.parts.display.granularity
+  }
+
+  /**
+   * Whether the topic is in a group. The way to the person's queue is left out there, and the queue is told of no ring,
+   * since a group may be muted.
+   */
+  private inGroup(): boolean {
+    const binding = this.parts.bindings.get(this.sessionId)
+    return binding !== undefined && this.parts.feishu.isGroup(binding.chatId)
+  }
+
   private topic(): { readonly rootMessageId: string; readonly chatId: string } {
     const binding = this.parts.bindings.get(this.sessionId)
     if (binding === undefined || this.isHidden()) throw new NoTopic(this.sessionId)
@@ -760,8 +778,11 @@ export class SessionCards {
    * its end; and the turns before it are let go.
    */
   private async finish(turn: LiveTurn, ending: Ending): Promise<void> {
-    const rangAt = ending === 'answer' ? answeredAt(turn.saved.posts) : await this.failed(turn, NOTICES[ending])
-    if (rangAt !== undefined) this.parts.queue()?.rang(this.sessionId, rangAt)
+    const rangAt =
+      ending === 'answer'
+        ? answeredAt(turn.saved.posts)
+        : await this.failed(turn, noticeOf(this.read(turn), ending, this.inGroup()))
+    if (rangAt !== undefined && !this.inGroup()) this.parts.queue()?.rang(this.sessionId, rangAt)
     turn.saved.finished = true
     this.save(turn)
     for (const [promptId, other] of this.turns) {
@@ -868,9 +889,14 @@ function endingOf({ interrupted, reason }: CompletedTurn['ended']): Ending {
 }
 
 /** What is said once more in a message of its own: an answer is one already. */
-const NOTICES: Partial<Record<Ending, string>> = {
-  error: '出错停下了，等你处理',
-  refusal: 'Claude 拒绝了这次请求，等你输入',
+function noticeOf(turn: Turn, ending: Ending, inGroup: boolean): string | undefined {
+  if (ending === 'refusal') return 'Claude 拒绝了这次请求，等你输入'
+  if (ending !== 'error') return undefined
+  const last = turn.blocks.at(-1)
+  const why = last?.kind === 'text' ? brief(last.text, 150) : ''
+  // Claude Code tried again before it gave up (docs, "Automatic retries"): nothing goes on until the person says so.
+  const how = inGroup ? '在这个话题里 @我 说“继续”' : '回一句“继续”'
+  return `出错停下了${why === '' ? '' : `：${why}`}\n它不会自己恢复。${how}，它就接着做；额度或登录的问题要先处理好。`
 }
 
 /** When the phone rang for the answer, which the last card holds; undefined for one written on a card that was there. */

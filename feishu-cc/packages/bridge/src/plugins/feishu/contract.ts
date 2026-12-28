@@ -166,6 +166,11 @@ export interface FeishuService {
   unreact(messageId: string, reactionId: string): Promise<void>
   /** One page of the messages of `source`; `cursor`, from the page before, gets the one after it (spec §8.6). */
   history(source: HistorySource, cursor?: string): Promise<HistoryPage>
+  /**
+   * Whether `chatId` is a group, where others read what the bot says; else the person's one-to-one chat (groups.ts).
+   * Answered at once, from what the plugin heard.
+   */
+  isGroup(chatId: string): boolean
 }
 
 /** The token of the `feishu` service. Its id is the plugin's name: the one service the plugin provides. */
@@ -179,6 +184,7 @@ export const feishu = service<FeishuService>('feishu', {
   react: true,
   unreact: true,
   history: true,
+  isGroup: true,
 })
 
 /** How an action of the `feishu` service failed (spec §8.8 "错误"); see FeishuError. */
@@ -227,9 +233,9 @@ export type ConnectionChange =
 
 /**
  * A message of a group chat, normalized as a one-to-one message is for the core's entry (spec §5.4 `feishu.inbound`,
- * §8.5 "归一化"), but for the moment its connection came up, which only the entry's path needs: its IDs, who sent it,
- * when, its text as plain text, and what it carries. One-to-one messages never come this way (they go to the core's
- * entry), nor a bot's or a system message; nothing it carries is downloaded.
+ * §8.5 "归一化"): its IDs, who sent it, when, its text as plain text, and what it carries; the moment its connection came
+ * up, with which a plugin may hand it to the entry itself; and which bots it mentions. One-to-one messages never come
+ * this way (they go to the core's entry), nor a bot's or a system message; nothing it carries is downloaded.
  */
 export interface GroupMessage {
   readonly messageId: string
@@ -244,6 +250,13 @@ export interface GroupMessage {
   readonly text: string
   /** The pictures, files, voice messages and videos it carries, in its order (spec §8.5 "附件"); empty for none. */
   readonly attachments: readonly Attachment[]
+  /** When the SDK instance it came over came up, in ms, as a one-to-one message's. */
+  readonly connectedAt: number
+  /**
+   * The names of the bots it mentions, each written `@<name>` in its text. Without `im:message.group_msg` Feishu sends
+   * only messages that mention this one.
+   */
+  readonly bots: readonly string[]
 }
 
 /**

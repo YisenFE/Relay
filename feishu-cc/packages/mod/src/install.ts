@@ -40,6 +40,7 @@ export const MOD_FILES: readonly string[] = [
   'src/protocol.ts',
   'src/questions.ts',
   'src/reader.ts',
+  'src/rest.ts',
   'src/serial.ts',
   'src/session.ts',
   'src/status.ts',

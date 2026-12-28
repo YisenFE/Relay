@@ -170,6 +170,6 @@ function messageField(origin: Origin | undefined, { text }: Filled): readonly El
 }
 
 /** `dir` as the person knows it: `~` for the home directory. */
-function shortened(dir: string, home: string): string {
+export function shortened(dir: string, home: string): string {
   return dir === home || dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : dir
 }

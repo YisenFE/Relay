@@ -67,7 +67,9 @@ export class Follow {
   async moved(move: SessionMoved): Promise<void> {
     if (move.followed) {
       const back = `原来那段的会话 ID：${move.from}（在电脑上用 claude --resume 可以回去）`
-      await this.topics.say(move.to, `已开始新对话。${back}`)
+      const inGroup = this.topics.isInGroup(move.to)
+      await this.topics.say(move.to, `已开始新对话。${inGroup ? '' : back}`)
+      if (inGroup) await this.topics.sayAlone(`群里的话题开始了新对话。${back}`)
       return
     }
     const known = this.choices().find((choice) => choice.to === move.from)
@@ -159,7 +161,10 @@ export class Follow {
     }
     if (ctx.use(bindings).get(to) !== undefined) {
       const session = ctx.use(sessions).get(to)
-      await this.topics.say(from, `这个终端换到了另一个会话${titleOf(session)}，它有自己的话题。`)
+      await this.topics.say(
+        from,
+        `这个终端换到了另一个会话${titleOf(session, this.topics.isInGroup(from))}，它有自己的话题。`,
+      )
       return
     }
     const before = this.choice(binding.threadId)
@@ -257,6 +262,6 @@ const STAYS = '本话题仍对应原来的对话。'
 /** What a click on a card that was answered, or no longer holds, is answered. */
 const SETTLED: CardAnswer = { toast: { kind: 'info', text: '这张卡片已经处理过，或者已失效' } }
 
-function titleOf(session: Session | undefined): string {
-  return session === undefined ? '' : `“${nameOf(session)}”`
+function titleOf(session: Session | undefined, inGroup: boolean): string {
+  return session === undefined ? '' : `“${nameOf(session, inGroup)}”`
 }

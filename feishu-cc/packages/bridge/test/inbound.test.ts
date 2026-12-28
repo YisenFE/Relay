@@ -192,12 +192,12 @@ test('"接管并发送" with a transcript that cannot be read goes on all the sa
   assert.equal(w.via().sync.get('s2')?.lastUuid, 'uuid-now')
 })
 
-test('while the session is busy each message gets a mark and a small card with how many are before it; as each is run its card says 已发送 and the mark goes, and the cards behind it count again', async (t) => {
+test('while a turn runs each slash command gets a mark and a small card with how many are before it; as each is run its card says 已发送 and the mark goes, and the cards behind it count again', async (t) => {
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
-  const first = await w.says('第一句', topic)
-  const second = await w.says('第二句', topic)
+  const first = await w.says('/one', topic)
+  const second = await w.says('/two', topic)
   const [one, two] = [await w.posted(1), await w.posted(2)]
   await until(() => w.side().reactions.size === 2)
   assert.deepEqual(
@@ -207,8 +207,8 @@ test('while the session is busy each message gets a mark and a small card with h
       [second, MARK],
     ],
   )
-  assert.match(w.shows(one).text, /排队中，等当前回合结束\n「第一句」/)
-  assert.match(w.shows(two).text, /排队中，前面还有 1 条\n「第二句」/)
+  assert.match(w.shows(one).text, /排队中，等当前回合结束\n「\/one」/)
+  assert.match(w.shows(two).text, /排队中，前面还有 1 条\n「\/two」/)
   w.does('s1', 'idle')
   const id = w.starts(first)
   const done = await w.cardSays(one, '已发送')
@@ -219,11 +219,70 @@ test('while the session is busy each message gets a mark and a small card with h
   await until(() => w.side().reactions.size === 1)
 })
 
+test('a message sent while Claude works goes into the terminal: held up there for a few seconds its card says so, with "立即发送", which interrupts the turn, takes nothing back, and has it run', async (t) => {
+  const w = await chatWorld(t)
+  const topic = await w.session('s1')
+  w.does('s1', 'busy')
+  const quick = await w.says('马上看到', topic)
+  w.via().delivery.report(w.starts(quick), { outcome: 'accepted' })
+  const key = await w.says('换个做法', topic)
+  const behind = await w.says('/compact', topic)
+  const id = w.starts(key)
+  await w.cardSays(await w.posted(1), '「/compact」')
+  await quiet()
+  assert.equal(w.side().posted.length, 1, 'nothing yet of the two the terminal took')
+  await w.walk(GRACE_MS)
+  const card = await w.posted(2)
+  assert.match(w.shows(card).text, /Claude 做完手头这一步就看到\n「换个做法」/)
+  assert.deepEqual([...w.shows(card).buttons.keys()], ['立即发送'])
+
+  w.via().sessions.setHolding('s1', 'answering')
+  const cancels: unknown[] = []
+  const before = wired.answer
+  wired.answer = (request) => {
+    if (request.op !== 'cancel') return before(request)
+    cancels.push(request)
+    return true
+  }
+  assert.match((await w.presses(card, '立即发送')).toast ?? '', /马上执行这句话/)
+  assert.deepEqual(cancels, [{ op: 'cancel', sessionId: 's1', promptId: 'p-1' }])
+  w.via().sessions.setState('s1', {
+    state: 'idle',
+    waitingFor: null,
+    promptId: 'p-1',
+    ended: { interrupted: true, reason: 'aborted' },
+  })
+  assert.equal(w.row(behind).state, 'sent', 'what waits behind it stays')
+  w.via().delivery.report(id, { outcome: 'accepted' })
+  const done = await w.cardSays(card, '已发送')
+  assert.equal(done.buttons.size, 0)
+})
+
+test('a message the terminal has while the session waits on the person, or no turn runs, offers no "立即发送"; one Claude saw meanwhile takes no press', async (t) => {
+  const w = await chatWorld(t)
+  const topic = await w.session('s1')
+  w.does('s1', 'busy')
+  const id = w.starts(await w.says('换个做法', topic))
+  await quiet()
+  await w.walk(GRACE_MS)
+  const card = await w.posted(1)
+  const early = w.shows(card)
+  w.does('s1', 'waiting', 'permission prompt')
+  assert.equal((await w.cardSays(card, '会话在等你授权或批准计划，处理完它就看到')).buttons.size, 0)
+  w.via().sessions.setState('s1', { state: 'busy', waitingFor: null, promptId: null })
+  assert.equal((await w.cardSays(card, '正在交给 Claude')).buttons.size, 0)
+  w.does('s1', 'busy')
+  await w.cardSays(card, '做完手头这一步')
+  assert.ok(early.buttons.has('立即发送'))
+  w.via().delivery.report(id, { outcome: 'accepted' })
+  assert.match((await w.presses(card, '立即发送')).toast ?? '', /状态已经变了/)
+})
+
 test('"取消发送" on a waiting card cancels the message: the card says so, the mark goes, and no notice is posted, nor after a restart', async (t) => {
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
-  const key = await w.says('算了吧', topic)
+  const key = await w.says('/compact', topic)
   const waiting = await w.posted(1)
   await until(() => w.side().reactions.size === 1)
   const { card } = await w.presses(waiting, '取消发送')
@@ -239,7 +298,7 @@ test('recalling a waiting message cancels it, on its card; recalling one that wa
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
-  const waiting = await w.says('撤回我', topic)
+  const waiting = await w.says('/compact', topic)
   const card = await w.posted(1)
   fakeService.recall(waiting)
   await w.cardSays(card, '已取消，不会执行')
@@ -278,6 +337,8 @@ test('a message handed out, queued again behind a /clear sent again ahead of it,
   assert.match(w.shows(turnedAway).text, /会话在等你授权或批准计划，这句话没有执行/)
   w.does('s1', 'busy')
   const key = await w.says('接着做', topic)
+  await quiet()
+  await w.walk(GRACE_MS)
   const card = await w.posted(2)
   await until(() => w.side().reactions.size === 1)
   await w.presses(turnedAway, '重新发送')
@@ -285,7 +346,7 @@ test('a message handed out, queued again behind a /clear sent again ahead of it,
   assert.equal(w.row(key).state, 'queued')
   await w.posted(3)
   fakeService.recall(clear)
-  await w.cardSays(card, '等当前回合结束')
+  await w.cardSays(card, '等终端来取')
   assert.equal(w.row(key).state, 'sent')
   await until(() => w.side().reactions.size === 1)
   await quiet()
@@ -324,7 +385,7 @@ test('an interrupted turn takes the waiting messages back: each card becomes the
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
-  const key = await w.says('等着', topic)
+  const key = await w.says('/compact', topic)
   const card = await w.posted(1)
   w.via().sessions.setState('s1', {
     state: 'idle',
@@ -483,7 +544,7 @@ test('a waiting card that missed its message starting does not say it did not ru
   const w = await chatWorld(t)
   const topic = await w.session('s1')
   w.does('s1', 'busy')
-  const key = await w.says('做一半', topic)
+  const key = await w.says('/compact', topic)
   const card = await w.posted(1)
   await until(() => w.side().reactions.size === 1)
   w.does('s1', 'idle')
@@ -586,7 +647,7 @@ test('after a restart the card of a message that still waits is closed once it r
   const topic = await w.session('s1')
   w.does('s1', 'busy')
   fakeService.refuse('react', 231001)
-  const key = await w.says('重启前', topic)
+  const key = await w.says('/compact', topic)
   const card = await w.posted(1)
   await until(() => fakeService.calls('react').length === 1)
   await quiet()

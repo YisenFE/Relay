@@ -134,7 +134,7 @@ export const FIXTURE_CONFIG = `takeover:\n  default_new: false\n${FEISHU_SECTION
  * with it: for `feishu-cc run`, whose plugin root src/plugins/ holds them, so that no test reads the keychain or
  * reaches Feishu; and `power`, so that none starts `caffeinate` or `pmset`. The bridge stalls without a configuration that validates (spec §16.1).
  */
-export const VALID_CONFIG = `${FIXTURE_CONFIG}plugins:\n  feishu: false\n  takeover: false\n  inbound: false\n  main-chat: false\n  next-in-line: false\n  new-session: false\n  settings: false\n  render: false\n  questions: false\n  catchup: false\n  power: false\n`
+export const VALID_CONFIG = `${FIXTURE_CONFIG}plugins:\n  feishu: false\n  takeover: false\n  inbound: false\n  main-chat: false\n  next-in-line: false\n  group: false\n  new-session: false\n  settings: false\n  render: false\n  questions: false\n  catchup: false\n  power: false\n`
 
 /** The configuration that the `feishu` section alone parses to, the defaults filled in: for code given no file. */
 export function defaultConfig(): Config {

@@ -65,8 +65,8 @@ export function historyOf(lines: readonly string[], promptId: string | null): Hi
 
 /**
  * How the latest turn stands ended once `entry` is read, whose updates are `added`: a turn opened, and a tool called or
- * answered, have it go on; Claude's text ends it with an answer, unless Claude Code wrote it in Claude's place, as for
- * an API error. A slash command, what it printed and a compaction change nothing.
+ * answered, have it go on; Claude's text ends it with an answer, and what Claude Code wrote in Claude's place as the API
+ * failed, with an error. A slash command, what it printed and a compaction change nothing.
  */
 function endedAfter(
   entry: TranscriptEntry,
@@ -76,7 +76,9 @@ function endedAfter(
   if (isInterruption(entry)) return 'interrupted'
   const kind = added.at(-1)?.kind
   if (kind === undefined || ['command', 'command_output', 'notice'].includes(kind)) return before
-  return kind === 'message_chunk' && entry['type'] === 'assistant' && !isSynthetic(entry) ? 'answer' : undefined
+  if (kind !== 'message_chunk' || entry['type'] !== 'assistant') return undefined
+  if (isSynthetic(entry)) return entry['isApiErrorMessage'] === true ? 'error' : undefined
+  return 'answer'
 }
 
 /** Whether the entry opens a turn, or is of a slash command Claude Code ran by itself. */

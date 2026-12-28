@@ -31,6 +31,7 @@ import { Attachments } from './attachments.ts'
 import { powerEvent } from '../power/contract.ts'
 import { clickCard, clickMenu, MENU_EVENT } from './clicks.ts'
 import { announcer, Link, REFUSED_CODES } from './connection.ts'
+import { Groups } from './groups.ts'
 import { feishu, feishuConnection, feishuInbound, feishuRecalled, type FeishuService } from './contract.ts'
 import { MESSAGE_EVENT } from './normalize.ts'
 import { SendQueue } from './queue.ts'
@@ -151,7 +152,8 @@ export interface Intake {
  * card callback's 3 s and a group message's call of feishu.inbound run on, the log, and the plugin's store, which
  * keeps the menu events seen (spec §8.7); the generation's own actions, through which the plugin replies outside the
  * kernel (spec §8.5 "配对"); and, from the generation's record of the cards that are streaming (stream.ts, Streaming),
- * whether the card of the message `messageId` is streaming now, which a click on a card asks (spec §8.7 "流式卡片").
+ * whether the card of the message `messageId` is streaming now, which a click on a card asks (spec §8.7 "流式卡片"); and
+ * which chats are groups, where it notes the ones messages come from.
  */
 export interface IntakeParts {
   readonly clock: Clock
@@ -159,6 +161,7 @@ export interface IntakeParts {
   readonly store: Store
   readonly actions: Pick<FeishuService, 'reply'>
   readonly streaming: (messageId: string) => boolean
+  readonly groups: Groups
 }
 
 /** Makes the intake of a generation, which reaches the core through the generation's `ctx`. */
@@ -232,7 +235,8 @@ async function start(
   })
   const queue = new SendQueue(api, clock)
   const streaming = new Streaming(clock)
-  const actions = new Actions({ queue, attachments, streaming })
+  const groups = new Groups(store)
+  const actions = new Actions({ queue, attachments, streaming, groups })
   const { intake = feishuIntake, refusedCodes = REFUSED_CODES } = options
   const link = ctx.resource<Link>(
     'ws',
@@ -240,7 +244,7 @@ async function start(
       new Link({
         open: ports.openConnection,
         credentials: { appId, appSecret },
-        intake: intake(ctx, { clock, log, store, actions, streaming: (messageId) => streaming.has(messageId) }),
+        intake: intake(ctx, { clock, log, store, actions, streaming: (messageId) => streaming.has(messageId), groups }),
         refusedCodes,
         clock,
         log,

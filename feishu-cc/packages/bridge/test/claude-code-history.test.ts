@@ -49,7 +49,7 @@ test('asked through agent.adapter, it answers what the file of the session holds
   })
 })
 
-test('how the latest turn ended: with Claude’s answer, interrupted by Esc, or neither, as while it runs and after an API error; a slash command after it changes nothing', () => {
+test('how the latest turn ended: with Claude’s answer, interrupted by Esc, on an API error, or none of them, as while it runs; a slash command after it changes nothing', () => {
   const user = (uuid: string, content: unknown, rest: object = {}): object => ({
     type: 'user',
     uuid,
@@ -77,7 +77,10 @@ test('how the latest turn ended: with Claude’s answer, interrupted by Esc, or 
   assert.equal(endedOf(asked, called, stopped), 'interrupted')
   assert.equal(endedOf(...answered, stopped, { ...asked, uuid: 'f' }), undefined, 'the next turn runs')
   assert.equal(endedOf(...answered, called), undefined, 'a tool runs')
-  assert.equal(endedOf(asked, said('b', text, '<synthetic>')), undefined, 'the API failed')
+  const failed = { ...said('b', text, '<synthetic>'), isApiErrorMessage: true }
+  assert.equal(endedOf(asked, failed), 'error')
+  assert.equal(endedOf(asked, failed, { ...asked, uuid: 'f' }), undefined, 'gone on with')
+  assert.equal(endedOf(asked, said('b', text, '<synthetic>')), undefined, 'something else Claude Code wrote')
   assert.equal(endedOf(user('a', '[Request interrupted by user]', { turnOrigin: 'human' })), undefined, 'typed')
   assert.equal(endedOf(...answered, { ...stopped, isSidechain: true }), 'answer', 'a subagent’s')
 })

@@ -14,12 +14,13 @@ const READS = 3
 const SKEW_MS = 5000
 
 /** Whether the command ran without Claude Code giving any words of it. */
-export function ranSilently({ result }: Inbound): boolean {
+function ranSilently({ result }: Inbound): boolean {
   return result?.outcome === 'ran' && (result.text ?? '').trim() === ''
 }
 
-/** What the transcript says became of the slash command `row`; nothing printed when it does not have it. */
+/** What became of the slash command `row`: what the transcript says, asked only when its own result has no words. */
 export async function became(row: Inbound, sessions: SessionsService, clock: Clock): Promise<Became> {
+  if (!ranSilently(row)) return { turn: false, printed: '' }
   for (let read = 1; ; read += 1) {
     const history = await sessions.history(row.sessionId ?? '', null)
     const found = history === undefined ? undefined : foundIn(history.updates, row)

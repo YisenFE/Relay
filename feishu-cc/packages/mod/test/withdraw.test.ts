@@ -62,9 +62,9 @@ function assertGone(w: World, commandId: string): void {
   assert.deepEqual(w.bridge.violations, [])
 }
 
-test('a message the mod holds while the session is busy, withdrawn: forgotten, never asked about nor run', async () => {
+test('a message the mod holds while the session waits on the person, withdrawn: forgotten, never asked about nor run', async () => {
   const w = await world()
-  w.host.activityNow = { status: 'busy' }
+  w.host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
   w.instance.activityChanged(w.host.activityNow)
   w.bridge.enqueue('s-1', { kind: 'submit', id: 'c-1', text: 'cancelled' })
   await w.clock.advance(0)

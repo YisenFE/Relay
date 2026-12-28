@@ -12,17 +12,18 @@ import {
   type Inbound,
   type InboundService,
   type PluginLog,
+  type Session,
   type SessionsService,
   type StuckCommand,
 } from '../../host/contract.ts'
 import type { Card, FeishuService } from '../feishu/contract.ts'
 import { ANSWERED } from './answer.ts'
-import { answerCard, lineCard, noticeCard, resultCard, waitingCard } from './cards.ts'
+import { answerCard, lineCard, noticeCard, printedBy, resultCard, waitingCard } from './cards.ts'
 import { CHOICE } from './choose.ts'
-import { became, ranSilently } from './command.ts'
+import { became } from './command.ts'
 import { awaitsPick, sentOffline } from './contract.ts'
 import { type Shown, ShownCards, stands } from './shown.ts'
-import { personWait, WAITING, waits } from './words.ts'
+import { guarded, isHandedIn, personWait, WAITING, waits, whyOf } from './words.ts'
 
 /** The mark on a message that waits: "稍等" (docs/research/feishu-recall-and-reaction.md). */
 export const MARK = 'OneSecond'
@@ -47,6 +48,36 @@ export interface NoticeParts {
   readonly delivery: DeliveryService
   readonly sessions: SessionsService
   readonly bindings: BindingsService
+}
+
+/** What the card of a message that waits says. */
+interface WaitLine {
+  readonly text: string
+  readonly atOnce: boolean
+  readonly offer: 'discard' | 'now' | null
+}
+
+/** The key of the grace of a message once it is handed in. */
+function handed(key: string): string {
+  return `${key}>`
+}
+
+/** Whether a turn of the conversation runs, not only an agent in the background. */
+function runsTurn(session: Session | undefined): boolean {
+  return session?.state === 'busy' && session.promptId !== null
+}
+
+/** What a message waits for that the terminal may not have yet. */
+function queued(waitingFor: Inbound['waitingFor']): WaitLine {
+  const text = waitingFor === null ? '排队中' : WAITING[waitingFor]
+  return { text, atOnce: AT_ONCE.has(waitingFor), offer: 'discard' }
+}
+
+/** What a prompt waits for that the terminal has. */
+function handedIn(session: Session | undefined): WaitLine {
+  if (runsTurn(session)) return { text: 'Claude 做完手头这一步就看到', atOnce: false, offer: 'now' }
+  const text = session?.state === 'waiting' ? `${personWait(session.waitingFor)}，处理完它就看到` : '正在交给 Claude'
+  return { text, atOnce: false, offer: null }
 }
 
 export class Notices {
@@ -99,7 +130,9 @@ export class Notices {
   /** The terminal has been running a message long (spec §4.4 "M6 加的行"). */
   stuck({ key, elapsedMs }: StuckCommand): Promise<void> {
     const minutes = String(Math.floor(elapsedMs / 60_000))
-    return this.say(key, `终端还没执行完上一条（已 ${minutes} 分钟）。它执行完之前，后面的话都等着。`)
+    // A prompt lets those behind it in; only a slash command has to run alone.
+    const kept = this.parts.inbound.get(key)?.kind === 'slash' ? '话' : '斜杠命令'
+    return this.say(key, `终端还没执行完上一条（已 ${minutes} 分钟）。它执行完之前，后面的${kept}都等着。`)
   }
 
   /** Stops the timers. */
@@ -189,48 +222,66 @@ export class Notices {
     const { feishu, shown } = this.parts
     const line = this.lineOf(row)
     const now = { state: row.state, attempt: row.attempt, line: line.text }
+    const made = waitingCard(row, line.text, line.offer)
     if (card !== undefined) {
       if (card.line === line.text && card.attempt === row.attempt) return
-      await feishu.patch(card.cardId, waitingCard(row, line.text))
+      // Most are in at once: a card that says so for a moment, and then that it ran, says nothing.
+      if (isHandedIn(row) && !this.gracePassed(row)) return
+      await feishu.patch(card.cardId, made)
       shown.set(row.key, { ...card, ...now })
       return
     }
-    if (!line.atOnce && !this.gracePassed(row.key)) return
-    const cardId = await this.post(row, waitingCard(row, line.text))
+    if (!line.atOnce && !this.gracePassed(row)) return
+    const cardId = await this.post(row, made)
     if (cardId === undefined) return
     shown.set(row.key, { cardId, ...now, reactionId: null })
     const reactionId = await this.mark(row.key)
     shown.set(row.key, { cardId, ...now, reactionId })
   }
 
-  /** What `row` waits for, and whether to say so at once: for a turn, a message before it, a resume or a new session. */
-  private lineOf(row: Inbound): { readonly text: string; readonly atOnce: boolean } {
-    if (row.state === 'queued') {
-      const text = row.waitingFor === null ? '排队中' : WAITING[row.waitingFor]
-      return { text, atOnce: AT_ONCE.has(row.waitingFor) }
-    }
-    const { delivery, sessions } = this.parts
-    const id = row.sessionId ?? ''
-    const ahead = delivery.queue(id).findIndex(({ key }) => key === row.key)
-    if (ahead > 0) return { text: `排队中，前面还有 ${String(ahead)} 条`, atOnce: true }
-    const session = sessions.get(id)
-    if (session?.state === 'busy') return { text: '排队中，等当前回合结束', atOnce: true }
-    if (session?.state === 'waiting') return { text: `${personWait(session.waitingFor)}，处理完就发送`, atOnce: true }
-    return { text: '排队中，等终端来取', atOnce: false }
+  /**
+   * What `row` waits for, the button its card has, and whether to say so at once: that a slash command waits for a turn
+   * or for what is before it, a resume, or a new session. A prompt waits for no turn: the terminal takes it.
+   */
+  private lineOf(row: Inbound): WaitLine {
+    if (row.state === 'queued') return queued(row.waitingFor)
+    const session = this.parts.sessions.get(row.sessionId ?? '')
+    return isHandedIn(row) ? handedIn(session) : this.handedOut(row, session)
   }
 
-  /** Whether GRACE_MS passed since this was first asked of `key`; the first time starts it, which settles `key` again. */
-  private gracePassed(key: string): boolean {
+  /** What `row` waits for that the terminal was not seen to take. */
+  private handedOut(row: Inbound, session: Session | undefined): WaitLine {
+    const ahead = this.parts.delivery.queue(row.sessionId ?? '').findIndex(({ key }) => key === row.key)
+    const isSlash = row.kind === 'slash'
+    const line = (text: string, atOnce: boolean): WaitLine => ({ text, atOnce, offer: 'discard' })
+    if (ahead > 0) return line(`排队中，前面还有 ${String(ahead)} 条`, isSlash)
+    if (session?.state === 'waiting') return line(`${personWait(session.waitingFor)}，处理完就发送`, true)
+    if (isSlash && runsTurn(session)) return line('排队中，等当前回合结束', true)
+    return line('排队中，等终端来取', false)
+  }
+
+  /**
+   * Whether GRACE_MS passed since this was first asked of `row`, counted anew once it is handed in; the first time starts
+   * it, which settles the message again.
+   */
+  private gracePassed(row: Inbound): boolean {
+    const [key, other] = isHandedIn(row) ? [handed(row.key), row.key] : [row.key, handed(row.key)]
+    this.endGrace(other)
     if (this.graces.has(key)) return this.graces.get(key) === undefined
     const cancel = this.parts.clock.setTimeout(() => {
       this.graces.set(key, undefined)
-      this.ask(key)
+      this.ask(row.key)
     }, GRACE_MS)
     this.graces.set(key, cancel)
     return false
   }
 
   private forgetGrace(key: string): void {
+    this.endGrace(key)
+    this.endGrace(handed(key))
+  }
+
+  private endGrace(key: string): void {
     this.graces.get(key)?.()
     this.graces.delete(key)
   }
@@ -247,7 +298,9 @@ export class Notices {
       return
     }
     const { key, sessionId, state, reason, result } = row
-    const cardId = await this.post(row, noticeCard(row))
+    const forOthers = this.isInGroup(row) ? guarded(row) : undefined
+    if (forOthers !== undefined) await this.tellAlone(row, lineCard(row, whyOf(row)))
+    const cardId = await this.post(row, noticeCard(forOthers ?? row))
     log.write('info', 'notice.posted', { detail: { key, sessionId, state, reason, result } })
     if (cardId !== undefined) this.record(row, cardId)
   }
@@ -264,7 +317,7 @@ export class Notices {
       inbound.setNotice(row, row.key)
       return
     }
-    const cardId = answer === undefined ? undefined : await this.post(row, answerCard(answer, row.sessionId))
+    const cardId = answer === undefined ? undefined : await this.postOwn(row, answerCard(answer, row.sessionId))
     if (cardId !== undefined) inbound.setNotice(row, cardId)
   }
 
@@ -282,15 +335,39 @@ export class Notices {
       inbound.setNotice(row, row.key) // Done with: it is not to come up should the session get a topic again.
       return
     }
-    const cardId = await this.post(row, said)
+    const cardId = said.isOwn ? await this.postOwn(row, said.card) : await this.post(row, said.card)
     if (cardId !== undefined) inbound.setNotice(row, cardId)
   }
 
   /** The card of what the slash command `row` did; undefined when it opened a turn. */
-  private async whatItDid(row: Inbound): Promise<Card | undefined> {
-    if (!ranSilently(row)) return resultCard(row)
+  private async whatItDid(row: Inbound): Promise<{ readonly card: Card; readonly isOwn: boolean } | undefined> {
     const done = await became(row, this.parts.sessions, this.parts.clock)
-    return done.turn ? undefined : resultCard(row, done.printed)
+    if (done.turn) return undefined
+    const card = resultCard(row, done.printed)
+    return card && { card, isOwn: printedBy(row, done.printed) !== '' }
+  }
+
+  /** Whether others read what is told of `row`: its session's topic is in a group, or the card of its request is. */
+  private isInGroup({ sessionId, spawn }: Inbound): boolean {
+    const { bindings, feishu } = this.parts
+    const topic = sessionId === null ? undefined : bindings.get(sessionId)
+    return topic === undefined ? spawn?.shared === true : feishu.isGroup(topic.chatId)
+  }
+
+  /**
+   * Posts `card`, what a command said of the session or the account; from a group it goes to the one-to-one chat, and
+   * the topic is told so.
+   */
+  private async postOwn(row: Inbound, card: Card): Promise<string | undefined> {
+    if (!this.isInGroup(row)) return this.post(row, card)
+    await this.tellAlone(row, card)
+    return this.post(row, lineCard(row, '结果发在单聊里了。'))
+  }
+
+  /** Sends `card` about `row` to the one-to-one chat, once however often it is tried. */
+  private async tellAlone({ key, attempt }: Inbound, card: Card): Promise<void> {
+    const { feishu, user } = this.parts
+    if (user !== undefined) await feishu.send({ user }, { card }, { uuid: `own-${key}-${String(attempt)}` })
   }
 
   /** Whether the session has a topic, and Feishu may be told of it. */

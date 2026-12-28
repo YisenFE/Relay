@@ -20,7 +20,8 @@ import {
 } from '../../host/contract.ts'
 import manifest from '../../../package.json' with { type: 'json' }
 import { argument } from '../../ui/card.ts'
-import { type Card, feishu, type FeishuService } from '../feishu/contract.ts'
+import { show } from '../../ui/show.ts'
+import { feishu, type FeishuService } from '../feishu/contract.ts'
 import {
   ACTIONS,
   asked,
@@ -96,15 +97,7 @@ class NewSession {
     } catch (error) {
       log.write('error', 'new-session.failed', { error, detail: { cardId, cwd } })
       const trouble = '出错了，新会话没有开成，详情记在电脑的日志里。可以再提交一次。'
-      await this.show(cardId, formCard({ ...this.fresh(origin), filled, trouble }))
-    }
-  }
-
-  private async show(cardId: string, card: Card): Promise<void> {
-    try {
-      await this.parts.feishu.patch(cardId, card)
-    } catch (error) {
-      this.parts.log.write('warn', 'new-session.not-shown', { error, detail: { cardId } })
+      await show(this.parts, 'new-session.not-shown', cardId, formCard({ ...this.fresh(origin), filled, trouble }))
     }
   }
 

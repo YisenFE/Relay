@@ -718,7 +718,7 @@ test('what waited for Feishu is drawn as soon as the connection is back', async 
 test('an error, and a refusal of the model, show on the card and in a short message that rings; with reminder.reply_notice off in the first alone', async (t) => {
   for (const replyNotice of [true, false]) {
     const { lines, write, mod, until } = await desk(t, { settings: { replyNotice } })
-    write(lines.asked('p-1', '一'))
+    write(lines.asked('p-1', '一'), lines.said('API Error: Connection lost mid-response.'))
     await mod(...STARTED, { kind: 'turn.complete', turnId: 't-1', reason: 'error' })
     await until(() => topic().length === (replyNotice ? 2 : 1))
     write(lines.asked('p-2', '二'))
@@ -727,14 +727,35 @@ test('an error, and a refusal of the model, show on the card and in a short mess
       { kind: 'turn.complete', turnId: 't-2', reason: 'refusal' },
     )
     await until(() => topic().length === (replyNotice ? 4 : 2) && !topic().some((shown) => shown.includes('Working')))
-    const notices = replyNotice ? ['出错停下了，等你处理', 'Claude 拒绝了这次请求，等你输入'] : []
+    const notices = replyNotice
+      ? [
+          '出错停下了：API Error: Connection lost mid-response.\n它不会自己恢复。回一句“继续”，它就接着做；额度或登录的问题要先处理好。',
+          'Claude 拒绝了这次请求，等你输入',
+        ]
+      : []
     assert.deepEqual(topic(), [
-      '终端输入：一\n⎿ 出错停下了，详情看终端',
+      '终端输入：一\nAPI Error: Connection lost mid-response.\n⎿ 出错停下了，详情看终端',
       ...notices.slice(0, 1),
       '终端输入：二\n⎿ Claude 拒绝了这次请求',
       ...notices.slice(1),
     ])
   }
+})
+
+test('in a group only what Claude says is shown: neither what was typed on the computer nor what is done there; an error says how to go on there', async (t) => {
+  const { w, lines, write, mod, until } = await desk(t)
+  const chatId = w.via().bindings.get('s-1')?.chatId ?? ''
+  await fakeService.group({ chatId, sender: 'ou_x', text: '你好', messageId: 'om_g' })
+  write(lines.asked('p-1', '看看 /home/u/secret'), lines.said('我先看看。'))
+  await mod(...STARTED)
+  await until(() => topic().some((shown) => shown.includes('我先看看。')))
+  write(lines.called('u1', 'Bash', { command: 'cat /home/u/secret', description: '读一下' }))
+  await w.walk(THINK_MS)
+  write(lines.said('API Error: Overloaded'))
+  await mod({ kind: 'turn.complete', turnId: 't-1', reason: 'error' })
+  await until(() => topic().some((shown) => shown.startsWith('出错停下了')))
+  assert.doesNotMatch(topic().join('\n'), /secret|读一下|终端输入/)
+  assert.match(topic().at(-1) ?? '', /API Error: Overloaded\n它不会自己恢复。在这个话题里 @我 说“继续”/)
 })
 
 test('an answer leads back to the queue while another session waits there, and not when none does', async (t) => {

@@ -135,6 +135,7 @@ export function acceptanceConfig(appId: string, allowlist: readonly string[] = [
     '  inbound: false # the fixture answers the messages itself',
     '  main-chat: false',
     '  next-in-line: false',
+    '  group: false',
     '  new-session: false',
     '  settings: false',
     '  catchup: false',

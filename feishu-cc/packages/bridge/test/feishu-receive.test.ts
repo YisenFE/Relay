@@ -251,6 +251,8 @@ test("a group's message goes to feishu.inbound's subscribers as a GroupMessage, 
       createTime: at,
       text: '群里说的',
       attachments: [],
+      connectedAt: w.up,
+      bots: [],
     },
   ])
   assert.equal(row('om_group'), undefined)

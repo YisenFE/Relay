@@ -83,7 +83,8 @@ for (const file of FILES) {
   test(`ticket 29's sample ${file}: its payload, merged as the SDK hands it over, reads as its expected message, one of a one-to-one chat`, () => {
     const { expected, payload } = sample(file)
     const merged = { schema: payload.schema, ...payload.header, ...payload.event }
-    assert.deepEqual(readMessage(merged), { p2p: true, message: expected })
+    const bots = JSON.stringify(expected).includes('@fake-bot') ? ['fake-bot'] : []
+    assert.deepEqual(readMessage(merged), { p2p: true, message: expected, bots })
   })
 }
 

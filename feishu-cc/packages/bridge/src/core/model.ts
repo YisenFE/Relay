@@ -349,6 +349,8 @@ export interface Spawn {
   readonly startedAt: number | null
   /** The launch ticket the adapter gave (spec §2 "启动凭据"); null until it answers. */
   readonly ticket: string | null
+  /** Set when others read the form's card, which stands in a group: what is written there names nothing of the computer. */
+  readonly shared?: true
 }
 
 /** A form that opens a session with its first message, as it was submitted (`inbound.claimSpawn`, spec §4.3). */
@@ -365,6 +367,8 @@ export interface SpawnForm {
   readonly cwd: string
   /** The first message. */
   readonly text: string
+  /** Whether others read the form's card (`Spawn.shared`). */
+  readonly shared?: true
 }
 
 /** What `inbound.claimSpawn` answers. */
@@ -606,10 +610,11 @@ export interface History {
   readonly updates: readonly SessionUpdate[]
   readonly lastUuid: string | null
   /**
-   * How the session's latest turn ended, as far as the transcript tells: with its answer, or interrupted. Left out while
-   * it runs, when it ended otherwise, and when the transcript does not say.
+   * How the session's latest turn ended, as far as the transcript tells: with its answer, interrupted, or on an error of
+   * the API, whose words are its last text. Left out while it runs, when it ended otherwise, and when the transcript
+   * does not say.
    */
-  readonly ended?: 'answer' | 'interrupted'
+  readonly ended?: 'answer' | 'interrupted' | 'error'
 }
 
 /**

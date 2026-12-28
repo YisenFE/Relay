@@ -3,7 +3,18 @@
 
 import { basename } from 'node:path'
 import type { History, Session, SessionUpdate, Takeover } from '../../host/contract.ts'
-import { brief, button, card, type Element, markdown, note, plain, row, type Tone } from '../../ui/card.ts'
+import {
+  brief,
+  button,
+  card,
+  type Element,
+  interruptButton,
+  markdown,
+  note,
+  plain,
+  row,
+  type Tone,
+} from '../../ui/card.ts'
 import type { Card } from '../feishu/contract.ts'
 import { bytesOf, cutText, shownText, TABLES } from '../render/text.ts'
 import { textAt } from './parts.ts'
@@ -26,8 +37,12 @@ const WORDS_LENGTH = 300
 /** The room the latest answer has in the opening note: a card takes 30 KB. */
 const ROOM = { bytes: 24_000, tables: TABLES }
 
-/** What a session is called: its name, or its directory's with the start of its ID, which tells two of one directory apart. */
-export function nameOf(session: Session): string {
+/**
+ * What a session is called: its name, or its directory's with the start of its ID, which tells two of one directory
+ * apart; in a group, where neither is written, none.
+ */
+export function nameOf(session: Session, inGroup = false): string {
+  if (session.name === null && inGroup) return '新对话'
   return session.name ?? `${basename(session.cwd)} · ${session.sessionId.slice(0, 8)}`
 }
 
@@ -36,8 +51,8 @@ export function nameOf(session: Session): string {
  * before it. A label the person begins names with (`doing|…`) goes to the end, since names that share it look the same.
  * Only a short word of Latin letters counts: in `修登录|doing` the label is at the end already.
  */
-function listedName(session: Session): string {
-  return nameOf(session).replace(/^([\w-]{1,12})\|\s*(\S.*)$/, '$2|$1')
+function listedName(session: Session, inGroup: boolean): string {
+  return nameOf(session, inGroup).replace(/^([\w-]{1,12})\|\s*(\S.*)$/, '$2|$1')
 }
 
 /** Where the session's terminal stands, and, while it is taken over, what that means for a message sent now. */
@@ -57,24 +72,41 @@ export function terminalText(session: Session, enabled: boolean): string {
 
 /**
  * The topic's header card: the session, whether it is taken over, and where its terminal stands. Its button carries since
- * when that is so, so that pressing it, the other and it again within 10 s is no repeated click (spec §4.4 "去重").
+ * when that is so, so that pressing it, the other and it again within 10 s is no repeated click (spec §4.4 "去重"). In a
+ * group, where others read it, it has nothing of the computer, no button for the whole session, and how to go on.
  */
-export function headerCard(session: Session, takeover: Takeover | undefined): Card {
+export function headerCard(session: Session, takeover: Takeover | undefined, inGroup = false): Card {
   const { sessionId } = session
   const enabled = takeover?.enabled === true
   const args = { sessionId, since: takeover?.since ?? 0 }
   const state = enabled ? '已接管' : '已停止接管'
   const toggle = enabled ? button('停止接管', ACTIONS.off, args) : button('重新接管', ACTIONS.on, args, 'primary')
+  const interrupt = enabled ? [interruptButton(CANCEL, { sessionId })] : []
+  const { about, record } = aboutOf(session, inGroup)
   const elements = [
     markdown(`**${state}** · ${terminalText(session, enabled)}`),
-    note(`目录：${plain(session.cwd)}\n会话 ID：${plain(sessionId)}`),
-    row(...(enabled ? [button('中断', CANCEL, { sessionId })] : []), button('完整记录', RECORD, { sessionId }), toggle),
+    note(about),
+    row(...interrupt, ...record, toggle),
   ]
   return card(elements, {
-    title: nameOf(session),
+    title: nameOf(session, inGroup),
     tone: toneOf(session, enabled),
-    summary: enabled ? listedName(session) : `${listedName(session)}（${state}）`,
+    summary: enabled ? listedName(session, inGroup) : `${listedName(session, inGroup)}（${state}）`,
   })
+}
+
+/** What a header card says of the session, and its button for the whole of it. */
+interface About {
+  readonly about: string
+  readonly record: readonly Element[]
+}
+
+const IN_GROUP: About = { about: '接着说，在这个话题里 @我。目前只有叫我来的人能指挥。', record: [] }
+
+function aboutOf({ cwd, sessionId }: Session, inGroup: boolean): About {
+  if (inGroup) return IN_GROUP
+  const about = `目录：${plain(cwd)}\n会话 ID：${plain(sessionId)}`
+  return { about, record: [button('完整记录', RECORD, { sessionId })] }
 }
 
 /** The header card of a session whose directory is not let into Feishu any more: nothing of the session itself. */
@@ -96,6 +128,8 @@ export interface Opening {
   readonly first?: string | undefined
   /** The answer without its Markdown: for a note Feishu refused. */
   readonly bare?: boolean
+  /** Whether it may stand in a group. */
+  readonly inGroup?: boolean
 }
 
 /**
@@ -103,12 +137,15 @@ export interface Opening {
  * is where the session had got to, its whole latest answer: what it wants of the person is said at its end, and they
  * come here to say the next word (requirements §7, 2026-12-26); and a line for one nothing was said in.
  */
-export function openingCard(session: Session, { answer = '', first = '', bare = false }: Opening): Card {
+export function openingCard(
+  session: Session,
+  { answer = '', first = '', bare = false, inGroup = false }: Opening,
+): Card {
   const words = brief(first, WORDS_LENGTH)
   const begun: Element[] = words === '' ? [] : [markdown(`**第一句话**\n${plain(words)}`)]
   const said = [...begun, ...latestOf(answer, bare)]
   return card(said.length === 0 ? [note('在这个话题里发消息，就是对它说话')] : said, {
-    summary: `已接管：${nameOf(session)}`,
+    summary: `已接管：${nameOf(session, inGroup)}`,
   })
 }
 

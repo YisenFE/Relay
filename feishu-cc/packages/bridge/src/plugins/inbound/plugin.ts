@@ -17,7 +17,7 @@ import {
 import manifest from '../../../package.json' with { type: 'json' }
 import { feishu, feishuConnection, feishuRecalled } from '../feishu/contract.ts'
 import { answered } from './answer.ts'
-import { press } from './buttons.ts'
+import { press, pressNow } from './buttons.ts'
 import { ACTIONS, CHOOSE } from './cards.ts'
 import { choose } from './choose.ts'
 import { unsupported } from './contract.ts'
@@ -72,6 +72,7 @@ export function createInbound({ config, clock, current, log, store }: FactoryInp
         'card.action': {
           [ACTIONS.resend]: (action: CardAction) => press(parts, 'resend', action),
           [ACTIONS.discard]: (action: CardAction) => press(parts, 'discard', action),
+          [ACTIONS.now]: (action: CardAction) => pressNow(parts, action),
           [CHOOSE]: (action: CardAction) => choose({ log, clock, ...more, ...core }, action),
           [ACTIONS.takeover]: (action: CardAction) => press(parts, 'takeover', action),
         },

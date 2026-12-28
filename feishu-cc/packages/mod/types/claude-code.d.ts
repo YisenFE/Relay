@@ -393,7 +393,11 @@ declare module 'claude-code' {
       readonly run: (argv: readonly string[], init?: { readonly timeoutMs?: number }) => Promise<ProcessRunResult>
     }
     readonly prompt: {
-      readonly submit: (input: { readonly text: string; readonly asUser?: boolean }) => Promise<PromptSubmitResult>
+      readonly submit: (input: {
+        readonly text: string
+        readonly asUser?: true
+        readonly wait?: boolean
+      }) => Promise<PromptSubmitResult>
     }
     readonly command: {
       readonly run: (input: { readonly command: string; readonly args?: string }) => Promise<CommandRunResult>

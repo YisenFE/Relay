@@ -152,12 +152,19 @@ export class Rounds {
     return true
   }
 
-  /** What a round reads: the main chat, once its chat_id is known, and the topic of each session taken over. */
+  /**
+   * What a round reads: the main chat, once its chat_id is known, and the topic of each session taken over in it. Not a
+   * group's: Feishu lets the bot read none without `im:message.group_msg`, and in one, what the person says to
+   * colleagues is said to no session.
+   */
   private sources(since: number): HistorySource[] {
-    const { bindings, sessions, store, takeover, user } = this.parts
+    const { bindings, feishu, sessions, store, takeover, user } = this.parts
     if (user === undefined) return []
-    const bound = sessions.all().flatMap(({ sessionId }) => bindings.get(sessionId) ?? [])
-    // Every topic is in the main chat; its chat_id is kept for when none is left.
+    const bound = sessions
+      .all()
+      .flatMap(({ sessionId }) => bindings.get(sessionId) ?? [])
+      .filter(({ chatId }) => !feishu.isGroup(chatId))
+    // Each of these topics is in the main chat; its chat_id is kept for when none is left.
     const chat = bound[0]?.chatId ?? store.get(CHAT)
     const topics = bound.filter(({ sessionId }) => takeover.get(sessionId)?.enabled === true)
     const threads = topics.map(({ threadId }) => ({ thread: threadId }))

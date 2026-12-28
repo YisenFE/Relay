@@ -227,7 +227,7 @@ test('a registration lists a command whose start is out, so the bridge does not 
 test('nothing is asked about while the instance is not registered, nor once the mod is off', async () => {
   const clock = new FakeClock()
   const host = new FakeHost(clock)
-  host.activityNow = { status: 'busy' }
+  host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
   const bridge = new FakeBridge()
   let holdRegistration = false
   const waiting: (() => void)[] = []
@@ -250,7 +250,7 @@ test('nothing is asked about while the instance is not registered, nor once the 
 
   holdRegistration = false
   for (const release of waiting.splice(0)) release()
-  host.activityNow = { status: 'busy' }
+  host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
   await clock.advance(0)
   await instance.sessionEnded('unload', 's-1')
   host.activityNow = { status: 'idle' }

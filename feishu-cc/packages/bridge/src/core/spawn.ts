@@ -166,8 +166,9 @@ async function startResume(parts: Parts, sessionId: string): Promise<void> {
 }
 
 /** A form's session not yet asked of the adapter: what to start, nothing more (spec §4.2 `inbound.spawn`). */
-export function pendingSpawn(what: Pick<Spawn, 'agent' | 'cwd'>): Spawn {
-  return { agent: what.agent, cwd: what.cwd, progress: 'pending', name: null, startedAt: null, ticket: null }
+export function pendingSpawn({ agent, cwd, shared }: Pick<Spawn, 'agent' | 'cwd' | 'shared'>): Spawn {
+  const fresh = { agent, cwd, progress: 'pending', name: null, startedAt: null, ticket: null } as const
+  return shared === true ? { ...fresh, shared } : fresh
 }
 
 /**

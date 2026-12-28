@@ -3,6 +3,7 @@
 // entry a message, in the plugin's store, until its card is closed or the core has deleted the message.
 
 import type { Inbound, InboundState, Store } from '../../host/contract.ts'
+import { waits } from './words.ts'
 
 /** The card a message has: under it while it waits, or its notice. */
 export interface Shown {
@@ -52,6 +53,6 @@ function isShown(value: unknown): value is Shown {
 
 /** Whether `shown` is still the card for `row` as it stands: any waiting card while it waits, a notice of this state. */
 export function stands(shown: Shown, row: Inbound): boolean {
-  if (shown.line !== null) return row.state === 'queued' || row.state === 'sent'
+  if (shown.line !== null) return waits(row)
   return shown.state === row.state && shown.attempt === row.attempt
 }

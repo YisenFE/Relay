@@ -36,7 +36,7 @@ function world(cacheDir = '/nonexistent/feishu') {
   const desk = new Desk(clock)
   const queue = new SendQueue(new Api(desk.fake.port, APP_ID, SECRET, clock, () => undefined), clock)
   const attachments = new Attachments(cacheDir, clock, { write: () => undefined })
-  const actions = new Actions({ queue, attachments, streaming: new Streaming(clock) })
+  const actions = new Actions({ queue, attachments, streaming: new Streaming(clock), groups: { has: () => false } })
   return { clock, desk, queue, actions, start: clock.now() }
 }
 

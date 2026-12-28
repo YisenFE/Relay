@@ -25,6 +25,8 @@ export type Normalized = Omit<Message, 'connectedAt'>
 export interface Received {
   readonly p2p: boolean
   readonly message: Normalized
+  /** The names of the bots it mentions, in its order. */
+  readonly bots: readonly string[]
 }
 
 /** What a message says and carries. */
@@ -67,7 +69,16 @@ export function readMessage(event: FeishuEvent): Received | undefined {
       text,
       attachments,
     },
+    bots: botsOf(message),
   }
+}
+
+/** The names of the bots `message` mentions, as its mentions give them. */
+function botsOf(message: Fields): string[] {
+  const bots = listOf(message['mentions'])
+    .map(objectOf)
+    .filter((mention) => mention['mentioned_type'] === 'bot')
+  return bots.flatMap(({ name }) => (typeof name === 'string' ? [name] : []))
 }
 
 /**

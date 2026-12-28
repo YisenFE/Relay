@@ -7,7 +7,7 @@ import type { Inbound, InboundState, Reason, WaitFor } from '../../host/contract
 import { unsupported } from './contract.ts'
 
 /** The buttons of a notice, by what the core does (spec §11.4). */
-export type Press = 'resend' | 'discard' | 'takeover'
+export type Press = 'resend' | 'discard' | 'takeover' | 'now'
 
 /** The codes whose sentence is always the same. */
 type Plain = Exclude<
@@ -127,14 +127,26 @@ export function whyOf(row: Inbound): string {
   return row.result === null ? RESULTS.unknown : THREW
 }
 
+/** `row` for others to read, when what it was turned away with may say where on the computer it was; else undefined. */
+export function guarded(row: Inbound): Inbound | undefined {
+  const code = row.reason?.code
+  if (code !== 'spawn-failed' && code !== 'resume-failed') return undefined
+  return { ...row, reason: { code, text: '原因发在单聊里了' } }
+}
+
 /** Whether `row` was turned away as what it carries could not be downloaded. */
 function notDownloaded({ reason, attachments }: Inbound): boolean {
   return reason?.code === 'intercept-failed' && reason.hook === 'inbound.rewrite' && attachments.length > 0
 }
 
-/** Whether `row` waits to be run, and may still be taken back. */
-export function waits({ state }: Inbound): boolean {
-  return state === 'queued' || state === 'sent'
+/** Whether `row` waits to be run: it may still be taken back, or is handed in. */
+export function waits(row: Inbound): boolean {
+  return row.state === 'queued' || row.state === 'sent' || isHandedIn(row)
+}
+
+/** Whether `row` is a prompt the terminal has, which Claude sees once the step under way ends: nobody can take it back. */
+export function isHandedIn({ state, kind }: Inbound): boolean {
+  return state === 'submitting' && kind === 'prompt'
 }
 
 /**
@@ -142,6 +154,7 @@ export function waits({ state }: Inbound): boolean {
  * adapter refused, a message no session can be given) or cannot be sent again (`discarded`).
  */
 export function pressesOf(row: Inbound): readonly Press[] {
+  if (isHandedIn(row)) return ['now']
   return row.state === 'rejected' ? pressesOfRejected(row) : (PRESSES[row.state] ?? [])
 }
 

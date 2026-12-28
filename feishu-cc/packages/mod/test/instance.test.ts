@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { SETTLE_MS } from '../src/rest.ts'
 import { BridgeClient } from '../src/client.ts'
 import { Instance, MIN_EMPTY_ROUND_MS } from '../src/instance.ts'
 import { PARKED_RETRY_MS } from '../src/link.ts'
@@ -179,34 +180,186 @@ test('a call into Claude Code that throws is reported as failed', async () => {
   assert.deepEqual(host.commands, [])
 })
 
-test('while busy a submit waits unconfirmed, the poll says it is held, and idle runs it', async () => {
+test('a submit goes in while Claude works, as the Enter of the terminal does; a slash command waits until no turn runs, though the session stays busy with a background agent', async () => {
   const { clock, host, bridge, instance } = await started((world) => {
     world.host.activityNow = { status: 'busy' }
   })
+  instance.turnStarted('t-1', undefined, 'p-1')
   bridge.send({ kind: 'submit', id: 'c-1', text: 'one' }, { kind: 'slash', id: 'c-2', name: 'cost', args: '' })
   await clock.advance(0)
-  assert.equal(bridge.of('start').length, 0)
-  assert.deepEqual(bridge.of('poll')[1]?.body.held, ['c-1', 'c-2'])
+  assert.deepEqual(host.submitted, ['one'])
+  assert.deepEqual(host.commands, [])
+  assert.deepEqual(bridge.of('poll').at(-1)?.body.held, ['c-2'])
 
-  host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
-  instance.activityChanged(host.activityNow)
+  instance.turnCompleted('t-9', 'agent-1', 'answer')
   await clock.advance(0)
-  assert.equal(bridge.of('start').length, 0, 'waiting on the person is not idle')
+  assert.deepEqual(host.commands, [], 'the end of a background agent’s turn is not that of the conversation’s')
+  instance.turnCompleted('t-1', undefined, 'answer')
+  await clock.advance(SETTLE_MS - 1)
+  assert.deepEqual(host.commands, [], 'a prompt that waited may open the next turn')
+  await clock.advance(1)
+  assert.deepEqual(host.commands, ['/cost'])
+  bridge.send(
+    { kind: 'slash', id: 'c-3', name: 'model', args: 'opus' },
+    { kind: 'slash', id: 'c-4', name: 'cost', args: '' },
+  )
+  await clock.advance(SETTLE_MS)
+  assert.deepEqual(host.commands, ['/cost', '/model opus'], 'the one before may open a turn')
+  await clock.advance(SETTLE_MS)
+  assert.deepEqual(host.commands, ['/cost', '/model opus', '/cost'])
+})
 
+test('busy with no turn known, a slash command waits until one was seen to end: the mod loaded in the middle of one', async () => {
+  const { clock, host, bridge, instance } = await started((world) => {
+    world.host.activityNow = { status: 'busy' }
+  })
+  bridge.send({ kind: 'slash', id: 'c-1', name: 'clear', args: '' })
+  await clock.advance(SETTLE_MS * 5)
+  assert.deepEqual(host.commands, [])
+  instance.turnCompleted('t-1', undefined, 'answer')
+  await clock.advance(SETTLE_MS)
+  assert.deepEqual(host.commands, ['/clear'])
+})
+
+test('a slash command waits for the turn of a prompt that went in before it, the bridge’s or the terminal’s, told of a moment later', async () => {
+  const { clock, host, bridge, instance } = await started()
+  const busy = () => {
+    host.activityNow = { status: 'busy' }
+    instance.activityChanged(host.activityNow)
+  }
+  host.submit = () => {
+    busy()
+    return Promise.resolve({ entered: true })
+  }
+  bridge.send({ kind: 'submit', id: 'c-1', text: 'one' }, { kind: 'slash', id: 'c-2', name: 'clear', args: '' })
+  await clock.advance(SETTLE_MS * 2)
+  assert.deepEqual(host.commands, [])
+  instance.turnStarted('t-1', undefined, 'p-1')
+  instance.turnCompleted('t-1', undefined, 'answer')
+  await instance.promptSubmitted({ kind: 'composer' })
+  await clock.advance(SETTLE_MS * 2)
+  assert.deepEqual(host.commands, [], 'typed as the first turn ended')
+  instance.turnStarted('t-2', undefined, 'p-2')
+  instance.turnCompleted('t-2', undefined, 'answer')
+  await clock.advance(SETTLE_MS)
+  assert.deepEqual(host.commands, ['/clear'])
   host.activityNow = { status: 'idle' }
+  instance.activityChanged(host.activityNow)
+  busy()
+  bridge.send({ kind: 'slash', id: 'c-3', name: 'compact', args: '' })
+  await clock.advance(SETTLE_MS * 2)
+  assert.deepEqual(host.commands, ['/clear'], 'busy again since: a turn begins')
+})
+
+test('a "/clear" while a background agent keeps the session busy holds back no slash command after it', async () => {
+  for (const late of [false, true]) {
+    const { clock, host, bridge, instance } = await started((world) => {
+      world.host.activityNow = { status: 'busy' }
+    })
+    instance.turnStarted('t-1', undefined, 'p-1')
+    instance.turnCompleted('t-1', undefined, 'answer')
+    await clock.advance(SETTLE_MS)
+    const run = host.runCommand.bind(host)
+    const moves = () => {
+      host.sessionNow = 's-2'
+      instance.sessionBound({ id: 's-2' })
+    }
+    host.runCommand = async (name, args) => {
+      const ran = await run(name, args)
+      if (name === 'clear' && late) clock.after(10, moves)
+      else if (name === 'clear') moves()
+      return ran
+    }
+    bridge.send({ kind: 'slash', id: 'c-1', name: 'clear', args: '' })
+    await clock.advance(SETTLE_MS)
+    // The first answers the poll still out for the session left.
+    bridge.send({ kind: 'slash', id: 'c-2', name: 'cost', args: '' })
+    await clock.advance(SETTLE_MS)
+    bridge.send({ kind: 'slash', id: 'c-2', name: 'cost', args: '' })
+    await clock.advance(SETTLE_MS * 2)
+    assert.deepEqual(host.commands, ['/clear', '/cost'])
+  }
+})
+
+test('a turn a slash command opened holds back the next one, told of before the command is back or after', async () => {
+  for (const wait of [0, 50]) {
+    const { clock, host, bridge, instance } = await started()
+    const run = host.runCommand.bind(host)
+    host.runCommand = async (name, args) => {
+      host.activityNow = { status: 'busy' }
+      instance.activityChanged(host.activityNow)
+      if (wait === 0) instance.turnStarted('t-1', undefined, 'p-1')
+      else
+        clock.after(wait, () => {
+          instance.turnStarted('t-1', undefined, 'p-1')
+        })
+      return run(name, args)
+    }
+    bridge.send(
+      { kind: 'slash', id: 'c-1', name: 'review', args: '' },
+      { kind: 'slash', id: 'c-2', name: 'cost', args: '' },
+    )
+    await clock.advance(SETTLE_MS * 3)
+    assert.deepEqual(host.commands, ['/review'])
+    instance.turnCompleted('t-1', undefined, 'answer')
+    await clock.advance(SETTLE_MS)
+    assert.deepEqual(host.commands, ['/review', '/cost'])
+  }
+})
+
+test('nothing goes in while the session waits on the person: held, as the poll says, until it goes on', async () => {
+  const { clock, host, bridge, instance } = await started((world) => {
+    world.host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
+  })
+  bridge.send({ kind: 'submit', id: 'c-1', text: 'one' })
+  await clock.advance(0)
+  assert.equal(bridge.of('start').length, 0)
+  assert.deepEqual(bridge.of('poll')[1]?.body.held, ['c-1'])
+  host.activityNow = { status: 'busy' }
   instance.activityChanged(host.activityNow)
   await clock.advance(0)
   assert.deepEqual(host.submitted, ['one'])
-  assert.deepEqual(host.commands, ['/cost'])
-  assert.deepEqual(
-    bridge.of('start').map((seen) => seen.commandId),
-    ['c-1', 'c-2'],
+})
+
+test('submits Claude Code has not let in yet hold up neither each other nor an abort, but a slash command after them', async () => {
+  const { clock, host, bridge, instance } = await started((world) => {
+    world.host.activityNow = { status: 'busy' }
+  })
+  instance.turnStarted('t-1', undefined, 'p-1')
+  const enter: (() => void)[] = []
+  host.submit = (text) => {
+    host.submitted.push(text)
+    return new Promise((resolve) => {
+      enter.push(() => {
+        resolve({ entered: true })
+      })
+    })
+  }
+  bridge.send(
+    { kind: 'submit', id: 'c-1', text: 'one' },
+    { kind: 'submit', id: 'c-2', text: 'two' },
+    { kind: 'slash', id: 'c-3', name: 'clear', args: '' },
   )
+  await clock.advance(0)
+  assert.deepEqual(host.submitted, ['one', 'two'])
+  bridge.send({ kind: 'abort', id: 'c-4', turnId: 't-1' })
+  await clock.advance(0)
+  assert.deepEqual(host.aborted, ['t-1'])
+  assert.deepEqual(bridge.of('poll').at(-1)?.body.running, ['c-1', 'c-2'])
+  bridge.send({ kind: 'slash', id: 'c-3', name: 'clear', args: '' })
+  instance.turnCompleted('t-1', undefined, 'aborted')
+  host.activityNow = { status: 'idle' }
+  instance.activityChanged(host.activityNow)
+  await clock.advance(0)
+  assert.deepEqual(host.commands, [], 'the two before it have not entered')
+  for (const each of enter) each()
+  await clock.advance(0)
+  assert.deepEqual(host.commands, ['/clear'])
 })
 
 test('a held command the bridge stops listing was taken back, and is not run', async () => {
   const { clock, host, bridge, instance } = await started((world) => {
-    world.host.activityNow = { status: 'busy' }
+    world.host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
   })
   bridge.send({ kind: 'submit', id: 'c-1', text: 'taken back' }, { kind: 'submit', id: 'c-2', text: 'kept' })
   await clock.advance(0)
@@ -691,7 +844,7 @@ test('a refusal after the bridge was away starts the count again', async () => {
 
 test('an instance told to stand by polls as such, says another process has the session, and runs nothing it held', async () => {
   const { clock, host, bridge, instance } = await started((world) => {
-    world.host.activityNow = { status: 'busy' }
+    world.host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
   })
   bridge.send({ kind: 'submit', id: 'c-1', text: 'held' })
   await clock.advance(0)
@@ -971,7 +1124,7 @@ test('a command confirmed for a session the process has since left is not run, a
 
 test('standing by, it drops what it held and sends nothing; back, it starts with nothing held and the newer state', async () => {
   const { clock, host, bridge, instance } = await started((world) => {
-    world.host.activityNow = { status: 'busy' }
+    world.host.activityNow = { status: 'waiting', waitingFor: 'permission prompt' }
     world.bridge.takeover = true
   })
   bridge.send({ kind: 'submit', id: 'c-1', text: 'held' })

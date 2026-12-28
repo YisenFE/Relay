@@ -499,7 +499,8 @@ export function hostOf($: EngineInterface): Host {
     sessionId: () => sessionIdOf($),
     transcriptPath: async () => (await $.session.info()).transcriptPath,
     measured: () => measuredOf($),
-    submit: async (text) => submitOutcome(await $.prompt.submit({ text: promptText(text), asUser: true })),
+    // `wait: false`, as the person's own Enter: in the running turn once the tool calls under way end, else at once.
+    submit: async (text) => submitOutcome(await $.prompt.submit({ text: promptText(text), asUser: true, wait: false })),
     runCommand: (name, args) => ranFromFeishu($, name, args),
     abortTurn: (turnId) => $.turn.abort({ turnId }),
     kept: async () => (await $.state.get(KEPT)).value,

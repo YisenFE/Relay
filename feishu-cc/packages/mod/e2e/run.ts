@@ -281,27 +281,30 @@ async function scenario(bridge: ReferenceBridge, job: string, work: string): Pro
     return `${String(events.filter((event) => event.kind === 'text').length)} text events: ${JSON.stringify(text)}`
   })
 
-  await step('a busy session holds a submit; aborts hit only the named turn; idle runs the held submit', async () => {
-    const from = bridge.events.length
-    const long = 'Count from 1 to 3000, one number per line, nothing else.'
-    assert.deepEqual(await result(bridge, s1, { kind: 'submit', id: 'c-long', text: long }), { outcome: 'accepted' })
-    const start = await until('the long turn', () => eventsOf(bridge, s1, from).find(isTurnStart))
-    await until('text of the long turn', () => eventsOf(bridge, s1, from).find((event) => event.kind === 'text'))
-    bridge.enqueue(s1, { kind: 'submit', id: 'c-queued', text: 'Reply with exactly the word: after' })
-    await until('a poll holding c-queued', () =>
-      bridge.of('poll').find((entry) => (entry.body as { held: string[] }).held.includes('c-queued')),
-    )
-    assert.equal(bridge.results.get('c-queued'), undefined, 'not run while busy')
-    const stale = await result(bridge, s1, { kind: 'abort', id: 'c-stale', turnId: 'not-this-turn' })
-    assert.deepEqual(stale, { outcome: 'stale' })
-    const aborted = await result(bridge, s1, { kind: 'abort', id: 'c-abort', turnId: start.turnId })
-    assert.deepEqual(aborted, { outcome: 'aborted' })
-    const complete = await until('the long turn ends', () =>
-      eventsOf(bridge, s1, from).find((event) => event.kind === 'turn.complete' && event.turnId === start.turnId),
-    )
-    assert.deepEqual(await until('c-queued runs', () => bridge.results.get('c-queued')), { outcome: 'accepted' })
-    return `long turn ended: ${JSON.stringify(complete)}`
-  })
+  await step(
+    'a submit waits in Claude Code while an answer is written; aborts hit only the named turn; it enters then',
+    async () => {
+      const from = bridge.events.length
+      const long = 'Count from 1 to 3000, one number per line, nothing else.'
+      assert.deepEqual(await result(bridge, s1, { kind: 'submit', id: 'c-long', text: long }), { outcome: 'accepted' })
+      const start = await until('the long turn', () => eventsOf(bridge, s1, from).find(isTurnStart))
+      await until('text of the long turn', () => eventsOf(bridge, s1, from).find((event) => event.kind === 'text'))
+      bridge.enqueue(s1, { kind: 'submit', id: 'c-queued', text: 'Reply with exactly the word: after' })
+      await until('a poll running c-queued', () =>
+        bridge.of('poll').find((entry) => (entry.body as { running: string[] }).running.includes('c-queued')),
+      )
+      assert.equal(bridge.results.get('c-queued'), undefined, 'not entered yet')
+      const stale = await result(bridge, s1, { kind: 'abort', id: 'c-stale', turnId: 'not-this-turn' })
+      assert.deepEqual(stale, { outcome: 'stale' })
+      const aborted = await result(bridge, s1, { kind: 'abort', id: 'c-abort', turnId: start.turnId })
+      assert.deepEqual(aborted, { outcome: 'aborted' })
+      const complete = await until('the long turn ends', () =>
+        eventsOf(bridge, s1, from).find((event) => event.kind === 'turn.complete' && event.turnId === start.turnId),
+      )
+      assert.deepEqual(await until('c-queued runs', () => bridge.results.get('c-queued')), { outcome: 'accepted' })
+      return `long turn ended: ${JSON.stringify(complete)}`
+    },
+  )
 
   await step('an abort is not held up by a slow slash command, and polling goes on meanwhile', async () => {
     const file = join(work, 'slow-a')

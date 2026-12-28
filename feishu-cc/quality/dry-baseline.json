@@ -1,14 +1,6 @@
 {
   "pairs": [
     {
-      "left": "packages/mod/src/commands.ts",
-      "right": "packages/mod/src/link.ts"
-    },
-    {
-      "left": "packages/mod/src/commands.ts",
-      "right": "packages/mod/src/outbox.ts"
-    },
-    {
       "left": "packages/mod/src/link.ts",
       "right": "packages/mod/src/outbox.ts"
     }

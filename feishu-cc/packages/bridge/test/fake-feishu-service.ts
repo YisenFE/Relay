@@ -48,6 +48,7 @@ import type {
   Sent,
   StreamHandle,
 } from '../src/plugins/feishu/contract.ts'
+import { Groups } from '../src/plugins/feishu/groups.ts'
 import { messageIdOf, SEGMENT, uuidOf } from '../src/plugins/feishu/messages.ts'
 import type { CardResponse, FeishuCtx, IntakeParts } from '../src/plugins/feishu/plugin.ts'
 import { withdrawn } from '../src/plugins/feishu/recall.ts'
@@ -60,7 +61,7 @@ import { FeishuSide, type ListQuery, Refused } from './fake-feishu-side.ts'
 export const FAKE_FEISHU_ROOT = fileURLToPath(new URL('fixtures/fake-feishu-plugins/', import.meta.url))
 
 /** The actions of the `feishu` service, and the two of a stream's handle. */
-export type Action = keyof FeishuService | 'write' | 'close'
+export type Action = Exclude<keyof FeishuService, 'isGroup'> | 'write' | 'close'
 
 /** What each action resolves with. */
 export interface Values {
@@ -105,7 +106,10 @@ export interface MessageFields {
 }
 
 /** A group's message: who sent it, and what else the test sets; the rest takes a default, its chat `oc_group`. */
-export type GroupFields = Omit<MessageFields, 'connectedAt'>
+export type GroupFields = MessageFields & {
+  /** The names of the bots it mentions; the bot itself, `CC`, by default. */
+  readonly bots?: readonly string[]
+}
 
 /** A click on a card button: who clicked, the message that shows the card, and the button's value (spec §8.7). */
 export interface Click {
@@ -269,6 +273,7 @@ export class FakeFeishuService {
    * generation from now on.
    */
   bind(ctx: FeishuCtx, { cacheDir, clock, log, store }: FactoryInput<'feishu'>): FeishuService {
+    const groups = new Groups(store)
     const reach: Reach = { attachments: new Attachments(cacheDir, clock, log), streaming: new Streaming(clock) }
     const actions: FeishuService = {
       send: (...args) => this.send(args),
@@ -280,9 +285,10 @@ export class FakeFeishuService {
       react: (...args) => this.react(args),
       unreact: (...args) => this.unreact(args),
       history: (...args) => this.history(args),
+      isGroup: (chatId) => groups.has(chatId),
     }
     const streaming = (messageId: string): boolean => reach.streaming.has(messageId)
-    this.generation = { ctx, parts: { clock, log, store, actions, streaming } }
+    this.generation = { ctx, parts: { clock, log, store, actions, streaming, groups } }
     return actions
   }
 
@@ -310,7 +316,12 @@ export class FakeFeishuService {
   /** A group's message, told to feishu.inbound as the plugin tells one (receive.ts, `publish`); settles once it was. */
   group(fields: GroupFields): Promise<void> {
     const { ctx, parts } = this.bound()
-    const message: GroupMessage = this.read({ chatId: 'oc_group', ...fields }, fields.createTime ?? parts.clock.now())
+    const createTime = fields.createTime ?? parts.clock.now()
+    const message: GroupMessage = {
+      ...this.read({ chatId: 'oc_group', ...fields }, createTime),
+      connectedAt: fields.connectedAt ?? this.connectedAt ?? createTime - 60_000,
+      bots: fields.bots ?? ['CC'],
+    }
     return publish(ctx, parts, message)
   }
 
@@ -362,7 +373,7 @@ export class FakeFeishuService {
   }
 
   /** The fields of a simulated message, with their defaults, placed on Feishu's side. */
-  private read(fields: GroupFields, createTime: number): GroupMessage {
+  private read(fields: MessageFields, createTime: number): Omit<Message, 'connectedAt'> {
     this.received += 1
     const message = {
       messageId: fields.messageId ?? `om_in_${String(this.received)}`,

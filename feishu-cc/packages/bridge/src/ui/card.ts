@@ -47,6 +47,15 @@ export function button(
   }
 }
 
+/** The button that interrupts a turn, as `value` names it. Feishu asks before it sends the click: a thumb slips onto it. */
+export function interruptButton(action: string, value: Readonly<Record<string, Json>>): Element {
+  const asked = { title: '中断这个回合？', text: 'Claude 会停下手头的事；已经交给它、还没看到的话，会接着执行。' }
+  const confirm = Object.fromEntries(
+    Object.entries(asked).map(([part, content]) => [part, { tag: 'plain_text', content }]),
+  )
+  return { ...button('中断', action, value), confirm }
+}
+
 /** A topic of Feishu, by its chat's ID and its own. */
 export interface Topic {
   readonly chatId: string

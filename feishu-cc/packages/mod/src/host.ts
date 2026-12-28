@@ -41,7 +41,10 @@ export interface Host {
   debug(text: string): void
   /** What the session is doing now, read fresh: whether a command may start is decided on it. */
   activity(): Promise<Activity>
-  /** Enters `text` as the person's own prompt, once the session is idle. */
+  /**
+   * Enters `text` as the person's own prompt, as their Enter would: at once with no turn running; else in that turn once
+   * the tool calls under way end, or as the next turn when it calls none. Resolves as it entered.
+   */
   submit(text: string): Promise<SubmitOutcome>
   /** Runs `/name args`; resolves the command's output text, if it printed any. */
   runCommand(name: string, args: string): Promise<string | undefined>

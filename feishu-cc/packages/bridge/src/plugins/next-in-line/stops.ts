@@ -41,7 +41,7 @@ export interface Stop {
   readonly held: string | null
   /** Whether nothing was ever answered in it: nobody waits there. */
   readonly blank: boolean
-  /** How the latest turn ended: with its answer, or interrupted; null for otherwise, and while not known. */
+  /** How the latest turn ended: with its answer, interrupted, or on an error; null for otherwise, and while not known. */
   readonly ending: NonNullable<History['ended']> | null
 }
 
@@ -120,12 +120,20 @@ function textAt(value: Json, name: string): string {
 export function wants({ stop: { state, waitingFor, said, held, ending }, asked }: Waiting): string {
   if (state !== 'idle') return heldUp(waitingFor, held)
   if (ending === 'interrupted') return '被打断了，等你说下一句'
+  if (ending === 'error') return `出错停下了，不会自己恢复：${said ?? '原因看终端'}`
   return asked?.line ?? said ?? '停下来了，等你说下一句'
 }
 
 /** Whether the model is to say what the session wants: its own words are too long for a line, and it was not asked yet. */
 export function isToAsk({ stop: { state, ending, isPart, since }, asked }: Waiting, now: number): boolean {
-  return state === 'idle' && ending !== 'interrupted' && isPart && asked === undefined && now - since >= ASK_MS
+  return (
+    state === 'idle' &&
+    ending !== 'interrupted' &&
+    ending !== 'error' &&
+    isPart &&
+    asked === undefined &&
+    now - since >= ASK_MS
+  )
 }
 
 function heldUp(waitingFor: string | null, held: string | null): string {

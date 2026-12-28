@@ -7,7 +7,8 @@
 // poll arrives, so a command a poll lists only later is told then. Its kind, and whether it still waits on the
 // terminal, come from the core's queue: a command that is no longer its message's current attempt in `submitting`
 // (reported, unknown, queued again) is forgotten, and so is one no poll said runs by its last limit (five minutes), which
-// a poll that lists it later times anew from then. The timers stop with the generation (its dispose()).
+// a poll that lists it later times anew from then. A message is not timed while a turn runs, which it waits for in
+// Claude Code. The timers stop with the generation (its dispose()).
 
 import { commandId as idOf, delivery, type Inbound } from '../../host/contract.ts'
 import type { Generation } from './generation.ts'
@@ -96,6 +97,11 @@ export class Stuck {
       .queue(timed.sessionId)
       .find((each) => isAttempt(each, commandId))
     if (row === undefined) {
+      this.forget(commandId, timed)
+      return
+    }
+    // It waits for the turn running to take it, however long: timed anew from the first poll after that ends.
+    if (row.kind === 'prompt' && this.generation.events.running(timed.sessionId) !== undefined) {
       this.forget(commandId, timed)
       return
     }

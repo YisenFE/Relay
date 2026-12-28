@@ -7,6 +7,7 @@ import { type Host, submitResult } from './host.ts'
 import { type Claim, Ledger, laneOf, type Task, type Unreported } from './ledger.ts'
 import { messageOf } from './message.ts'
 import type { Activity, CommandResult, Delivered, StartResponse, Unfinished } from './protocol.ts'
+import { Rest } from './rest.ts'
 
 export interface CommandsPorts {
   readonly host: Host
@@ -36,6 +37,9 @@ interface Running {
 export class Commands {
   private readonly ports: CommandsPorts
   private readonly ledger = new Ledger()
+  private readonly rest: Rest
+  /** What the session did last: nothing. */
+  private isIdle: boolean
   /** The results whose `done` is on its way: each goes once at a time, and none waits for another. */
   private readonly reporting = new Set<string>()
   /** The session lane is draining; a pump meanwhile asks it to look again before it stops. */
@@ -56,8 +60,17 @@ export class Commands {
     this.draining = false
     this.drainAgain = false
     this.retrying = false
+    this.isIdle = false
     this.dialog = undefined
     this.ports = ports
+    this.rest = new Rest(
+      (ms, then) => {
+        ports.host.after(ms, then)
+      },
+      () => {
+        this.pump()
+      },
+    )
   }
 
   /** A poll goes out; its number, for `offer`. */
@@ -95,16 +108,34 @@ export class Commands {
   }
 
   /**
-   * What the session does now. Idle lets the session lane go on. A dialog that stays open while a slash command runs
+   * What the session does now. Unless it waits on the person, the session lane goes on. A dialog that stays open while a slash command runs
    * (DIALOG_MS) is that command's: it finishes in the terminal, so it is reported `dialog` and the lane is free for the next command, which
-   * waits until the session is idle again (measured: `/resume` without arguments opens one, and its call returns only
+   * waits until it is closed (measured: `/resume` without arguments opens one, and its call returns only
    * when the person closes it, after which commands queued behind it run).
    */
   activityChanged(activity: Activity): void {
     if (activity.status === 'busy') this.unboundIn = undefined
     if (activity.status !== 'waiting' || activity.waitingFor !== 'dialog open') this.dialog = undefined
     else if (this.dialog === undefined) this.awaitDialog()
-    if (activity.status === 'idle') this.pump()
+    // From idle to busy, a turn begins.
+    if (activity.status === 'idle' || this.isIdle) this.rest.over()
+    this.isIdle = activity.status === 'idle'
+    if (activity.status !== 'waiting') this.pump()
+  }
+
+  /** A turn of the conversation begins, or a prompt went in that will have one. */
+  turnBegins(): void {
+    this.rest.over()
+  }
+
+  /** The process went to another session. */
+  sessionMoved(): void {
+    this.rest.moved()
+  }
+
+  /** The conversation's turn ended: a slash command may soon run, though a background agent keeps the session busy. */
+  turnEnded(): void {
+    this.rest.turnEnded()
   }
 
   /** Takes the dialog that opened now for the running command's, unless it closes or the command ends within DIALOG_MS. */
@@ -152,7 +183,7 @@ export class Commands {
   }
 
   /**
-   * One command after another while the session is idle. A confirmation that got no answer stops the lane until the
+   * One command after another, as each may run (Lane). A confirmation that got no answer stops the lane until the
    * retry; a pump that came meanwhile has the lane look once more when it stops for another reason.
    */
   private async drainSession(): Promise<void> {
@@ -180,17 +211,19 @@ export class Commands {
    * answer, and when nothing may run unless a pump came meanwhile.
    */
   private async drainedOne(): Promise<boolean> {
-    const claim = this.ledger.claimNext(await this.ports.host.activity(), this.taking())
+    const activity = await this.ports.host.activity()
+    const claim = this.ledger.claimNext(activity, this.rest.resting, this.taking())
     return claim === undefined ? this.lookAgain() : this.run(claim)
   }
 
   /**
    * Confirm, run, report. A confirmation or a report whose answer is lost is sent again shortly, whatever the loop is
    * doing. A command for a session the process has since left is not run there. Resolves whether the bridge answered
-   * the confirmation.
+   * the confirmation, once the command ran; but for a submit, which may take long to enter, at once: Claude Code keeps
+   * the order of those that wait to.
    */
   private async run(claim: Claim): Promise<boolean> {
-    const { sessionId, task } = claim
+    const { task } = claim
     const answer = await this.confirm(claim)
     if (answer === undefined) return false
     if (answer.decision === 'void') {
@@ -200,10 +233,19 @@ export class Commands {
       return true
     }
     this.ledger.running(task.id)
+    const ran = this.ran(claim)
+    if (task.kind === 'submit') void ran.then(this.pump.bind(this))
+    else await ran
+    return true
+  }
+
+  private async ran({ sessionId, task }: Claim): Promise<void> {
     const result = sessionId === this.ports.sessionId() ? await this.execute(task) : { outcome: 'sessionLeft' as const }
+    // It ran with no turn beside it, so none runs now but one it opened: told of already, or in a moment.
+    if (task.kind === 'slash' && this.ports.turnId() === undefined) this.rest.turnEnded()
+    if (task.kind === 'submit' && result.outcome === 'accepted') this.rest.over()
     this.ledger.finished(task.id, result)
     this.reportFinished()
-    return true
   }
 
   /** The bridge's answer, or undefined when no answer came: the command is asked about again shortly. */
