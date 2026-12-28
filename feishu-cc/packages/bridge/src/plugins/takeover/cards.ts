@@ -31,6 +31,14 @@ export function nameOf(session: Session): string {
   return session.name ?? `${basename(session.cwd)} · ${session.sessionId.slice(0, 8)}`
 }
 
+/**
+ * What a session is called where only the beginning of a line shows: Feishu's message list, which puts the bot's name
+ * before it. A label the person begins names with (`doing|…`) goes to the end, since names that share it look the same.
+ */
+function listedName(session: Session): string {
+  return nameOf(session).replace(/^([^\s|]+)\|(.*\S.*)$/, '$2|$1')
+}
+
 /** Where the session's terminal stands, and, while it is taken over, what that means for a message sent now. */
 export function terminalText(session: Session, enabled: boolean): string {
   if (session.forgottenAt !== null) return '很久没用，已从会话列表移除'
@@ -64,7 +72,7 @@ export function headerCard(session: Session, takeover: Takeover | undefined): Ca
   return card(elements, {
     title: nameOf(session),
     tone: toneOf(session, enabled),
-    summary: `${state}：${nameOf(session)}`,
+    summary: enabled ? listedName(session) : `${listedName(session)}（${state}）`,
   })
 }
 

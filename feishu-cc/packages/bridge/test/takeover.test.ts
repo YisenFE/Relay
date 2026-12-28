@@ -268,6 +268,30 @@ test('/feishu off, 停止接管 and 重新接管: the header card shows the stat
   assert.equal(await typed('s-1', 'off'), '飞书：这个会话没有接管')
 })
 
+test('the line in the message list begins with what tells the sessions apart: no state before the name, its label last', async (t) => {
+  const w = await started(t)
+  open('s-1')
+  await typed('s-1', 'on')
+  const root = headerOf('s-1')
+  const listed = (): string | undefined => /"summary":\{"content":"(.*?)"\}/.exec(shown(root))?.[1]
+  const named = async (name: string): Promise<string | undefined> => {
+    via().sessions.rename('s-1', name)
+    await quiet(w)
+    return listed()
+  }
+  assert.equal(listed(), 'my_app · s-1')
+  assert.equal(await named('修登录'), '修登录')
+  assert.equal(await named('doing|兜底加重试按钮-2'), '兜底加重试按钮-2|doing')
+  assert.match(shown(root), /"content":"doing\|兜底加重试按钮-2"/, 'the card itself has the name as it is')
+  assert.equal(await named('a|b|c'), 'b|c|a')
+  assert.equal(await named('doing|'), 'doing|', 'a label with nothing after it is the name')
+  assert.equal(await named('fix the a | b case'), 'fix the a | b case', 'a bar within words marks no label')
+  await named('doing|修登录')
+  await typed('s-1', 'off')
+  await quiet(w)
+  assert.equal(listed(), '修登录|doing（已停止接管）')
+})
+
 test('the header card follows the terminal: open, closed, not using feishu-cc', async (t) => {
   const w = await started(t)
   open('s-1')
