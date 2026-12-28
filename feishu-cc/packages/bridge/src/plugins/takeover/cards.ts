@@ -34,9 +34,10 @@ export function nameOf(session: Session): string {
 /**
  * What a session is called where only the beginning of a line shows: Feishu's message list, which puts the bot's name
  * before it. A label the person begins names with (`doing|…`) goes to the end, since names that share it look the same.
+ * Only a short word of Latin letters counts: in `修登录|doing` the label is at the end already.
  */
 function listedName(session: Session): string {
-  return nameOf(session).replace(/^([^\s|]+)\|(.*\S.*)$/, '$2|$1')
+  return nameOf(session).replace(/^([\w-]{1,12})\|\s*(\S.*)$/, '$2|$1')
 }
 
 /** Where the session's terminal stands, and, while it is taken over, what that means for a message sent now. */

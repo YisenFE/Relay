@@ -16,6 +16,7 @@
 ~/Developer/personal/Relay-worktrees/installed/feishu-cc/packages/bridge/src/cli/feishu-cc.ts install
 ```
 
+- **写完了还没装**：消息列表里话题那一行以会话名开头，`doing|` 这样的前缀挪到后面（2026-12-28，用户：“三项都做”），和下面第 1 件的飞书叫号机一起装上。机器人已经改名为 `CC`，不用装就生效。装上以后请用户看一眼手机上的列表认不认得出。
 - **只有用户试得了**：点终端底下的「飞书已接管 · 打开话题」，看能不能进那个话题。
 - **样子只在网页版的浅色模式看过**：过程卡片的浅灰点、绿点和小字，手机和深色模式要用户看一眼。
 - **装没装上**，看 `ls -l ~/.local/bin/feishu-cc` 指到的那份在哪个提交：`git -C ~/Developer/personal/Relay-worktrees/installed log -1`。

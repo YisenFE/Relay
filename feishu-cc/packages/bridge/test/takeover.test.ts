@@ -284,6 +284,7 @@ test('the line in the message list begins with what tells the sessions apart: no
   assert.equal(await named('doing|兜底加重试按钮-2'), '兜底加重试按钮-2|doing')
   assert.match(shown(root), /"content":"doing\|兜底加重试按钮-2"/, 'the card itself has the name as it is')
   assert.equal(await named('a|b|c'), 'b|c|a')
+  assert.equal(await named('修登录|doing'), '修登录|doing', 'a label at the end stays there')
   assert.equal(await named('doing|'), 'doing|', 'a label with nothing after it is the name')
   assert.equal(await named('fix the a | b case'), 'fix the a | b case', 'a bar within words marks no label')
   await named('doing|修登录')
