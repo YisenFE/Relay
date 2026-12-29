@@ -32,6 +32,7 @@ import { runFiles } from '../src/host/paths.ts'
 import { writeWhole } from '../src/host/whole-file.ts'
 import { INSTALL_CONFIG_FILE, MOD_FILES } from '@feishu-cc/mod/install'
 import { exited, FakeMachine, INSTALL, makeUsed, setupWorld } from './fake-machine.ts'
+import { openLoads } from './fixtures/open-loads.ts'
 import { CONNECTED, pairFeishu } from './fixtures/pair-feishu.ts'
 import { APP_ID, atEnd, FakeClock, scratch } from './helpers.ts'
 import { NEW, pairBridge } from './pair-world.ts'
@@ -52,6 +53,7 @@ test('install on a machine with nothing: the configuration, the secret, the mod 
   const { code, text } = await w.pairing(NEW, ...INSTALL)
   assert.equal(code, 0, text)
   assert.match(text, /请输入 cli_0{16} 的 App Secret/)
+  assert.match(text, /已经开着的 Claude Code 会话：在里面敲一次 \/reload-plugins/)
   assert.ok(w.machine.secrets.has(APP_ID))
 
   const parsed = parseConfig(readFileSync(w.configFile, 'utf8'))
@@ -118,6 +120,7 @@ test('install again repairs: the token, the pairing and the person’s configura
   const again = await w.cli('install')
   assert.equal(again.code, 0, again.text)
   assert.match(again.text, /更新了 2 个文件/)
+  assert.doesNotMatch(again.text, /reload-plugins|重新打开/, 'no session is open, and the mod was there')
   assert.match(again.text, /已经配对过：ou_new/)
   assert.equal(existsSync(join(second, 'skills/feishu-cc')), false)
   assert.equal(readFileSync(w.configFile, 'utf8'), `${config}# mine\n`)
@@ -128,6 +131,23 @@ test('install again repairs: the token, the pairing and the person’s configura
     `bootstrap gui/501 ${plistFile(w.home)}`,
   ])
   assert.match((await w.cli('install')).text, /已是最新/)
+})
+
+test('install says which open sessions do not run the mod it wrote: those of a directory whose mod it changed, no other', async (t) => {
+  const w = setupWorld(t)
+  const [first, second] = [join(w.home, '.claude'), join(w.home, '.claude-work')]
+  makeUsed(second)
+  await w.pairing(NEW, ...INSTALL)
+  openLoads.now = [
+    { session: 'current', configDir: first, loadedAt: 1 },
+    { session: 'behind', configDir: second, loadedAt: 1 },
+    { session: 'took it', configDir: second, loadedAt: Number.MAX_SAFE_INTEGER },
+  ]
+  assert.doesNotMatch((await w.cli('install')).text, /新的 mod|reload-plugins/, 'nothing was written')
+  writeFileSync(join(second, 'skills/feishu-cc/src/link.ts'), 'damaged')
+  const { code, text } = await w.cli('install')
+  assert.equal(code, 0, text)
+  assert.match(text, /✓ 开着的 Claude Code：1 个换上了新的 mod\n- 还没换上的：behind。.*\/reload-plugins/)
 })
 
 test('the permission hook goes into Claude Code’s settings once, through a link two directories share, and out again: the rest of the file stays', async (t) => {

@@ -50,8 +50,8 @@ test('feishu-cc run starts from its entry script, with socket, admin token and b
   ])
   assert.match(lines[3] ?? '', /^启动时间：\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
   assert.deepEqual(
-    lines.slice(-3),
-    ['插件：', '  core：active', '  claude-code：active'],
+    lines.slice(-4),
+    ['插件：', '  core：active', '  claude-code：active', '    连着 0 个 Claude Code 进程'],
     'src/plugins/feishu is there, and turned off',
   )
   const log = logLines(join(homeDirs(home).logs, 'bridge.log'))

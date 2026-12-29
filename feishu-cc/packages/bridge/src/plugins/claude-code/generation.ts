@@ -25,6 +25,7 @@ import {
 } from '../../host/contract.ts'
 import { Aborts } from './abort.ts'
 import { Events } from './events.ts'
+import { Loads } from './loads.ts'
 import { Members, type MembersPorts, type MembersStore } from './members.ts'
 import type { ClaudeCodePorts } from './plugin.ts'
 import { Polls } from './poll.ts'
@@ -71,6 +72,7 @@ export interface GenerationParts {
   readonly claude: FactoryInput<'claude'>['config']['claude']
   readonly ports: ClaudeCodePorts
   readonly ctx: ClaudeCodeCtx
+  readonly report: FactoryInput['report']
 }
 
 /** The members a store with none keeps. */
@@ -88,6 +90,8 @@ export class Generation {
   readonly aborts: Aborts
   /** The unregistered processes seen on detached sessions, and the sessions being resumed (unregistered.ts). */
   readonly unregistered: Unregistered
+  /** What the host is told of the processes connected (loads.ts). */
+  private readonly loads: Loads
   private members: Members
 
   constructor(parts: GenerationParts) {
@@ -97,6 +101,7 @@ export class Generation {
     this.stuck = new Stuck(this)
     this.aborts = new Aborts(this)
     this.unregistered = new Unregistered()
+    this.loads = new Loads(parts)
     this.members = this.restored()
   }
 
@@ -106,20 +111,22 @@ export class Generation {
    * answered then. When it throws, nothing it wrote stays, the members are rebuilt from the store, and it throws on.
    */
   change<T>(fn: (members: Members) => T): T {
-    let done: { readonly value: T; readonly answer: () => void }
+    let done: { readonly value: T; readonly answer: () => void; readonly kept: MembersStore }
     try {
       done = this.parts.ctx.use(transaction).transaction(() => {
         const value = fn(this.members)
         this.aborts.settle(this.members)
         const answer = this.polls.settle(this.members)
-        this.parts.store.set(MEMBERS_KEY, storable(this.members.store()))
-        return { value, answer }
+        const kept = this.members.store()
+        this.parts.store.set(MEMBERS_KEY, storable(kept))
+        return { value, answer, kept }
       })
     } catch (error) {
       this.members = this.restored()
       throw error
     }
     done.answer()
+    this.loads.tell(done.kept)
     return done.value
   }
 

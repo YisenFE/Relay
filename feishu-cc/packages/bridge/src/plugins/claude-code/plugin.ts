@@ -141,8 +141,8 @@ function start(
   ports: ClaudeCodePorts,
   ctx: PluginSetupCtx<readonly [], typeof DEPS, readonly []>,
 ): ClaudeCodeFragment {
-  const { store, clock, log, installed } = input
-  const generation = new Generation({ store, clock, log, installed, claude: input.config.claude, ports, ctx })
+  const { store, clock, log, installed, report } = input
+  const generation = new Generation({ store, clock, log, installed, claude: input.config.claude, ports, ctx, report })
   reportStored(generation)
   const timer = new LivenessTimer(generation)
   timer.start(input.current)

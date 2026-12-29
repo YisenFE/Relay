@@ -21,6 +21,7 @@ import { agentPath, type Machine, runSystem, succeeded, whyFailed } from './mach
 import { installMod, modFiles, modFolder, realOf, refuseTaken, removeMod } from './mod-files.ts'
 import { type PairPorts, pairCommand } from './pair.ts'
 import { addHook, backupDir, readClaudeSettings, removeHook, settingsFiles } from './permission-entry.ts'
+import { sayReloads, type Written } from './reloads.ts'
 import { configDirsOf, NO_DIRS, readInstallation, settleConfig, type Settled, writeInstallation } from './settings.ts'
 import { SetupError, untilStopped } from './setup-error.ts'
 
@@ -62,7 +63,7 @@ async function install(ports: SetupPorts, options: InstallOptions): Promise<numb
   if (!told) print(`- 从 ${machine.shell} 问不出 PATH，桥接程序用系统默认的：${path}`)
   const agent = new LaunchAgent(machine, clock)
   await stopBridge(agent, dirs, 'install')
-  installMods(ports, configDirs)
+  const written = installMods(ports, configDirs)
   if (linkCommand(machine.home, path, machine.entry)) print(`✓ 命令 feishu-cc：${linkFile(machine.home)}`)
   else print(`- 没有放 feishu-cc 命令（~/.local/bin 不在 PATH 里，或那里有别的 feishu-cc）；用 ${machine.entry} 代替`)
   mkdirSync(dirs.logs, { recursive: true, mode: 0o700 })
@@ -72,6 +73,7 @@ async function install(ports: SetupPorts, options: InstallOptions): Promise<numb
   const pid = await started(agent, dirs, clock)
   print(`✓ 桥接程序在运行，进程号 ${String(pid)}`)
   print(await connected(dirs, clock))
+  await sayReloads({ files: runFiles(dirs.state), clock, print }, written)
   return pair(ports, settled)
 }
 
@@ -145,15 +147,18 @@ export async function stopBridge(agent: LaunchAgent, dirs: BridgeDirs, command: 
  * The token of an installation stays the same: a running session keeps the one its mod was loaded with, and a new one
  * would have the bridge refuse every session open now.
  */
-function installMods(ports: SetupPorts, configDirs: readonly string[]): void {
-  const { dirs, machine, print } = ports
+function installMods(ports: SetupPorts, configDirs: readonly string[]): Written {
+  const { dirs, machine, clock, print } = ports
   const before = readInstallation(dirs)
   const token = before.token ?? randomBytes(32).toString('hex')
   // Both the old directories and the new until it is done, so that a run cut short leaves none unknown to uninstall.
   writeInstallation(dirs, token, [...new Set([...configDirs, ...before.configDirs])])
+  const isNew = configDirs.some((dir) => !existsSync(modFolder(dir)))
+  const at = new Map<string, number>()
   for (const configDir of configDirs) {
     const files = modFiles(machine.modDir, { socketPath: runFiles(dirs.state).socket, token, configDir })
     const changed = installMod(configDir, files)
+    if (changed > 0) at.set(configDir, clock.now())
     print(`✓ mod：${modFolder(configDir)}（${changed === 0 ? '已是最新' : `更新了 ${String(changed)} 个文件`}）`)
   }
   const kept = configDirs.map((dir) => realOf(modFolder(dir)))
@@ -161,6 +166,7 @@ function installMods(ports: SetupPorts, configDirs: readonly string[]): void {
     if (removeMod(configDir)) print(`✓ mod：从 ${configDir} 删掉了，配置里已经没有它`)
   installHook(ports, configDirs, before.configDirs)
   writeInstallation(dirs, token, configDirs)
+  return { isNew, at }
 }
 
 /** Puts the permission hook into the settings of `configDirs`, and out of those of the directories dropped since. */
@@ -215,7 +221,7 @@ export const DOWN_FIX =
 /** Pairs, unless somebody is paired already; ends as `pair` ends. */
 async function pair(ports: SetupPorts, { config }: Settled): Promise<number> {
   const { print } = ports
-  const done = '装好了。已经开着的 Claude Code 会话要重新打开才连得上；有问题先运行 feishu-cc doctor。'
+  const done = '装好了。有问题先运行 feishu-cc doctor。'
   if (config.security.allowlist.length > 0) {
     print(`✓ 已经配对过：${config.security.allowlist.join('、')}（要换人，运行 feishu-cc pair）`)
     print(done)

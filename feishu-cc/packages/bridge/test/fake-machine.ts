@@ -16,8 +16,12 @@ import { type Clock, systemClock } from '../src/host/clock.ts'
 import { homeDirs } from '../src/host/paths.ts'
 import type { ClaudeExit, ClaudeRun } from '../src/plugins/claude-code/plugin.ts'
 import { SECURITY } from '../src/plugins/feishu/keychain.ts'
+import { openLoads } from './fixtures/open-loads.ts'
 import { APP_ID, FakeClock, fakeEvents, scratch, until } from './helpers.ts'
-import { inbound, message, PAIR_START, pairBridge } from './pair-world.ts'
+import { inbound, message, PAIR_ROOT, PAIR_START, pairBridge } from './pair-world.ts'
+
+/** The plugin root whose `claude-code` reports the processes a test sets (fixtures/open-loads.ts). */
+const LOADS_ROOT = fileURLToPath(new URL('fixtures/loads-plugins/', import.meta.url))
 
 /** The system clock a hundred times as fast: the commands wait on it, and their waits are counted, not timed. */
 const FAST: Clock = {
@@ -122,7 +126,8 @@ export function setupWorld(t: TestContext) {
   makeUsed(join(home, '.claude'))
   mkdirSync(join(home, 'work'))
   const bridgeClock = new FakeClock(PAIR_START)
-  const machine = new FakeMachine(home, pairBridge(t, dirs, bridgeClock))
+  const machine = new FakeMachine(home, pairBridge(t, dirs, bridgeClock, [PAIR_ROOT, LOADS_ROOT]))
+  openLoads.now = []
   const events = fakeEvents()
   const printed: string[] = []
   const print = (line: string): void => {

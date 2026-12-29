@@ -75,19 +75,20 @@ export function notCode(code: string, n: number): string {
 }
 
 /**
- * A bridge on `dirs` and `clock`, its plugin root the pairing fixtures', which the test starts and stops, and which is
+ * A bridge on `dirs` and `clock`, its plugin root the pairing fixtures' unless given, which the test starts and stops, and which is
  * stopped when the test ends. Like `feishu-cc run`'s, it makes a new admin token at each start and reads no mod token.
  */
 export function pairBridge(
   t: TestContext,
   dirs: BridgeDirs,
   clock: FakeClock,
+  pluginRoots: readonly string[] = [PAIR_ROOT],
 ): { start(): Promise<Bridge>; stop(): Promise<void> } {
   const events = fakeEvents()
   const exits = new Exits()
   const options: BridgeOptions = {
     dirs,
-    pluginRoots: [PAIR_ROOT],
+    pluginRoots,
     clock,
     tokens: { mod: undefined, admin: newToken },
     events,

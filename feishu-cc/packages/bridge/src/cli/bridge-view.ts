@@ -16,6 +16,16 @@ export interface FeishuView {
   readonly line: string
 }
 
+/** A Claude Code process connected to the bridge. */
+export interface Load {
+  /** What its session is called, or else the name of its directory. */
+  readonly session: string
+  /** The config directory it runs on. */
+  readonly configDir: string
+  /** When it loaded the mod it runs, in ms since the epoch. */
+  readonly loadedAt: number
+}
+
 export interface BridgeView {
   readonly pid: number
   /** Why the bridge is stalled; null when it is not. */
@@ -23,6 +33,8 @@ export interface BridgeView {
   /** Why the configuration on disk, though it validates, is not in effect; null when it is. */
   readonly rejected: string | null
   readonly feishu: FeishuView
+  /** The Claude Code processes connected; undefined while the `claude-code` plugin does not say. */
+  readonly loads: readonly Load[] | undefined
   /** The other plugins that do not run, each with its state and why. */
   readonly idle: readonly string[]
 }
@@ -51,7 +63,18 @@ export function parseView(body: string): BridgeView {
   const idle = plugins.filter((plugin) => plugin !== feishu && !runs(plugin)).map(whyIdle)
   const refusal = record(answer['config'], 'config')['rejected']
   const rejected = refusal === null ? null : text(record(refusal, 'config.rejected'), 'message')
-  return { pid: Number(bridge['pid']), stalled, rejected, feishu: feishuView(feishu), idle }
+  return { pid: Number(bridge['pid']), stalled, rejected, feishu: feishuView(feishu), loads: loadsOf(plugins), idle }
+}
+
+/** The processes as the `claude-code` plugin reported them (plugins/claude-code/loads.ts); undefined when it did not. */
+function loadsOf(plugins: readonly Record<string, unknown>[]): Load[] | undefined {
+  const report = plugins.find((plugin) => plugin['name'] === 'claude-code')?.['report'] ?? {}
+  const loads = record(report, 'report')['loads']
+  if (!Array.isArray(loads)) return undefined
+  return loads.map((load) => {
+    const read = record(load, 'load')
+    return { session: text(read, 'session'), configDir: text(read, 'configDir'), loadedAt: Number(read['loadedAt']) }
+  })
 }
 
 /** Whether the kernel has the plugin running, with everything it would use or without some of it. */
