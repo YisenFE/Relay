@@ -22,8 +22,8 @@ export const STATUS = {
 /** The /feishu command as the typeahead lists it. It is added only to a session the mod takes part in. */
 export const FEISHU_COMMAND = {
   name: 'feishu',
-  description: 'feishu-cc：查看或切换这个会话在飞书的接管',
-  argumentHint: 'on|off|status',
+  description: 'feishu-cc：这个会话在飞书的接管和标记',
+  argumentHint: 'on|off|status|mark|unmark',
 } as const
 
 /**
@@ -114,7 +114,7 @@ export function markedLine(mark: Mark, own: string | null, maxRows: number): str
 
 /** What the model reads beside a `/feishu` the person ran, whose answer only the person sees. */
 export const COMMAND_NOTE =
-  "/feishu is feishu-cc's own command: it only switches or shows whether this session is synced to the person's Feishu. The person has seen its answer; there is nothing to do or say about it."
+  "/feishu is feishu-cc's own command: it only switches or shows whether this session is synced to the person's Feishu, or bookmarks its topic there. The person has seen its answer; there is nothing to do or say about it."
 
 /** The line each trouble that needs no count shows. */
 const LINES = {

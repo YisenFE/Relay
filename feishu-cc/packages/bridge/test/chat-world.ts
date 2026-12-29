@@ -161,6 +161,12 @@ function unescaped(text: string): string {
     .replaceAll(/&#(\d+);/g, (_all, code: string) => String.fromCodePoint(Number(code)))
 }
 
+/** The directory of what makes the topics, by chatWorld's `takeover`. */
+function makerOf(takeover: boolean | string): string {
+  if (typeof takeover === 'string') return takeover
+  return takeover ? TAKEOVER : MAKER
+}
+
 /** What the chat world's config.yaml says besides the defaults. */
 function settingsOf(
   paired: boolean,
@@ -173,7 +179,7 @@ function settingsOf(
 
 /**
  * A bridge on the two plugins, USER alone on the allowlist, connected; `paired` false leaves the allowlist empty;
- * `takeover` has the `takeover` plugin beside them, which makes the topics then; `reminder`, the lines of that section,
+ * `takeover` has the `takeover` plugin beside them, the one that ships or the one at that directory, which makes the topics then; `reminder`, the lines of that section,
  * has the `next-in-line` plugin too; `beside`, the directories of more plugins to run; `newDirs`, `new_session.dirs`;
  * `dirs`, `security.dirs`, every directory by default.
  */
@@ -188,7 +194,7 @@ export async function chatWorld(
     dirs,
   }: {
     readonly paired?: boolean
-    readonly takeover?: boolean
+    readonly takeover?: boolean | string
     readonly reminder?: readonly string[]
     readonly beside?: readonly string[]
     readonly newDirs?: readonly string[]
@@ -198,7 +204,7 @@ export async function chatWorld(
   const root = join(scratch(t, ''), 'plugins')
   mkdirSync(root)
   const queue = reminder === undefined ? [] : NEXT_IN_LINE
-  for (const dir of [...PLUGINS, takeover ? TAKEOVER : MAKER, ...queue, ...beside]) standIn(root, dir)
+  for (const dir of [...PLUGINS, makerOf(takeover), ...queue, ...beside]) standIn(root, dir)
   const settings = settingsOf(paired, newDirs, reminder, dirs)
   const w = world(t, settings, [root])
   wired.via = undefined

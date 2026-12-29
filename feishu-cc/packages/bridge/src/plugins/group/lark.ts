@@ -2,6 +2,7 @@
 // without `im:message.group_msg`. The command runs through the account's login shell, as `claude` does
 // (claude-code/claude-run.ts), so that it is found where the person installed it.
 
+import { inLoginShell } from '../claude-code/claude-run.ts'
 import type { ClaudeExit, ClaudeRun } from '../claude-code/plugin.ts'
 
 /** Where to read: a chat, its latest messages up to `until` (ms); or a topic, its latest messages. */
@@ -30,7 +31,7 @@ export function larkReader(
   { shell, home }: { readonly shell: string; readonly home: string },
 ): ReadChat {
   return async (place) => {
-    const argv = [shell, '-i', '-l', '-c', 'lark-cli "$@"', 'lark-cli', ...argumentsFor(place)]
+    const argv = [...inLoginShell(shell, 'lark-cli "$@"', 'lark-cli'), ...argumentsFor(place)]
     const exit = await run({ argv, cwd: home, configDir: null, timeoutMs: READ_LIMIT_MS })
     if (exit.outcome === 'timedOut') throw new Error('lark-cli took too long')
     if (exit.code !== 0) throw new Error(`lark-cli exited with ${String(exit.code)}: ${exit.stderr.slice(-500)}`)

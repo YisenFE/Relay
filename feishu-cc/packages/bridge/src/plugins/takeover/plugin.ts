@@ -1,6 +1,6 @@
 // The `takeover` plugin (spec §9): by it a person takes over a terminal's session from Feishu. This file wires; the work
-// is in topics.ts (the topic and its header card), switch.ts (on, off, status, new sessions), follow.ts (a terminal that
-// went to another conversation) and forget.ts (sessions nobody uses).
+// is in topics.ts (the topic and its header card), switch.ts (on, off, status, new sessions), mark.ts (Feishu's 「标记」
+// list), follow.ts (a terminal that went to another conversation) and forget.ts (sessions nobody uses).
 
 import type { Fragment, PluginSetupCtx } from '@excitedjs/dreamux-kernel'
 import manifest from '../../../package.json' with { type: 'json' }
@@ -9,6 +9,7 @@ import { type ConnectionChange, feishuConnection } from '../feishu/contract.ts'
 import { ACTIONS } from './cards.ts'
 import { Follow } from './follow.ts'
 import { Forgetting } from './forget.ts'
+import { mark, type Marker } from './mark.ts'
 import { background, DEPS, type Link, OPTIONAL, type Parts, type TakeoverCtx } from './parts.ts'
 import { Switch } from './switch.ts'
 import { Topics } from './topics.ts'
@@ -25,19 +26,19 @@ interface Generation {
   readonly forgetting: Forgetting
 }
 
-/** The `takeover` plugin, versioned as the bridge is. */
-export function createTakeover(input: FactoryInput<'security' | 'takeover'>) {
+/** The `takeover` plugin, marking topics with `marker`, versioned as the bridge is. */
+export function createTakeover(input: FactoryInput<'security' | 'takeover'>, marker: Marker) {
   return host.plugin({
     name: 'takeover',
     version: manifest.version,
     deps: DEPS,
     optional: OPTIONAL,
-    setup: (ctx) => start(input, ctx),
+    setup: (ctx) => start(input, marker, ctx),
   })
 }
 
 /** One generation's setup(): once it is the plugin's current one, it makes up for what the one before left undone. */
-function start(input: FactoryInput<'security' | 'takeover'>, ctx: TakeoverSetupCtx): TakeoverFragment {
+function start(input: FactoryInput<'security' | 'takeover'>, marker: Marker, ctx: TakeoverSetupCtx): TakeoverFragment {
   const { config, store, clock, log, current } = input
   const user = config.security.allowlist[0]
   let isFirst = false
@@ -45,7 +46,7 @@ function start(input: FactoryInput<'security' | 'takeover'>, ctx: TakeoverSetupC
     isFirst = previous === undefined
     return previous ?? { up: false }
   })
-  const parts: Parts = { ctx, store, clock, log, user, link, defaultNew: config.takeover.default_new }
+  const parts: Parts = { ctx, store, clock, log, user, link, defaultNew: config.takeover.default_new, marker }
   const topics = new Topics(parts)
   const turned = new Switch(topics)
   const follow = new Follow(parts, topics, turned)
@@ -74,13 +75,15 @@ function connection(generation: Generation, change: ConnectionChange): void {
 
 /** Every handler of the generation, at the root, and its dispose(). */
 function mount(generation: Generation): TakeoverFragment {
-  const { topics, turned, follow, forgetting } = generation
+  const { parts, topics, turned, follow, forgetting } = generation
   return {
     'topic.create': (sessionId) => topics.create(sessionId),
     'command.terminal': {
       on: (command) => turned.on(command),
       off: (command) => turned.off(command),
       status: (command) => turned.status(command),
+      mark: (command) => mark(parts, command, true),
+      unmark: (command) => mark(parts, command, false),
     },
     'card.action': {
       [ACTIONS.on]: (action) => turned.clickOn(action),

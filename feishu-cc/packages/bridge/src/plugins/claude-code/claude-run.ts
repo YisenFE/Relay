@@ -19,7 +19,12 @@ export const FALLBACK_SHELL = '/bin/zsh'
  * on as they are, each whole.
  */
 export function defaultCommand(shell: string): string[] {
-  return [shell, '-i', '-l', '-c', 'claude "$@"', 'claude']
+  return inLoginShell(shell, 'claude "$@"', 'claude')
+}
+
+/** `script` run by the interactive login shell `shell`, as `name`; the arguments appended after it are its `$@`. */
+export function inLoginShell(shell: string, script: string, name: string): string[] {
+  return [shell, '-i', '-l', '-c', script, name]
 }
 
 /** The account's login shell, as its record has it, not $SHELL (empty under launchd); FALLBACK_SHELL without one. */

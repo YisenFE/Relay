@@ -14,6 +14,7 @@ import {
   transaction,
 } from '../../host/contract.ts'
 import { feishu, feishuConnection } from '../feishu/contract.ts'
+import type { Marker } from './mark.ts'
 
 /** The services the plugin calls. */
 export const DEPS = [transaction, sessions, bindings, takeover, inbound, sync, feishu] as const
@@ -39,6 +40,8 @@ export interface Parts {
   readonly link: Link
   /** `takeover.default_new`. */
   readonly defaultNew: boolean
+  /** Marks a topic in Feishu, as the person. */
+  readonly marker: Marker
 }
 
 /** Runs `work` without anyone waiting for it: what it throws is logged as `event`. */
