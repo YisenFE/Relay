@@ -6,18 +6,17 @@
 
 ## 安装
 
-在这个目录里：
+在仓库的根目录（这个目录的上一层）里：
 
 ```
-npm ci
-packages/bridge/src/cli/feishu-cc.ts install --app-id <App ID> --dir <哪个目录里的会话可以进飞书>
+npm run install:feishu-cc -- --app-id <App ID> --dir <哪个目录里的会话可以进飞书>
 ```
 
-它会依次：写配置文件，要 App Secret（存进钥匙串），把 mod 装进 Claude Code 的配置目录，往它的 `settings.json` 加一条授权钩子（原文件备份在 `~/.config/feishu-cc/backup/`，卸载时拿掉），让桥接程序随登录启动，最后给你一个 6 位配对码，在飞书里发给机器人。每一步打印一行，哪步不行就停下，说明怎么办；改好后重新运行同一条命令就行。
+它会先把已提交的代码复制到 `~/.local/share/feishu-cc/app`，再依次：写配置文件，要 App Secret（存进钥匙串），把 mod 装进 Claude Code 的配置目录，往它的 `settings.json` 加一条授权钩子（原文件备份在 `~/.config/feishu-cc/backup/`，卸载时拿掉），让桥接程序随登录启动，最后给你一个 6 位配对码，在飞书里发给机器人。每一步打印一行，哪步不行就停下，说明怎么办；改好后重新运行同一条命令就行。
 
 - 只有 `--dir` 给的目录（连同子目录，可以写几个）里的会话进飞书；别处的不提醒、不列出、不能接管。
 - 已经开着的 Claude Code 会话，在里面敲一次 `/reload-plugins` 就接得上，不用关。
-- 桥接程序从这份代码运行：不要移走这个目录。更新代码后再运行一次 `feishu-cc install`；开着的会话会自己换上新的，不用关，没换上的它会列出来。
+- 装好以后从那份复制品运行，这个仓库切分支、改代码都不影响它。更新代码后，在仓库根目录运行 `npm run install:feishu-cc`；开着的会话会自己换上新的，不用关，没换上的它会列出来。
 - 出了问题先运行 `feishu-cc doctor`；看日志用 `feishu-cc logs`。
 - 卸载：`feishu-cc uninstall`，连配置和密钥一起删加 `--purge`。
 

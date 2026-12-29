@@ -6,7 +6,7 @@
 
 | 位置 | 是什么 |
 |---|---|
-| [feishu-cc/](feishu-cc/README.md) | 代码。动手前先读它的 [CLAUDE.md](feishu-cc/CLAUDE.md) 和 [CONTRIBUTING.md](feishu-cc/CONTRIBUTING.md)。和飞书行为有关的决定只写在 `feishu-cc/docs/requirements.md` 和 `feishu-cc/docs/spec.md` |
+| [feishu-cc/](feishu-cc/README.md) | 代码。在本目录运行 `npm run install:feishu-cc` 就装上或升级。动手前先读它的 [CLAUDE.md](feishu-cc/CLAUDE.md) 和 [CONTRIBUTING.md](feishu-cc/CONTRIBUTING.md)。和飞书行为有关的决定只写在 `feishu-cc/docs/requirements.md` 和 `feishu-cc/docs/spec.md` |
 | [next-in-line/](next-in-line/README.md) | 叫号机的试用版：告诉你下一个该回哪个会话，点一下就到它的窗口。命令是 `jiaohao` |
 | [docs/plan.md](docs/plan.md) | 开头是接下来要聊的事，后面是方向和分步 |
 | [docs/research/](docs/research/one-person-many-agents.md) | 调研。先看「一个人带很多 Agent」 |

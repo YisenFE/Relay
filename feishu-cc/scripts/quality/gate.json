@@ -1,13 +1,15 @@
 {
   "outside": {
     "fixtures/": "Inputs of the gate's own tests (a sample workspace, and code the quality tools do not measure on purpose) and what the tools wrote for them; fixtures/regenerate.sh rebuilds the outputs, and scripts/test/e2e.test.ts fails when the tool views are out of date.",
+    "install-copy.sh": "What npm run install:feishu-cc at the root of Relay runs: copies the commit to the home directory and installs it from there. A shell script, since it runs git, tar and npm in turn; test/install-copy.test.ts runs it end to end in a scratch repository, under a home directory of its own.",
     "install-tools.sh": "Installs the pinned quality tools into .tools/ (npm run tools:install); the tools step checks that what is installed came from scripts/quality-tools.txt.",
     "tool-view.py": "Python, since it asks the pinned Python tools what each sees (their own file filters and function finders); the measured step runs it on every check, and scripts/test/e2e.test.ts compares its output on the fixtures with fixtures/out/."
   },
   "mutator": {
     "run": {
       "exclude": {
-        "test/e2e.test.ts": "Runs the gate's entry points as processes of their own in scratch repositories built from the repository root, which it finds from its own path; mutator's worker mirrors scripts/ alone, so there it finds no root and every test fails. The unit tests load all of src/ in-process (the coverage step checks it)."
+        "test/e2e.test.ts": "Runs the gate's entry points as processes of their own in scratch repositories built from the repository root, which it finds from its own path; mutator's worker mirrors scripts/ alone, so there it finds no root and every test fails. The unit tests load all of src/ in-process (the coverage step checks it).",
+        "test/install-copy.test.ts": "Runs install-copy.sh, which mutator does not mutate, through the package.json at the root of Relay, which mutator's worker does not have."
       },
       "flags": ["--test-concurrency=2"]
     }

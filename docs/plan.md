@@ -10,10 +10,10 @@
 
 ### feishu-cc 装的是最新的，有两样要用户看
 
-2026-12-26 06:03 起跑的是 `148ccdb`，反馈文档的第 10 到 19 条都在里面，做了什么在 `feishu-cc/docs/requirements.md` 第 7 节。再要装新的，装法：
+2026-12-26 06:03 起跑的是 `148ccdb`，反馈文档的第 10 到 19 条都在里面，做了什么在 `feishu-cc/docs/requirements.md` 第 7 节。再要装新的，用户在本仓库的根目录运行：
 
 ```
-~/Developer/personal/Relay-worktrees/installed/feishu-cc/packages/bridge/src/cli/feishu-cc.ts install
+npm run install:feishu-cc
 ```
 
 - **2026-12-28 写完、还没装**（用户的原话和没先问就定的在 `feishu-cc/docs/requirements.md` 第 7 节末尾）：会话忙时飞书的话不再干等，加了“立即发送”；“中断”先问一次；API 出错的提醒写清原因；群里 @机器人 干活（插件 `group`，规格 §15.4）。装上后先试两样：在群里 @CC 一句，看会话开不开得起来；Claude 跑着工具时从飞书发一句，看它当轮就看到。插件（mod）有改动，已经开着的会话会自己换上，不用关；没换上的，安装程序会列出来。2026-12-29 又加了 `/feishu mark`、`/feishu unmark`（把话题加进飞书的“标记”），一起装；装上后在终端里试一次，再到飞书的“标记”里点开看看。
@@ -21,7 +21,7 @@
 - **写完了还没装**：消息列表里话题那一行以会话名开头，`doing|` 这样的前缀挪到后面（2026-12-28，用户：“三项都做”），和下面第 1 件的飞书叫号机一起装上。机器人已经改名为 `CC`，不用装就生效。装上以后请用户看一眼手机上的列表认不认得出。
 - **只有用户试得了**：点终端底下的「飞书已接管 · 打开话题」，看能不能进那个话题。
 - **样子只在网页版的浅色模式看过**：过程卡片的浅灰点、绿点和小字，手机和深色模式要用户看一眼。
-- **装没装上**，看 `ls -l ~/.local/bin/feishu-cc` 指到的那份在哪个提交：`git -C ~/Developer/personal/Relay-worktrees/installed log -1`。
+- **装没装上**，看 `~/.local/share/feishu-cc/app/COMMIT` 里的提交号。这个文件不在，就是还没用新的装法装过，跑着的仍是旧 worktree `~/Developer/personal/Relay-worktrees/installed` 里的 `148ccdb`；装过以后那个 worktree 就没用了，删掉它（`git worktree remove`），再删掉这句。
 
 ### 1. 「叫号机」：终端版在试用（2026-12-25 到 2027-01-01），飞书版等着装
 

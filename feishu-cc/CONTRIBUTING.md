@@ -5,16 +5,16 @@
 The code is in the Relay repository, under `feishu-cc/`. Commits older than its import on 2026-12-24 are in the user's
 local repository `~/Developer/personal/simples`, where the hashes the docs name are looked up. That copy is frozen.
 
-The installed feishu-cc runs straight from a checkout: the LaunchAgent, the `~/.local/bin/feishu-cc` link and the
-permission hook in Claude Code's `settings.json` hold its absolute path, and the hook is started anew at every
-permission prompt. So it is never installed from a checkout that is worked in or whose branch changes, the main
-checkout of Relay included. It has one of its own, `~/Developer/personal/Relay-worktrees/installed`, a git worktree on
-a detached commit. To deliver:
+The installed feishu-cc runs from a copy of a commit, `~/.local/share/feishu-cc/app`: the LaunchAgent, the
+`~/.local/bin/feishu-cc` link and the permission hook in Claude Code's `settings.json` hold its absolute path, and the
+hook is started anew at every permission prompt. So never run `packages/bridge/src/cli/feishu-cc.ts install` of the
+checkout itself: every edit and every change of branch would then reach the hook at once. To deliver:
 
-1. `git -C ~/Developer/personal/Relay-worktrees/installed checkout --detach <commit>`, a commit the gate passed.
-2. `npm ci` in its `feishu-cc/` when `package-lock.json` changed.
-3. Ask the user to run `feishu-cc install` at once, while no turn runs. From step 1 until then the hook is the new
-   code and the bridge the old, which matters when `packages/bridge/src/cli/hook.ts` or the protocol changed.
+1. Commit, once the gate passed, on the branch the main checkout is on.
+2. Ask the user to run `npm run install:feishu-cc` at the root of the checkout, while no turn runs.
+   `scripts/install-copy.sh` copies the commit, runs `npm ci` in the copy and then its `feishu-cc install`.
+
+`~/.local/share/feishu-cc/app/COMMIT` says which commit is installed.
 
 ## The quality gate
 

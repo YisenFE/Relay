@@ -17,10 +17,10 @@
 
 ## 第一次用
 
-1. **安装**。在 `feishu-cc` 目录里运行：
+1. **安装**。在仓库的根目录里运行：
 
    ```
-   packages/bridge/src/cli/feishu-cc.ts install --app-id <App ID> --dir ~/work
+   npm run install:feishu-cc -- --app-id <App ID> --dir ~/work
    ```
 
    `--dir` 是哪个目录里的会话可以进飞书，连同子目录；要几个目录就写几次。按提示填 App Secret，再把终端里显示的 6 位配对码发给飞书里的机器人。弹出钥匙串授权框就点“允许”。哪一步不行会停下来说明怎么办，改好后重新运行同一条命令。
@@ -202,7 +202,7 @@ feishu-cc doctor
 | `feishu-cc logs` | 看日志 |
 | `feishu-cc pair` | 重新配对。配对后只认新配对的这个人 |
 
-如果提示找不到 `feishu-cc` 命令，就在 `feishu-cc` 目录里用 `packages/bridge/src/cli/feishu-cc.ts` 代替。
+如果提示找不到 `feishu-cc` 命令，就用 `~/.local/share/feishu-cc/app/packages/bridge/src/cli/feishu-cc.ts` 代替。
 
 已知的小问题：
 
@@ -211,6 +211,6 @@ feishu-cc doctor
 
 ## 升级和卸载
 
-- **升级**：更新代码后，在 `feishu-cc` 目录里运行 `npm ci`，再运行一次 `feishu-cc install`。开着的会话不用关，会自己换上新的插件：刚用过的几秒内，闲了几分钟的约半分钟；安装程序最多等 45 秒，然后列出哪些还没换上，在那里面敲一次 `/reload-plugins` 就换。最好挑没有会话在跑的时候装：换的那一刻正好输入 `/feishu`，终端会说 “no answer came back”，再输一次就好；正好有飞书的话在送，那句可能显示“不确定执行了没有”。
-- **不要移走 `feishu-cc` 目录**，桥接程序就从这里运行。
-- **卸载**：`feishu-cc uninstall`。配置、App Secret 和 feishu-cc 自己的状态会留着，方便以后重装，要一起删就加 `--purge`。你和 Claude 的对话是 Claude Code 自己存的，两种都不会动。
+- **升级**：更新代码后，在仓库的根目录里运行 `npm run install:feishu-cc`，装的是已提交的代码。开着的会话不用关，会自己换上新的插件：刚用过的几秒内，闲了几分钟的约半分钟；安装程序最多等 45 秒，然后列出哪些还没换上，在那里面敲一次 `/reload-plugins` 就换。最好挑没有会话在跑的时候装：换的那一刻正好输入 `/feishu`，终端会说 “no answer came back”，再输一次就好；正好有飞书的话在送，那句可能显示“不确定执行了没有”。
+- **装在哪里**：代码复制在 `~/.local/share/feishu-cc/app`，桥接程序从那里运行；Claude Code 里的那一半在每个配置目录的 `skills/feishu-cc/`，例如 `~/.claude/skills/feishu-cc/`。两处都由安装命令写，不要手改。单独运行 `feishu-cc install` 是修复，装的还是那份复制品，不会升级。
+- **卸载**：`feishu-cc uninstall`。配置、App Secret 和 feishu-cc 自己的状态会留着，方便以后重装，要一起删就加 `--purge`。复制的代码也留着，不要了就删掉 `~/.local/share/feishu-cc`。你和 Claude 的对话是 Claude Code 自己存的，两种都不会动。
